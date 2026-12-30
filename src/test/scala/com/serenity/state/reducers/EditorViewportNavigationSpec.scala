@@ -1,6 +1,6 @@
 package com.serenity.state.reducers
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, TextAreaInsets}
 import com.serenity.frontend.FrontendCapabilities
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
@@ -24,7 +24,11 @@ class EditorViewportNavigationSpec extends AnyFlatSpec with Matchers:
     val bufferId = BufferId(0)
     val initialState = AppState.initial.copy(
       persisted = AppState.initial.persisted.copy(
-        config = AppConfig.default.withLineNumbers(false).withoutStatusLine.withWordWrap(true),
+        config = AppConfig.default
+          .withLineNumbers(false)
+          .withoutStatusLine
+          .withWordWrap(true)
+          .withTextAreaInsets(TextAreaInsets()),
         buffers = AppState.initial.persisted.buffers.updated(
           bufferId,
           AppState.initial.persisted

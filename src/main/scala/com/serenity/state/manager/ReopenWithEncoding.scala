@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import cats.effect.IO
 import com.serenity.command.ReopenWithEncodingCommands
 import com.serenity.io.FileManager
+import com.serenity.session.DiscardReason
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.text.TextEncoding
@@ -54,32 +55,38 @@ object ReopenWithEncoding:
   */
 final private[manager] class ReopenWithEncodingEffects(
     currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     lanes: EffectLanePort,
-    fileManager: FileManager
+    fileManager: FileManager,
+    files: EffectFilePort
 ):
 
   def chooseEncoding: IO[Unit] =
-    currentState.flatMap(current => ReopenWithEncoding.withPickerOpened(current).fold(IO.unit)(commitState(_, current)))
+    commitTransition(current => ReopenWithEncoding.withPickerOpened(current).getOrElse(current))
 
   def reopen(bufferId: BufferId, encoding: TextEncoding, discardEdits: Boolean): IO[Unit] =
     currentState.flatMap { state =>
       ReopenWithEncoding.withDiscardConfirmation(state, bufferId, encoding, discardEdits) match
-        case Some(prompted) => commitState(prompted, state)
+        case Some(_) =>
+          commitTransition(current =>
+            ReopenWithEncoding.withDiscardConfirmation(current, bufferId, encoding, discardEdits).getOrElse(current)
+          )
         case None =>
           state.persisted.buffers
             .get(bufferId)
             .flatMap(buffer => buffer.document.filePath.map(buffer -> _))
             .fold(IO.unit) { (buffer, path) =>
-              lanes.submitEffect(
-                StateManagerFilePersistence.fileLane(path),
-                fileManager.reloadBufferAs(buffer, encoding).attempt.flatMap { read =>
-                  val result = read.fold(
-                    _ => EffectResult.FileReopenFailed(bufferId, encoding),
-                    disk => EffectResult.FileReloaded(bufferId, path, buffer.document.content, disk)
-                  )
-                  lanes.dispatchEffectResult(result, _ => IO.unit)
-                }
+              files.afterKeepingUnsaved(bufferId, DiscardReason.ReopenedWithEncoding)(
+                lanes.submitEffect(
+                  StateManagerFilePersistence.fileLane(path),
+                  fileManager.reloadBufferAs(buffer, encoding).attempt.flatMap { read =>
+                    val result = read.fold(
+                      _ => EffectResult.FileReopenFailed(bufferId, encoding),
+                      disk => EffectResult.FileReloaded(bufferId, path, buffer.document.content, disk)
+                    )
+                    lanes.dispatchEffectResult(result, _ => IO.unit)
+                  }
+                )
               )
             }
     }

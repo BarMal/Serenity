@@ -54,8 +54,18 @@ class DiagnosticsEditRemapSpec extends AnyFlatSpec with Matchers:
     afterEdit(19, 19, " cat").map(_.range) shouldBe List(range(1, 0, 3))
   }
 
-  it should "keep covering its word when a character is typed inside it" in {
-    afterEdit(14, 14, "x").map(_.range) shouldBe List(range(1, 0, 4))
+  // Until #3312 the squiggle stretched over the changed word, which put "the" under a squiggle when "teh" was corrected.
+  it should "clear when a character is typed inside its word, until the next check judges the new word" in {
+    afterEdit(14, 14, "x") shouldBe empty
+  }
+
+  it should "clear when a letter is typed against either end of its word" in {
+    afterEdit(15, 15, "s") shouldBe empty
+    afterEdit(12, 12, "s") shouldBe empty
+  }
+
+  it should "stay on its word when a space is typed against its end" in {
+    afterEdit(15, 15, " ").map(_.range) shouldBe List(range(1, 0, 3))
   }
 
   "carried" should "leave a state whose buffers did not change as it was" in {
@@ -77,6 +87,30 @@ class DiagnosticsEditRemapSpec extends AnyFlatSpec with Matchers:
     )
     val moved = DiagnosticsEditRemap.carried(withLsp, editedState(withLsp, 0, 0, "\n\n"))
     moved.runtime.languageService.diagnosticsState.diagnostics(uri).map(_.range) shouldBe List(range(3, 4, 7))
+  }
+
+  it should "keep covering its text, as before #3312, when a character is typed inside it or against its end" in {
+    val uri        = DocumentUri("buffer:1")
+    val diagnostic = Diagnostic(range(1, 4, 7), Some(DiagnosticSeverity.Error), "bad", Some("lsp"), None)
+    val before     = stateWith(Rope(text))
+    val withLsp = before.copy(runtime =
+      before.runtime.copy(languageService =
+        before.runtime.languageService.copy(diagnosticsState =
+          before.runtime.languageService.diagnosticsState
+            .copy(diagnostics = Map(uri -> LineDiagnostics.of(List(diagnostic))))
+        )
+      )
+    )
+    def rangesAfter(from: Int, insert: String) =
+      DiagnosticsEditRemap
+        .carried(withLsp, editedState(withLsp, from, from, insert))
+        .runtime
+        .languageService
+        .diagnosticsState
+        .diagnostics(uri)
+        .map(_.range)
+    rangesAfter(17, "x") shouldBe List(range(1, 4, 8))
+    rangesAfter(19, "s") shouldBe List(range(1, 4, 7))
   }
 
   "The annotation line index" should "report a diagnostic spanning lines 3 to 5 on each of them" in {

@@ -2,7 +2,7 @@ package com.serenity
 
 import java.util.concurrent.atomic.AtomicInteger
 
-import com.serenity.config.{AppConfig, MarkdownViewMode}
+import com.serenity.config.{AppConfig, MarkdownViewMode, TextAreaInsets}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph}
 import com.serenity.rope.{Balance, Leaf, Rope}
@@ -144,7 +144,7 @@ class RendererSnapshotReuseSpec extends AnyFlatSpec with Matchers:
           workspaceTree = Some(TestWorkspaceTrees.linear(paneId))
         ),
         theme = Theme.light,
-        config = AppConfig.default.withLineNumbers(false).withoutStatusLine
+        config = AppConfig.default.withLineNumbers(false).withoutStatusLine.withTextAreaInsets(TextAreaInsets())
       )
     )
 

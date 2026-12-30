@@ -28,7 +28,7 @@ final private[manager] class StateManagerSurfacePopupEffects(
     themeManager: AppThemeManager,
     themeNamesRef: Ref[IO, List[String]],
     fileDialog: Option[com.serenity.io.FileDialog],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     lanes: EffectLanePort,
     interpretEffect: AppEffect => IO[Unit],
     updateConfig: (AppConfig => AppConfig) => IO[AppConfig],
@@ -46,7 +46,7 @@ final private[manager] class StateManagerSurfacePopupEffects(
 
   /** Commits against the live state, not the snapshot the command started from. */
   private def commitCurrent(reduce: AppState => ReducerResult): IO[Unit] =
-    currentState.flatMap(state => commitState(reduce(state).state, state))
+    commitTransition(reduce(_).state)
 
   // The chooser and creator go through `SurfaceEffect`, which reads the live state: `state` predates the command-usage
   // record `interpretCommand` commits just before, and committing from it would drop that record (#1714).
@@ -104,10 +104,11 @@ final private[manager] class StateManagerSurfacePopupEffects(
       lanes.submitEffect(ThemeLoadLane, loadAndApply(themeName, loaded, failure))
 
   /** The same switch, returning once the theme is applied rather than handing the load to its lane: before the first
-    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422).
+    * frame, so the frame is drawn in it without waiting for every other lane to drain (#2422). Reached from outside the
+    * dispatcher, so only its write is dispatched; the load hands its result to the dispatcher itself (#3240).
     */
   private[manager] def switchThemeNow(themeName: String): IO[Unit] =
-    commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _)) >>
+    lanes.ensureOnDispatcher(commitCurrent(ThemeStateReducer.withRequestedTheme(themeName, _))) >>
       loadAndApply(themeName, EffectResult.ThemeLoaded(themeName, _), s"[THEME] Failed to switch theme to $themeName")
 
   private def loadAndApply(themeName: String, loaded: Theme => EffectResult, failure: => String): IO[Unit] =
@@ -138,13 +139,13 @@ final private[manager] class StateManagerSurfacePopupEffects(
 
   private[manager] def openThemePickerEffect(state: AppState): IO[Unit] =
     themeNamesRef.get.flatMap { themeNames =>
-      PopupSurfaceReducer
-        .openThemePicker(themeNames, state)
-        .traverse_(result => commitState(result.state, state))
+      IO.whenA(PopupSurfaceReducer.openThemePicker(themeNames, state).isDefined)(
+        commitTransition(current => PopupSurfaceReducer.openThemePicker(themeNames, current).fold(current)(_.state))
+      )
     }
 
-  private[manager] def openThemeCreatorEffect(state: AppState): IO[Unit] =
-    commitState(PopupSurfaceReducer.openThemeCreator(state).state, state)
+  private[manager] def openThemeCreatorEffect: IO[Unit] =
+    commitTransition(PopupSurfaceReducer.openThemeCreator(_).state)
 
   private def exportCurrentThemeEffect(state: AppState): IO[Unit] =
     val config            = ThemeConfigWriter.themeToConfig(state.persisted.theme)
@@ -156,5 +157,5 @@ final private[manager] class StateManagerSurfacePopupEffects(
       suggestedFileName
     )(ThemeConfigWriter.write(config, _))
 
-  private[manager] def openFileSearchEffect(state: AppState): IO[Unit] =
-    commitState(ModalStateReducer.show(Modal.ListPicker(BufferTextSearch.picker), state).state, state)
+  private[manager] def openFileSearchEffect: IO[Unit] =
+    commitTransition(ModalStateReducer.show(Modal.ListPicker(BufferTextSearch.picker), _).state)

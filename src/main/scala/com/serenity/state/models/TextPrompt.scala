@@ -14,6 +14,9 @@ enum TextPromptPurpose:
   case SessionName(mode: SessionNamePromptMode)
   case RenameSymbol(site: RenameSite)
 
+  /** A name for a version of buffer `bufferId` (#1208), the buffer focused when the prompt opened. */
+  case VersionName(bufferId: BufferId)
+
 /** A one-field prompt: a label, the text being typed, and what the text is for. */
 final case class TextPrompt(label: String, field: TextField, purpose: TextPromptPurpose):
 
@@ -35,6 +38,9 @@ object TextPrompt:
       case SessionNamePromptMode.SaveAs    => "Save session as"
       case SessionNamePromptMode.Rename(_) => "Rename session"
     TextPrompt(label, TextField.of(input), TextPromptPurpose.SessionName(mode))
+
+  def versionName(bufferId: BufferId, input: String = ""): TextPrompt =
+    TextPrompt("Name this version", TextField.of(input), TextPromptPurpose.VersionName(bufferId))
 
   def renameSymbol(site: RenameSite, input: String): TextPrompt =
     TextPrompt("Rename symbol", TextField.of(input), TextPromptPurpose.RenameSymbol(site))

@@ -269,6 +269,17 @@ object ArchivableLambdas {
         }
     }
 
+  /** The changes a module's classes get beside their lambdas, by module, and what the notices and SBOM say of each. */
+  val ModulePatches: Map[String, Patch] = Map(
+    QuietCatsEffect.Module       -> QuietCatsEffect.patch,
+    LazyValsWithoutUnsafe.Module -> LazyValsWithoutUnsafe.patch
+  )
+
+  val ModuleNotices: Map[String, String] = Map(
+    QuietCatsEffect.Module       -> QuietCatsEffect.Notice,
+    LazyValsWithoutUnsafe.Module -> LazyValsWithoutUnsafe.Notice
+  )
+
   /** What the SBOM's pedigree says of a rewritten component. */
   val PedigreeNotes: String =
     "Build-time bytecode rewrite: Scala serializable lambdas changed from LambdaMetafactory.altMetafactory to " +
@@ -288,7 +299,7 @@ object ArchivableLambdas {
       def marked(component: JValue): JValue = component match {
         case JObject(fields) if wanted(s"${text(fields, "group")}:${text(fields, "name")}") =>
           val key   = s"${text(fields, "group")}:${text(fields, "name")}"
-          val notes = if (key == QuietCatsEffect.Module) s"$PedigreeNotes; ${QuietCatsEffect.Notice}" else PedigreeNotes
+          val notes = ModuleNotices.get(key).fold(PedigreeNotes)(notice => s"$PedigreeNotes; $notice")
           val pedigree = JObject(
             Array(
               JField("patches", JArray(Array[JValue](JObject(Array(JField("type", JString("unofficial"))))))),

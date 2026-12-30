@@ -71,7 +71,8 @@ object LineNumberLooks:
     state: AppState,
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
-    rows: Map[PaneId, Set[Int]]
+    rows: Map[PaneId, Set[Int]],
+    frameCounters: FrameCounterBands
   ): LineNumberLooks =
     val wordWrap = state.persisted.config.surfaceConfig.wordWrapEnabled
     val counters = renderPlan.layoutContract.panesInOrder.map { (paneId, pane) =>
@@ -97,22 +98,28 @@ object LineNumberLooks:
           .flatMap(renderPlan.annotations.get)
           .fold(Map.empty[Int, List[Diagnostic]])(_.diagnosticsByLine)
         val sides = pane.lineNumberRect.toList ++ pane.rightLineNumberRect.toList
-        paneId -> sides.map(rect => rowLooks(state, context, paneId, snapshot, rect, wanted, diagnostics, wordWrap))
+        paneId -> sides.map(rect =>
+          rowLooks(
+            frameCounters.counter(state, context, paneId, snapshot, rect),
+            context,
+            wanted,
+            diagnostics,
+            wordWrap
+          )
+        )
     }.toMap
     LineNumberLooks(style, panes)
 
   private def rowLooks(
-    state: AppState,
+    counter: CounterBands,
     context: RenderContext,
-    paneId: PaneId,
-    snapshot: TextLayoutSnapshot,
-    counter: LayoutRect,
     wanted: Set[Int],
     diagnostics: Map[Int, List[Diagnostic]],
     wordWrap: Boolean
   ): Map[Int, Option[LineNumberLook]] =
-    lazy val rowMetrics = RendererPaneContent.textRowMetrics(counter, context, snapshot)
-    lazy val bands      = RendererGutter.counterRowBands(state, context, paneId, snapshot, counter)
+    val snapshot        = counter.snapshot
+    lazy val rowMetrics = RendererPaneContent.textRowMetrics(counter.rect, context, snapshot)
+    lazy val bands      = counter.rowBands
     lazy val counted    = RendererGutter.numberedRows(rowMetrics, snapshot.visualLines.length)
     val shown = (if wanted.isEmpty then Nil else counted).flatMap {
       case (index, screenRow) if wanted.contains(index) =>
