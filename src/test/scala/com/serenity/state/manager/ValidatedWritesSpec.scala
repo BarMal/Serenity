@@ -157,6 +157,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
   final private case class PipelineRig(
       modelRef: Ref[IO, Model],
       pipeline: StateManagerEventPipeline,
+      operations: StateManagerOperationBoundary,
       statesSeenByCommands: Ref[IO, List[AppState]]
   ):
     val stateRef: Ref[IO, AppState] = ModelViews.appRef(modelRef)
@@ -196,7 +197,7 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
         operations,
         undoRecording
       )
-      PipelineRig(model, pipeline, seen)
+      PipelineRig(model, pipeline, operations, seen)
 
   private val invalidate: AppState => AppState = withStaleBufferOrder
 
@@ -206,9 +207,10 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       for
         rig    <- pipelineOver(AppState.initial)
         before <- rig.stateRef.get
-        _ <- rig.pipeline.applyComponentResult(
-          ComponentResult.composite(ComponentResult.updateState(invalidate), ComponentResult.executeCommand(command)),
-          before
+        _ <- rig.operations.dispatch(
+          rig.pipeline.runComponent(_ =>
+            ComponentResult.composite(ComponentResult.updateState(invalidate), ComponentResult.executeCommand(command))
+          )
         )
         seen  <- rig.statesSeenByCommands.get
         after <- rig.stateRef.get
@@ -225,12 +227,13 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       for
         rig    <- pipelineOver(AppState.initial)
         before <- rig.stateRef.get
-        _ <- rig.pipeline.applyComponentResult(
-          ComponentResult.composite(
-            ComponentResult.updateState(invalidate),
-            ComponentResult.reducerResult(ReducerResult.noEffects(invalidate(before)))
-          ),
-          before
+        _ <- rig.operations.dispatch(
+          rig.pipeline.runComponent(_ =>
+            ComponentResult.composite(
+              ComponentResult.updateState(invalidate),
+              ComponentResult.reducerResult(ReducerResult.noEffects(invalidate(before)))
+            )
+          )
         )
         after <- rig.stateRef.get
       yield (before, after)
@@ -253,18 +256,16 @@ class ValidatedWritesSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       runtime = AppState.empty.runtime.copy(uiSurfaces = List(surface))
     )
 
-  "Dismissing the last surface with no editor pane" should "build its fresh buffer and pane without writing state" in {
+  "Dismissing the last surface with no editor pane" should "commit a fresh buffer and pane, focused" in {
     val program =
       for
         rig       <- pipelineOver(noEditorPanes)
-        before    <- rig.stateRef.get
-        dismissed <- rig.pipeline.applyComponentResult(ComponentResult.dismiss, before)
-        after     <- rig.stateRef.get
-      yield (before, dismissed, after)
+        _         <- rig.operations.dispatch(rig.pipeline.runComponent(_ => ComponentResult.dismiss))
+        dismissed <- rig.stateRef.get
+      yield dismissed
 
-    val (before, dismissed, after) = program.unsafeRunSync()
+    val dismissed = program.unsafeRunSync()
 
-    after shouldBe before
     dismissed.runtime.uiSurfaces shouldBe empty
     val panes = dismissed.persisted.layout.editorPanes
     panes should have size 1

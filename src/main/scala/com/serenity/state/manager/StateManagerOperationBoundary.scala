@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import cats.effect.*
 import cats.syntax.all.*
 import com.serenity.config.{AutoSaveMode, SpellCheckConfig, SpellCheckDictionaryFingerprint}
-import com.serenity.diagnostics.{ShutdownTrace, Trace}
+import com.serenity.diagnostics.ShutdownTrace
 import com.serenity.document.CommentRendering
 import com.serenity.io.{FileBrowser, FileEntry}
 import com.serenity.lsp.client.DocumentUri
@@ -38,7 +38,7 @@ final private[manager] class StateManagerOperationBoundary private (
     submittedEffects: Ref[IO, Long],
     beforeDocumentAnalysisStart: IO[Unit],
     beforeEffectsShutdown: IO[Unit],
-    dispatcher: StateManagerDispatcher,
+    private[manager] val dispatcher: StateManagerDispatcher,
     fileWriteLedger: FileWriteLedger,
     discoverDictionaryFingerprints: SpellCheckConfig => IO[List[SpellCheckDictionaryFingerprint]],
     dictionaryCache: DictionaryCache,
@@ -55,13 +55,17 @@ final private[manager] class StateManagerOperationBoundary private (
     wrapAhead: WrapAhead
 ):
 
+  val shownState: ShownState = ShownState.unsafe()
+
+  val firstSight: FirstSight = FirstSight(modelCommit.currentState)
+  private val layoutAhead    = LayoutAhead(wrapAhead, firstSight.presentation, modelCommit.model, submitEffect)
   private val AutoSaveLane: Lane.Keyed = Lane.Keyed(LaneKey.AutoSave, LanePolicy.Sequential)
 
   // The input path's last measured placement, so a typed key can skip measuring the pane again (CursorPlacementShortcut).
   val placements: PlacementMemo = PlacementMemo()
 
   // Built here, over the dispatcher's own model ref, because every commit it makes runs this boundary's follow-up work.
-  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache)
+  val modelCommit: ModelCommit = new ModelCommit(modelRef, this, wrapCache, CommitGuard.over(dispatcher, logger))
 
   def enqueueEvent(event: com.serenity.keystroke.events.Event): IO[Unit] =
     pendingOperations.update(_ :+ StateManagerOperation.Event(event))
@@ -76,34 +80,25 @@ final private[manager] class StateManagerOperationBoundary private (
 
   def ensureCommandRunnerSurface(state: AppState): AppState = CommandRunnerSurfaceEnsuring.ensured(state)
 
-  private def currentModalId(state: AppState): Option[SurfaceId] =
-    state.topModal.map(_.id).orElse(state.modalSurface.map(_.id))
-
   /** The follow-up work of every `ModelCommit` app-state commit. */
   private[manager] def afterCommit(fallbackState: AppState, committedState: AppState): IO[Unit] =
-    logModalTransition(fallbackState, committedState) >> reapplyAbandonedPreview(fallbackState, committedState) >>
+    CommitTransitions.logModalTransition(logger, fallbackState, committedState) >>
+      CommitTransitions.reapplyAbandonedPreview(enqueueEvent, fallbackState, committedState) >>
       scheduleDocumentAnalysis() >>
       ModalEventReducer.findRefreshDue(fallbackState, committedState).traverse_(scheduleFindSearch) >>
       PanelContentSync.outlineRefreshDue(committedState, fallbackState).traverse_(scheduleOutlineRefresh) >>
+      ManuscriptProjectSync.scheduleRead(committedState, fallbackState, submit, postResult) >>
+      CursorReadoutRest.scheduleRest(committedState, fallbackState, submitAfter, postResult) >>
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
       scheduleAutoSaveIfDue(fallbackState, committedState) >>
+      MissingHighlighting.notice(committedState).traverse_(announceOnce) >>
       CommandRunnerOpening
         .openedBy(fallbackState, committedState)
         .traverse_(surfaceId => runnerOpened.get.flatMap(_(surfaceId, fallbackState))) >>
       announceClosedDocuments(fallbackState, committedState) >> forgetClosedBuffers(fallbackState, committedState) >>
-      IO(wrapAhead.after(committedState)) >>
+      layoutAhead.after(committedState) >>
       commitsUnobserved.get.ifM(IO.unit, commitObserver.get.flatMap(_(fallbackState, committedState)))
-
-  /** A preview that `prepareCommit` put back because the runner went away leaves the font loader on the previewed
-    * fonts; the event makes the reducers ask for them to be reloaded.
-    */
-  private def reapplyAbandonedPreview(before: AppState, after: AppState): IO[Unit] =
-    enqueueEvent(com.serenity.keystroke.events.SettingsPreviewAbandoned)
-      .whenA(
-        before.runtime.pendingSetting.isDefined && after.runtime.pendingSetting.isEmpty &&
-          before.persisted.config != after.persisted.config
-      )
 
   /** The IO half of a mode change (see [[ModeTransition]]): tells the language servers, and stops the project task
     * whose record the commit released. The commit's own state change was settled inside it.
@@ -133,24 +128,17 @@ final private[manager] class StateManagerOperationBoundary private (
   private[manager] def logRejectedCommit(errors: List[String]): IO[Unit] =
     logger.error(s"State validation failed: ${errors.mkString(", ")}")
 
-  private def logModalTransition(before: AppState, after: AppState): IO[Unit] =
-    (currentModalId(before), currentModalId(after)) match
-      case (beforeId, afterId) if beforeId != afterId =>
-        logger.debug(
-          s"[STATE MODAL] before=${beforeId.getOrElse("none")} " +
-            s"after=${afterId.getOrElse("none")} focus=${after.persisted.focus}"
-        )
-      case _ => IO.unit
-
   /** #1691: `discoverDictionaryFingerprints` is a real filesystem stat per candidate dictionary path, so this only
-    * calls it when there is anything to check (`requiresDocumentAnalysis`) and reuses `dictionaryFingerprintsRef`'s
-    * cached value for as long as the spell-check config it was discovered from stays the same -- a state commit (this
-    * method's caller, via `afterCommit`) fires on every keystroke, but the dictionaries themselves essentially never
-    * change mid-session. `refreshDictionaryFingerprints` is the intentional cache-busting signal for when they do.
+    * calls it when there is anything to check (`SpellChecker.requiresAnalysis`) and reuses
+    * `dictionaryFingerprintsRef`'s cached value for as long as the spell-check config it was discovered from stays the
+    * same -- a state commit (this method's caller, via `afterCommit`) fires on every keystroke, but the dictionaries
+    * themselves essentially never change mid-session. `refreshDictionaryFingerprints` is the intentional cache-busting
+    * signal for when they do.
     */
   def scheduleDocumentAnalysis(): IO[Unit] =
-    modelCommit.currentState.flatMap { state =>
-      if !requiresDocumentAnalysis(state) then IO.unit
+    modelCommit.model.flatMap { model =>
+      val state = model.app
+      if !SpellChecker.requiresAnalysis(state) then IO.unit
       else
         val spellCheckConfig = state.persisted.config.languageToolsConfig.spellCheck
         cachedDictionaryFingerprints(spellCheckConfig).flatMap { dictionaryFingerprints =>
@@ -165,8 +153,8 @@ final private[manager] class StateManagerOperationBoundary private (
                     IO.unit,
                     beforeDocumentAnalysisStart >>
                       submitAfter(
-                        DebouncedEffects.documentAnalysis(state.persisted.config.analysisDebounce),
-                        documentAnalysisJob
+                        FirstSight.analysisEffect(state),
+                        firstSight.thenRun(model, documentAnalysisJob)
                       )
                   )
           }
@@ -288,9 +276,9 @@ final private[manager] class StateManagerOperationBoundary private (
         DebouncedEffects.outlineRefresh(requested.persisted.config.outlineDebounce),
         modelCommit.currentState.flatMap { snapshot =>
           snapshot.persisted.buffers.get(bufferId).traverse_ { buffer =>
-            IO.delay(PanelSymbolLookup.outlineSymbolsForBuffer(buffer))
-              .flatMap(symbols =>
-                postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, symbols))
+            IO.delay(PanelContentSync.countedOutlineRows(snapshot, buffer))
+              .flatMap((scope, rows) =>
+                postResult(EffectResult.OutlineRefreshed(bufferId, buffer.document.contentVersion, rows, scope))
               )
           }
         }
@@ -393,50 +381,27 @@ final private[manager] class StateManagerOperationBoundary private (
   private def postResult(result: EffectResult): IO[Unit] =
     dispatcher.post(modelCommit.applyResult(result, _ => IO.unit))
 
-  /** Work that cannot be interrupted runs on its own fiber, so only the wait for it is cancelled (see
-    * [[HeldDictionary]]).
-    */
-  private def detachedBlocking[A](work: => A): IO[A] = IO.blocking(work).start.flatMap(_.joinWithNever)
-
-  private def documentAnalysisJob: IO[Unit] =
-    given Logger[IO] = logger
-    Trace
-      .timed("analysis.documentAnalysisJob") {
-        modelCommit.currentState.flatMap { snapshot =>
-          val spellCheckConfig = snapshot.persisted.config.languageToolsConfig.spellCheck
-          // With nothing to check the result needs no dictionary, so it is not parsed until there is (#2422).
-          if !SpellChecker.needsDictionary(snapshot) then
-            postResult(
-              EffectResult.DocumentAnalysisCompleted(
-                SpellChecker.analyzedEntries(snapshot, DictionarySnapshot.unloaded),
-                Map.empty,
-                Nil
-              )
-            )
-          else
-            heldDictionary.snapshotFor(spellCheckConfig).flatMap { dictionary =>
-              val expected = SpellChecker.analysisFingerprints(snapshot, dictionary.fingerprints)
-              val analyzed = SpellChecker.analyzedEntries(snapshot, dictionary)
-              announceMissingDictionary(
-                Option
-                  .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
-                  .flatten
-              ) >>
-                postResult(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
-                // Idle time after the result is published, so the first request for corrections does not pay for it.
-                detachedBlocking(dictionary.context.stems.foreach(_.prepareSuggestions()))
-            }
-        }
-      }
-      .handleErrorWith(error =>
-        documentAnalysisInputsRef.set(None) >> logger.error(error)("[ANALYSIS] Document analysis refresh failed")
-      )
+  private val documentAnalysisJob: IO[Unit] =
+    DocumentAnalysisJob(
+      modelCommit.currentState,
+      heldDictionary,
+      postResult,
+      announceMissingDictionary,
+      documentAnalysisInputsRef.set(None),
+      effectsShutdownRequested.tryGet.map(_.isDefined),
+      logger
+    ).run
 
   /** Tells the writer, once per session and only when there is prose to check, that spell check has no dictionary to
     * check against (#1680). It is a notice rather than a diagnostic on the document: nothing is wrong with the text,
     * and a mark on every document's first line would stay until a dictionary was installed. A peek already showing (the
     * result of something the writer just did) is not replaced; the notice waits for the next analysis.
     */
+  private def announceOnce(notice: Notice): IO[Unit] =
+    announcedNotices
+      .modify(seen => (seen + notice.message, !seen.contains(notice.message)))
+      .ifM(showNotice(notice), IO.unit)
+
   private def announceMissingDictionary(notice: Option[String]): IO[Unit] =
     notice.traverse_ { text =>
       announcedNotices.get.flatMap(seen => IO.unlessA(seen.contains(text))(dispatcher.post(announceIfFree(text))))
@@ -449,13 +414,6 @@ final private[manager] class StateManagerOperationBoundary private (
           modelCommit.updateValidated(model => Some(StateManagerOperationBoundary.withNotice(model, text)))
       )
     }
-
-  private def hasProseToCheck(state: AppState): Boolean =
-    state.persisted.buffers.values.exists(buffer => buffer.usesTextFont && buffer.document.content.weight > 0)
-
-  private def requiresDocumentAnalysis(state: AppState): Boolean =
-    state.persisted.config.languageToolsConfig.spellCheck.enabled ||
-      state.runtime.languageService.diagnosticsState.spellCheckCache.nonEmpty
 
 private[manager] object StateManagerOperationBoundary:
 
@@ -536,7 +494,8 @@ private[manager] object StateManagerOperationBoundary:
     // Owned by this boundary unless the caller shares one on purpose (#1677: never a JVM-wide default): a harness that
     // builds many managers in one process hands them the same cache so the dictionary is parsed once between them.
     dictionaryCache: DictionaryCache = DictionaryCache(),
-    loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _)
+    loadDictionary: (SpellCheckConfig, DictionaryCache) => DictionarySnapshot = DictionaryLoader.loadSnapshot(_, _),
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real
   ): Resource[IO, StateManagerOperationBoundary] =
     Resource.make(
       for
@@ -549,8 +508,13 @@ private[manager] object StateManagerOperationBoundary:
         effectsShutdownRequested <- Deferred[IO, Unit]
         effectsShutDown          <- Deferred[IO, Unit]
         submittedEffects         <- Ref.of[IO, Long](0L)
+        dispatcher               <- StateManagerDispatcher.create(logger)
         (effectLanes, releaseEffectLanes) <- EffectLanes
-          .resource((lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"))
+          .resource(
+            (lane, error) => logger.error(error)(s"[EFFECTS] Job on $lane failed"),
+            dispatcher.leave,
+            delayClock
+          )
           .allocated
         _ <- (effectsShutdownRequested.get >>
           ShutdownTrace.step("effects shutdown")(
@@ -558,7 +522,6 @@ private[manager] object StateManagerOperationBoundary:
           )(using logger))
           .guarantee(effectsShutDown.complete(()).void)
           .start
-        dispatcher        <- StateManagerDispatcher.create(logger)
         fileWriteLedger   <- FileWriteLedger.create
         commitObserver    <- Ref.of[IO, (AppState, AppState) => IO[Unit]]((_, _) => IO.unit)
         commitsUnobserved <- Ref.of[IO, Boolean](false)

@@ -3,7 +3,7 @@ package com.serenity.ui.theme.config
 import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.state.models.AppState
-import com.serenity.ui.theme.{DefaultThemes, Theme}
+import com.serenity.ui.theme.{DefaultThemeName, DefaultThemes, Theme}
 import org.slf4j.LoggerFactory
 
 /** Application-level theme manager that integrates with AppState */
@@ -13,7 +13,7 @@ class AppThemeManager:
   private val configurableManager = new ConfigurableThemeManager(new ThemeConfigLoader())
 
   /** Initialize the application with a default theme */
-  def initializeWithTheme(themeName: String = "dark"): IO[Theme] =
+  def initializeWithTheme(themeName: String = DefaultThemeName.Current): IO[Theme] =
     themeManager
       .loadAndSetTheme(themeName)
       .handleErrorWith(_ =>

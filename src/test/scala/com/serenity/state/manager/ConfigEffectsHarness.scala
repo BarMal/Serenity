@@ -2,6 +2,8 @@ package com.serenity.state.manager
 
 import java.nio.file.{Files, Path}
 
+import scala.util.chaining.scalaUtilChainingOps
+
 import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.TestTemp
@@ -48,8 +50,19 @@ trait ConfigEffectsHarness:
 
     val editor = new EffectEditorPort:
       def enqueueEvent(event: Event): IO[Unit] = events.update(_ :+ event)
-      def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
-        committed.update(_ :+ newState) >> stateRef.set(newState)
+      def commitTransition(transition: AppState => AppState): IO[Unit] =
+        stateRef
+          .modify(current => transition(current).pipe(next => (next, Option.when(next ne current)(next))))
+          .flatMap(_.fold(IO.unit)(next => committed.update(_ :+ next)))
+      def commitTransitionReturning[A](transition: AppState => (AppState, A)): IO[A] =
+        stateRef
+          .modify { current =>
+            val (next, value) = transition(current)
+            (next, (Option.when(next ne current)(next), value))
+          }
+          .flatMap((committedState, value) =>
+            committedState.fold(IO.unit)(next => committed.update(_ :+ next)).as(value)
+          )
       def updateModelValidated(transition: Model => Option[Model]): IO[Unit] =
         modelRef.get.flatMap(model =>
           transition(model).fold(IO.unit)(next => committed.update(_ :+ next.app) >> modelRef.set(next))

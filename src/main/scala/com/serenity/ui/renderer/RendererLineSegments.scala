@@ -5,7 +5,14 @@ import com.serenity.lsp.model.SemanticToken
 import com.serenity.state.models.{AppState, Buffer, TextVisualLine}
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.layout.TextLayoutSnapshot
-import com.serenity.ui.theme.{MarkdownInlineStyling, RichTextStyling, StyledText, TextStyle, Theme}
+import com.serenity.ui.theme.{
+  MarkdownInlineStyling,
+  MarkdownSourceStyling,
+  RichTextStyling,
+  StyledText,
+  TextStyle,
+  Theme
+}
 
 /** The styled segments one visual line is painted with when its styling is not simply the syntax highlighter's: rich
   * text runs, text outside the focused body dimmed, and inline Markdown restyled with its markers hidden. `None` leaves
@@ -42,7 +49,8 @@ private[renderer] object RendererLineSegments:
   ): Option[List[StyledText]] =
     val base = focusDimmed(visualLine, theme, snapshot, activeBodyLine)
     val view = snapshot.markdownInline
-    if !view.isActive then base.orElse(markdownSourceHeading(visualLine, theme, snapshot, buffer, state, context))
+    if !view.isActive then
+      markdownSource(visualLine, theme, snapshot, activeBodyLine, buffer, state, context).orElse(base)
     else
       // The whole logical line is scanned, since a wrapped row can sit inside an emphasis that opened on an earlier one.
       val line = buffer.document.content.getLine(visualLine.bufferLine).getOrElse("")
@@ -66,48 +74,34 @@ private[renderer] object RendererLineSegments:
           )
         )
 
-  /** A Markdown heading in source view is highlighted bold in the theme's heading colour; this repaints its text in the
-    * weight, slant, underline and colour the heading settings give its level, leaving the `#` marker as the theme has
-    * it. Only the row the heading opens on: the highlighter does not know the rows a wrapped heading continues onto are
-    * one.
+  /** A row of highlighted Markdown source, cut from its whole logical line: the rows a heading, a quotation or a code
+    * span wraps onto are part of it. A row that is not focused keeps its faces, which are what it was measured in, and
+    * loses its colours.
     */
-  private def markdownSourceHeading(
+  private def markdownSource(
     visualLine: TextVisualLine,
     theme: Theme,
     snapshot: TextLayoutSnapshot,
+    activeBodyLine: Int => Boolean,
     buffer: Buffer,
     state: AppState,
     context: RenderContext
   ): Option[List[StyledText]] =
     Option
       .when(
-        visualLine.startColumn == 0 && state.syntaxHighlightingEnabled &&
+        state.syntaxHighlightingEnabled && snapshot.richTextDocument.isEmpty &&
           buffer.document.language.contains(LanguageId.Markdown)
-      ) {
-        val line = buffer.document.content.getLine(visualLine.bufferLine).getOrElse("")
-        headingLevel(line)
+      )(buffer.document.content.getLine(visualLine.bufferLine).getOrElse(""))
+      .filter(MarkdownSourceStyling.mayRestyle)
+      .map { line =>
+        val whole = context.caches.themeHighlightCache.highlightLine(line, theme, buffer.document.language, None)
+        val row = MarkdownSourceStyling.slice(
+          MarkdownSourceStyling.styled(whole, line, theme, snapshot.headings),
+          visualLine.startColumn,
+          visualLine.endColumn
+        )
+        if activeBodyLine(visualLine.bufferLine) then row else row.map(muted(_, theme))
       }
-      .flatten
-      .map { level =>
-        val headingStyle = snapshot.headings.textStyle(level)
-        highlighted(visualLine, theme, buffer, state, context, None).map { segment =>
-          if segment.content.forall(char => char == '#' || char.isWhitespace) then segment
-          else
-            segment.copy(
-              style = segment.style.copy(
-                isBold = headingStyle.isBold,
-                isItalic = segment.style.isItalic || headingStyle.isItalic,
-                isUnderlined = segment.style.isUnderlined || headingStyle.isUnderlined
-              ),
-              foregroundColor =
-                MarkdownInlineStyling.headingForeground(segment.foregroundColor, level, theme, snapshot.headings)
-            )
-        }
-      }
-
-  private def headingLevel(line: String): Option[Int] =
-    val hashes = line.takeWhile(_ == '#').length
-    Option.when(hashes >= 1 && hashes <= 6 && line.length > hashes && line.charAt(hashes).isWhitespace)(hashes)
 
   private def highlighted(
     visualLine: TextVisualLine,
@@ -152,4 +146,7 @@ private[renderer] object RendererLineSegments:
     else
       val baseSegments =
         richSegments.getOrElse(List(StyledText(visualLine.text, TextStyle.normal, theme.foreground, theme.background)))
-      Some(baseSegments.map(segment => segment.copy(foregroundColor = theme.muted, backgroundColor = theme.background)))
+      Some(baseSegments.map(muted(_, theme)))
+
+  private def muted(segment: StyledText, theme: Theme): StyledText =
+    segment.copy(foregroundColor = theme.muted, backgroundColor = theme.background)

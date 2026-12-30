@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import java.nio.file.{AccessDeniedException, Files, Path}
 
 import scala.concurrent.duration.*
+import scala.util.chaining.scalaUtilChainingOps
 
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
@@ -66,8 +67,10 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
     fileDialog: Option[FileDialog] = None,
     showNotice: Notice => IO[Unit] = _ => IO.unit
   ): StateManagerSurfacePopupEffects =
-    def commitState(newState: AppState, fallbackState: AppState): IO[Unit] =
-      committed.update(_ :+ newState) >> stateRef.set(newState)
+    def commitTransition(transition: AppState => AppState): IO[Unit] =
+      stateRef
+        .modify(current => transition(current).pipe(next => (next, Option.when(next ne current)(next))))
+        .flatMap(_.fold(IO.unit)(next => committed.update(_ :+ next)))
 
     lazy val popups: StateManagerSurfacePopupEffects = new StateManagerSurfacePopupEffects(
       stateRef.get,
@@ -75,12 +78,12 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
       themeManager,
       themeNamesRef,
       fileDialog,
-      commitState,
+      commitTransition,
       lanes,
       {
         case AppEffect.Theme(effect)                           => popups.interpretThemeEffect(effect)
         case AppEffect.Surface(SurfaceEffect.OpenThemePicker)  => stateRef.get.flatMap(popups.openThemePickerEffect)
-        case AppEffect.Surface(SurfaceEffect.OpenThemeCreator) => stateRef.get.flatMap(popups.openThemeCreatorEffect)
+        case AppEffect.Surface(SurfaceEffect.OpenThemeCreator) => popups.openThemeCreatorEffect
         case _                                                 => IO.unit
       },
       update => IO.pure(update(AppConfig.default)),
@@ -91,7 +94,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
 
   "StateManagerSurfacePopupEffects" should "toggle from the initial dark theme to light" in {
     val fixture = harness()
-    AppState.initial.persisted.theme.name shouldBe "dark"
+    AppState.initial.persisted.theme.name shouldBe "harbour-dark"
 
     fixture.popups.interpretThemeIntent(ThemeIntent.ToggleTheme, AppState.initial).unsafeRunSync()
 
@@ -105,7 +108,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
 
     fixture.popups.interpretThemeIntent(ThemeIntent.ToggleTheme, lightState).unsafeRunSync()
 
-    fixture.stateRef.get.unsafeRunSync().persisted.theme.name shouldBe "dark"
+    fixture.stateRef.get.unsafeRunSync().persisted.theme.name shouldBe "harbour-dark"
   }
 
   it should "reload the buffer's current theme by name" in {
@@ -166,7 +169,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
     val fixture = harness()
 
     fixture.popups.interpretThemeIntent(ThemeIntent.ReloadThemes, AppState.initial).unsafeRunSync()
-    fixture.popups.openFileSearchEffect(AppState.initial).unsafeRunSync()
+    fixture.popups.openFileSearchEffect.unsafeRunSync()
 
     val after = fixture.stateRef.get.unsafeRunSync()
     after.runtime.uiSurfaces.map(_.content) shouldBe

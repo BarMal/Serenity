@@ -133,6 +133,10 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.noticeAccentBar,
       (config, value) => config.withNoticeAccentBar(value)
     ),
+    field("ui.context_menu.dividers")(boolean)(
+      _.surfaceConfig.contextMenuDividers,
+      (config, value) => config.withContextMenuDividers(value)
+    ),
     // Column-based document layout (issue #1338, Phase 1): global toggle, only takes effect while word wrap is also
     // on. `columnGap` is clamped by `SurfaceConfig.normalized`, not filtered here.
     named(

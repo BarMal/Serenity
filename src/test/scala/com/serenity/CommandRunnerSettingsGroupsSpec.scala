@@ -120,6 +120,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "window-chrome",
       "menu-bar",
       "command-runner-key-hints",
+      "settings-group-previews",
       "settings-summon"
     )
     // Blur, spacing, corners, outlines, render cadence and decorative extras are one Advanced leaf, not five groups.

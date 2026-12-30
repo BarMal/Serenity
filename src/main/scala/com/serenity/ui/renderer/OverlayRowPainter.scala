@@ -73,13 +73,13 @@ private[renderer] object OverlayRowPainter:
       rowView.row.backgroundColor
         .map(_.withAlpha(baseBg.alpha))
         .getOrElse(
-          if rowView.row.selected then theme.highlighted.background.withAlpha(baseBg.alpha)
+          if rowView.row.selected then theme.selection.background.withAlpha(baseBg.alpha)
           else baseBg
         )
     val rowForeground =
       rowView.row.foregroundColor
         .map(_.withAlpha(baseFg.alpha))
-        .getOrElse(if rowView.row.selected then theme.highlighted.foreground.withAlpha(baseFg.alpha) else baseFg)
+        .getOrElse(if rowView.row.selected then theme.selection.foreground.withAlpha(baseFg.alpha) else baseFg)
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 
@@ -95,7 +95,7 @@ private[renderer] object OverlayRowPainter:
           color = rowBackground
         )
       }
-    if rowView.row.selected then surface.enableStyle(theme.focusStyle)
+    if wholeRowInFocusStyle(rowView.row) then surface.enableStyle(theme.focusStyle)
     CharacterRenderer.renderStringPlain(surface, x, y, " " * width)
 
     // Only the glyphs move. The row's background fill and its blanking pass above stay full-bleed, so a selected row
@@ -116,7 +116,8 @@ private[renderer] object OverlayRowPainter:
         font,
         cellMetrics,
         advances,
-        pixelY
+        pixelY,
+        textInsetPx
       )
     }
 
@@ -133,7 +134,8 @@ private[renderer] object OverlayRowPainter:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    pixelY: Option[Int]
+    pixelY: Option[Int],
+    textInsetPx: Double
   ): Unit =
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
@@ -225,6 +227,24 @@ private[renderer] object OverlayRowPainter:
             rowBackground,
             font
           )
+        case OverlayRowLayout.List(shape, parts) =>
+          OverlayListRowRenderer.render(
+            surface,
+            x,
+            y,
+            width,
+            shape,
+            parts,
+            glyphs.selected,
+            theme,
+            rowForeground,
+            rowBackground,
+            font,
+            cellMetrics,
+            advances,
+            pixelY,
+            textInsetPx
+          )
     }
 
     if surface.text.measuresText then
@@ -247,7 +267,20 @@ private[renderer] object OverlayRowPainter:
 
     if cursorVisible then
       rowView.row.cursorColumn
-        .flatMap(cursorColumn => cursorPlacement(rowView.row, x, width, cursorColumn, rowView.useMeasuredCursor))
+        .flatMap(cursorColumn =>
+          OverlayRowCaret.placementFor(
+            rowView.row,
+            x,
+            width,
+            cursorColumn,
+            rowView.useMeasuredCursor,
+            font,
+            cellMetrics,
+            advances,
+            surface.text.measuresText,
+            textInsetPx
+          )
+        )
         .foreach { placement =>
           if placement.useMeasured && shouldUseMeasuredCursor(surface) then
             renderMeasuredCursor(
@@ -260,7 +293,8 @@ private[renderer] object OverlayRowPainter:
               cellMetrics,
               advances,
               rowLeftXPx,
-              rowRightXPx
+              rowRightXPx,
+              placement.offsetPx
             )
           else if placement.cellColumn >= 0 && placement.cellColumn < width then
             surface.setForegroundColor(theme.background)
@@ -268,99 +302,15 @@ private[renderer] object OverlayRowPainter:
             CharacterRenderer.renderChar(surface, placement.x + placement.cellColumn, y, ' ')
         }
 
-    if rowView.row.selected then surface.disableStyle(theme.focusStyle)
+    if wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
+
+  /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
+  private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
+    row.selected && (row.layout match
+      case OverlayRowLayout.List(_, _) => false
+      case _                           => true)
 
   final private case class OverlayRowView(row: OverlayRow, useMeasuredCursor: Boolean)
-
-  final private case class CursorPlacement(x: Int, textBeforeCursor: String, useMeasured: Boolean = false):
-    def cellColumn: Int =
-      textBeforeCursor.length
-
-  private def cursorPlacement(
-    row: OverlayRow,
-    x: Int,
-    width: Int,
-    cursorColumn: Int,
-    useMeasuredCursor: Boolean
-  ): Option[CursorPlacement] =
-    row.layout match
-      case OverlayRowLayout.Plain =>
-        Some(plainCursorPlacement(row, x + row.leadingPadding.max(0).min(width), cursorColumn, useMeasuredCursor))
-      case OverlayRowLayout.Split =>
-        splitCursorPlacement(row, x, width, cursorColumn)
-      case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns =>
-        columnCursorPlacement(row, x, width, cursorColumn)
-      case OverlayRowLayout.Distributed =>
-        None
-
-  /** Each segment starts on the cell its text has in the row's, wherever the measured text before it ends, so the caret
-    * is measured from the start of the segment it is in.
-    */
-  private def plainCursorPlacement(
-    row: OverlayRow,
-    x: Int,
-    cursorColumn: Int,
-    useMeasuredCursor: Boolean
-  ): CursorPlacement =
-    val column = cursorColumn.max(0).min(row.plainText.length)
-    val starts = row.segments.scanLeft(0)((start, segment) => start + segment.text.length + 1).dropRight(1)
-    val start  = starts.takeWhile(_ <= column).lastOption.getOrElse(0)
-    CursorPlacement(x + start, row.plainText.slice(start, column), useMeasuredCursor)
-
-  private def splitCursorPlacement(
-    row: OverlayRow,
-    x: Int,
-    width: Int,
-    cursorColumn: Int
-  ): Option[CursorPlacement] =
-    row.segments match
-      case left :: rightSegments if rightSegments.nonEmpty =>
-        val rightTexts     = rightSegments.map(_.text)
-        val rightGroupText = rightTexts.mkString(" ")
-        val rightStartCol  = left.text.length + 1
-        val rightStartX =
-          if row.cursorColumn.nonEmpty then x + rightStartCol
-          else
-            val rightGroupWidth = math.min(width, rightGroupText.length)
-            x + math.max(0, width - rightGroupWidth)
-        if cursorColumn <= left.text.length then
-          Some(CursorPlacement(x, left.text.take(cursorColumn.max(0).min(left.text.length)), useMeasured = true))
-        else
-          val localColumn = (cursorColumn - rightStartCol).max(0).min(rightGroupText.length)
-          Some(CursorPlacement(rightStartX, rightGroupText.take(localColumn), useMeasured = true))
-      case _ =>
-        Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length))))
-
-  /** A setting's value is the third column: against the right edge when it is the last, and at the left of its column
-    * when the default follows it. Both follow it in the row's text, so the caret is counted back from the value's end.
-    */
-  private def columnCursorPlacement(
-    row: OverlayRow,
-    x: Int,
-    width: Int,
-    cursorColumn: Int
-  ): Option[CursorPlacement] =
-    def inValue(
-      value: OverlaySegment,
-      after: List[OverlaySegment],
-      columnX: Int,
-      columnWidth: Int,
-      alignRight: Boolean
-    ) =
-      val shown    = OverlayColumnRowRenderer.fitCellText(value.text, columnWidth)
-      val valueEnd = row.plainText.length - after.map(_.text.length + 1).sum
-      val before   = shown.take((value.text.length - (valueEnd - cursorColumn).max(0)).max(0))
-      val valueX   = if alignRight then columnX + math.max(0, columnWidth - shown.length) else columnX
-      Some(CursorPlacement(valueX, before, useMeasured = true))
-    row.segments match
-      case _ :: _ :: value :: Nil if value.selected =>
-        val (labelWidth, hintWidth, valueWidth) = OverlayColumnRowRenderer.threeColumnWidths(width)
-        inValue(value, Nil, x + labelWidth + hintWidth + 2, valueWidth, alignRight = true)
-      case _ :: _ :: value :: default :: Nil if value.selected =>
-        val (labelWidth, hintWidth, valueWidth, _) = OverlayColumnRowRenderer.fourColumnWidths(width)
-        inValue(value, List(default), x + labelWidth + hintWidth + 2, valueWidth, alignRight = false)
-      case _ =>
-        Some(CursorPlacement(x, row.plainText.take(cursorColumn.max(0).min(row.plainText.length))))
 
   /** `row` with spaces where its pre-edit and the rest of the field are: [[renderPreedit]] draws those, measured, and a
     * row in segments would put wide characters elsewhere, on the cell grid.
@@ -403,7 +353,8 @@ private[renderer] object OverlayRowPainter:
     val rowStyle    = if rowView.row.selected then theme.focusStyle else TextStyle.normal
     val rightEdgePx = cellMetrics.toPixelX(x + width).toFloat
     def pxAt(column: Int): Option[Float] =
-      cursorPlacement(rowView.row, x, width, column, rowView.useMeasuredCursor)
+      OverlayRowCaret
+        .placement(rowView.row, x, width, column, rowView.useMeasuredCursor)
         .map(place => cellMetrics.toPixelX(place.x) + advances.advanceOf(place.textBeforeCursor, font))
     def draw(start: Int, end: Int, style: TextStyle, foreground: RenderColor, background: RenderColor): Unit =
       for
@@ -454,7 +405,8 @@ private[renderer] object OverlayRowPainter:
               math.max(0, math.min(cursorColumn - width + 1, row.plainText.length - width))
             case _ =>
               0
-        case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns | OverlayRowLayout.Distributed =>
+        case OverlayRowLayout.Columns | OverlayRowLayout.PriorityColumns | OverlayRowLayout.Distributed |
+            OverlayRowLayout.List(_, _) =>
           0
 
     if scrollOffset == 0 then OverlayRowView(row, useMeasuredCursor)
@@ -509,9 +461,10 @@ private[renderer] object OverlayRowPainter:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     minXPx: Int,
-    maxRightXPx: Int
+    maxRightXPx: Int,
+    offsetPx: Double
   ): Unit =
-    val caret = measuredCaret(x, yPx, textBeforeCursor, font, cellMetrics, advances, minXPx, maxRightXPx)
+    val caret = measuredCaret(x, yPx, textBeforeCursor, font, cellMetrics, advances, minXPx, maxRightXPx, offsetPx)
     surface.pixels.fillPixelRect(caret.xPx, caret.yPx, caret.widthPx, caret.heightPx, theme.cursor)
 
   private def measuredCaret(
@@ -522,12 +475,13 @@ private[renderer] object OverlayRowPainter:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     minXPx: Int,
-    maxRightXPx: Int
+    maxRightXPx: Int,
+    offsetPx: Double
   ): PixelRect =
-    val advancePx    = advances.advanceOf(textBeforeCursor, font)
+    val advancePx    = offsetPx + advances.advanceOf(textBeforeCursor, font)
     val rawWidthPx   = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
     val caretWidthPx = math.min(rawWidthPx, math.max(1, maxRightXPx - minXPx))
-    val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx)
+    val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx).toInt
     val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretWidthPx))
     PixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight)
 
@@ -546,8 +500,19 @@ private[renderer] object OverlayRowPainter:
   ): Option[PixelRect] =
     val shown = scrolledRowView(row, width)
     for
-      column    <- shown.row.cursorColumn
-      placement <- cursorPlacement(shown.row, x, width, column, shown.useMeasuredCursor)
+      column <- shown.row.cursorColumn
+      placement <- OverlayRowCaret.placementFor(
+        shown.row,
+        x,
+        width,
+        column,
+        shown.useMeasuredCursor,
+        font,
+        cellMetrics,
+        advances,
+        measuresText,
+        textInsetPx = 0.0
+      )
     yield
       if measuresText then
         measuredCaret(
@@ -558,7 +523,8 @@ private[renderer] object OverlayRowPainter:
           cellMetrics,
           advances,
           cellMetrics.toPixelX(x),
-          cellMetrics.toPixelX(x + width)
+          cellMetrics.toPixelX(x + width),
+          placement.offsetPx
         )
       else
         val column = placement.x + CellWrapping.cellsOf(placement.textBeforeCursor)
