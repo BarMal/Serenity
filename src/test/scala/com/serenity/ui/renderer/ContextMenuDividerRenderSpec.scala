@@ -29,7 +29,7 @@ class ContextMenuDividerRenderSpec extends AnyFlatSpec with Matchers:
     title = "editor",
     targetFocus = Focus.EditorPane(paneId),
     items = List("one" -> false, "two" -> false, "three" -> true, "four" -> false, "five" -> true).map((name, starts) =>
-      ContextMenuItem(name, name, command, startsGroup = starts)
+      ContextMenuItem.running(name, name, command, startsGroup = starts)
     )
   )
 

@@ -179,8 +179,10 @@ private[renderer] object RendererChromePlan:
     Damage.surfaceIds(damage).exists { surfaceId =>
       val current =
         (if surfaceId == UiSurface.TabBarSurfaceId then contract.tabBarRect.toList
-         else contract.overlayRect(surfaceId).toList ++ contract.panelRect(surfaceId).toList)
-          .map(pixelRectOf(context.cellMetrics))
+         else if surfaceId == UiSurface.MenuBarSurfaceId then contract.menuBarRect.toList
+         else contract.overlayRect(surfaceId).toList ++ contract.panelRect(surfaceId).toList) .map(
+          pixelRectOf(context.cellMetrics)
+        )
       val places = current ++ previous.get(surfaceId).toList
       places.isEmpty || places.exists(place => regions.exists(_.intersects(place)))
     }

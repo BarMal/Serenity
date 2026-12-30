@@ -190,7 +190,8 @@ final private[manager] class StateManagerEventPipeline(
       currentState = modelCommit.currentState,
       applyReducerResult = applyReducerResult,
       authoritativeScene = state.authoritativeScene,
-      wrapCache = wrappedLines
+      wrapCache = wrappedLines,
+      menuBarMenus = modelCommit.model.map(MenuBarCatalog.forThisOs.menusOf)
     ),
     editorMouseTargeting,
     editorContextMenuHitTesting,

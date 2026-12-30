@@ -84,13 +84,12 @@ object LineEndingChoice:
       .getOrElse(s"Buffer ${buffer.id.value}")
 
 final private[manager] class LineEndingEffects(
-    currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     updateModelValidated: (Model => Option[Model]) => IO[Unit]
 ):
 
   def chooseLineEnding: IO[Unit] =
-    currentState.flatMap(current => LineEndingChoice.withPickerOpened(current).fold(IO.unit)(commitState(_, current)))
+    commitTransition(current => LineEndingChoice.withPickerOpened(current).getOrElse(current))
 
   def setLineEnding(bufferId: BufferId, ending: LineEnding): IO[Unit] =
     updateModelValidated(model => Some(LineEndingChoice.changed(model, bufferId, ending)))

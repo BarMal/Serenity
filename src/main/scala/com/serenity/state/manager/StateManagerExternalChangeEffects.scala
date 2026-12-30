@@ -20,7 +20,7 @@ final private[manager] class StateManagerExternalChangeEffects(
     fileManager: FileManager,
     isSaving: Path => IO[Boolean],
     reloadBuffer: BufferId => IO[Unit],
-    openReloadConflictModal: (AppState, BufferId, String) => IO[Unit],
+    openReloadConflictModal: (BufferId, String) => IO[Unit],
     bufferLabelFor: Buffer => String
 ):
 
@@ -66,7 +66,7 @@ final private[manager] class StateManagerExternalChangeEffects(
           // A blocking modal already up (most likely this buffer's own reload-conflict prompt from an earlier poll or
           // focus-gain) must not get a second one stacked on top of it -- code review finding on PR #1664.
           if state.hasBlockingModal then IO.unit
-          else openReloadConflictModal(state, buffer.id, bufferLabelFor(buffer))
+          else openReloadConflictModal(buffer.id, bufferLabelFor(buffer))
         case Some(buffer) => reloadBuffer(buffer.id)
         case None         => IO.unit
     }

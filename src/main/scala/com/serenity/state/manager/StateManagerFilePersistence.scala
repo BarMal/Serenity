@@ -38,7 +38,7 @@ private[manager] trait FileEffectLanes:
   */
 final private[manager] class StateManagerFilePersistence(
     currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     fileManager: FileManager,
     sessionPersistence: SessionPersistence,
     logger: Logger[IO],
@@ -192,12 +192,12 @@ final private[manager] class StateManagerFilePersistence(
 
   /** Goes to `line` of the buffer showing `path`; a jump that opened the file is recorded as leaving `origin`. */
   private def goToLine(path: Path, line: Int, origin: Option[NavigationPoint]): IO[Unit] =
-    currentState.flatMap(state =>
-      FileResults.openBufferFor(state, path).traverse_ { bufferId =>
-        NavigationTransitions.navigation(NavigationIntent.GoToBufferLine(bufferId, line), state, wrapCache) match
+    commitTransition(current =>
+      FileResults.openBufferFor(current, path).fold(current) { bufferId =>
+        NavigationTransitions.navigation(NavigationIntent.GoToBufferLine(bufferId, line), current, wrapCache) match
           case NavigationOutcome.Applied(result) =>
-            commitState(origin.fold(result.state)(NavigationTransitions.recordedFrom(_, state, result.state)), state)
-          case NavigationOutcome.Ignored(_) => IO.unit
+            origin.fold(result.state)(NavigationTransitions.recordedFrom(_, current, result.state))
+          case NavigationOutcome.Ignored(_) => current
       }
     )
 
@@ -206,7 +206,10 @@ final private[manager] class StateManagerFilePersistence(
     val intent = if preview then OpenIntent.Preview else OpenIntent.Keep
     currentState.flatMap { state =>
       if FileResults.openBufferFor(state, path).isDefined then
-        commitState(FileResults.surfaced(state, path, intent), state)
+        commitTransition(current =>
+          if FileResults.openBufferFor(current, path).isDefined then FileResults.surfaced(current, path, intent)
+          else current
+        )
       else
         submitIgnoringShutdown(
           fileLane(path),
@@ -371,10 +374,7 @@ final private[manager] class StateManagerFilePersistence(
       case _ => IO.unit
 
   private def offerReformat(before: AppState, path: Path): IO[Unit] =
-    (currentState, IO.monotonic).flatMapN { (opened, now) =>
-      val offered = ImportReformatOffer.afterOpening(before, opened, path, now.toNanos)
-      if offered eq opened then IO.unit else commitState(offered, opened)
-    }
+    IO.monotonic.flatMap(now => commitTransition(ImportReformatOffer.afterOpening(before, _, path, now.toNanos)))
 
   private def warnIfLarge(path: Path, loaded: Buffer): IO[Unit] =
     currentState.flatMap(state =>
@@ -393,7 +393,7 @@ final private[manager] class StateManagerFilePersistence(
     }
 
   private def commit(result: EffectResult): IO[Unit] =
-    currentState.flatMap(state => commitState(EffectResult.applyIfCurrent(state, result, wrapCache = wrapCache), state))
+    commitTransition(EffectResult.applyIfCurrent(_, result, wrapCache = wrapCache))
 
   private def awaitLane[A](lane: Lane.Scheduled, job: IO[A]): IO[A] =
     Deferred[IO, Either[Throwable, A]].flatMap { outcome =>

@@ -15,6 +15,7 @@ command/PlaceholderIntent.scala	base
 command/PresetSettingsEdit.scala	services
 command/menu/CommandToggleState.scala	model
 command/menu/DynamicMenu.scala	model
+command/menu/MenuBarItems.scala	model
 command/menu/MenuDispatch.scala	model
 command/menu/MenuEntry.scala	base
 command/menu/MenuItemState.scala	model
