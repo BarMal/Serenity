@@ -45,10 +45,10 @@ Run `sbt "app/Test/runMain com.serenity.docs.KeyboardReferenceTable"` to rewrite
 | Toggle shortcuts help | `toggle_shortcuts_help` | `F1` | `F1` |
 | Open logs folder | `open_logs_folder` | `F2` | `F2` |
 | Focus notice | `focus_notice` | `F6` | `F6` |
-| Focus left | `focus_left` | `Alt+Left` | `Alt+Left` |
-| Focus right | `focus_right` | `Alt+Right` | `Alt+Right` |
-| Focus up | `focus_up` | `Alt+Up` | `Alt+Up` |
-| Focus down | `focus_down` | `Alt+Down` | `Alt+Down` |
+| Focus left | `focus_left` | `Alt+Left` | `Alt+Cmd+Left` |
+| Focus right | `focus_right` | `Alt+Right` | `Alt+Cmd+Right` |
+| Focus up | `focus_up` | `Alt+Up` | `Alt+Cmd+Up` |
+| Focus down | `focus_down` | `Alt+Down` | `Alt+Cmd+Down` |
 | Toggle chapter ghosts | `toggle_chapter_ghosts` | `Ctrl+Shift+G` | `Cmd+Shift+G` |
 | Open chapter note | `open_chapter_note` | `Ctrl+Shift+N` | `Cmd+Shift+N` |
 | Open keyword note | `open_keyword_note` | `Ctrl+Shift+K` | `Cmd+Shift+K` |
