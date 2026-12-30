@@ -70,6 +70,18 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.listRows,
       (config, value) => config.withListRows(value)
     ),
+    field("ui.file_name.pane_header")(boolean)(
+      _.interfaceConfig.fileNamePlaces.paneHeader,
+      (config, value) => config.withFileNamePlaces(_.copy(paneHeader = value))
+    ),
+    field("ui.file_name.tab")(boolean)(
+      _.interfaceConfig.fileNamePlaces.tab,
+      (config, value) => config.withFileNamePlaces(_.copy(tab = value))
+    ),
+    field("ui.file_name.window_title")(boolean)(
+      _.interfaceConfig.fileNamePlaces.windowTitle,
+      (config, value) => config.withFileNamePlaces(_.copy(windowTitle = value))
+    ),
     field("ui.readout.enabled")(boolean)(
       _.interfaceConfig.readout.enabled,
       (config, value) => config.withReadoutEnabled(value)
