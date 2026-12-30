@@ -266,6 +266,7 @@ object ConfigGenerators:
       inHeader    <- Gen.oneOf(true, false)
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
+      startPage   <- oneOfEnum(StartPageStyle.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -280,7 +281,8 @@ object ConfigGenerators:
       ReadoutConfig(readout, rest),
       headerStyle,
       listRows,
-      FileNamePlaces(inHeader, onTab, inTitle)
+      FileNamePlaces(inHeader, onTab, inTitle),
+      startPage
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =

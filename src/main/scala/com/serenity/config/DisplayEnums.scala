@@ -349,3 +349,18 @@ object CornerPosition:
       case "bottom-left"  => Some(CornerPosition.BottomLeft)
       case "bottom-right" => Some(CornerPosition.BottomRight)
       case _              => None
+
+/** How the start page is laid out: in groups under headings with one left edge, in the same groups with every row
+  * centred, or as the single centred list it was.
+  */
+enum StartPageStyle(val configKey: String):
+  case Sections extends StartPageStyle("sections")
+  case Centred  extends StartPageStyle("centred")
+  case Plain    extends StartPageStyle("list")
+
+object StartPageStyle:
+
+  val Default: StartPageStyle = Sections
+
+  def fromConfigKey(value: String): Option[StartPageStyle] =
+    StartPageStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
