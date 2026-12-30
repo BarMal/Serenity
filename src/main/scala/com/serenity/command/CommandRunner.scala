@@ -42,6 +42,8 @@ final case class CommandRunner(
     statusSegments: List[StatusSegment] = Nil,
     // `ui.settings.group_previews`, refreshed with `optionSelections` in `activate`/`updateInputItems`.
     groupPreviews: Boolean = false,
+    // `ui.list_rows` resolved against the density, refreshed alongside `groupPreviews`.
+    listRowShape: ListRowShape = ListRowShape.TwoLine,
     context: CommandRunnerContext = CommandRunnerContext.empty,
     // issue #1048: MRU (most-recently-used) tracking for palette commands -- keyed by `Command.name`, valued by an
     // incrementing "recency generation" (higher = used more recently), bumped by `recordCommandUsage` whenever a

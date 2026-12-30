@@ -2,6 +2,7 @@ package com.serenity.ui.layout
 
 import scala.annotation.unused
 
+import com.serenity.config.ListRowShape
 import com.serenity.markdown.{MarkdownDocumentPreview, MarkdownPreviewCache}
 import com.serenity.rope.Rope
 import com.serenity.state.models.*
@@ -27,6 +28,7 @@ enum OverlayRowLayout:
   case Split
   case Columns
   case PriorityColumns
+  case List(shape: ListRowShape, parts: ListRowParts)
 
 /** A segment whose text starts `insetCells` in from its cell's left edge, rather than centred, and has `cells` cells of
   * room. A painter that can measure text cuts a longer one by pixels, ending it in `ellipsis`, so it never reaches the
@@ -77,6 +79,16 @@ final case class OverlayRow(
     segmentInsetPx: Double = 0.0,
     preedit: Option[ShownPreedit] = None
 )
+
+object OverlayRow:
+
+  def list(parts: ListRowParts, shape: ListRowShape, selected: Boolean): OverlayRow =
+    OverlayRow(
+      plainText = parts.segments.map(_.text).mkString(" - "),
+      selected = selected,
+      segments = parts.segments,
+      layout = OverlayRowLayout.List(shape, parts)
+    )
 
 final case class ResolvedSurfaceContent(
     title: Option[String] = None,
@@ -181,7 +193,7 @@ object SurfaceContentResolver:
         ResolvedSurfaceContent()
       case SurfaceContent.Terminal(buffer, cursor) =>
         PanelContentResolver.resolveTerminal(rect, mode, buffer, cursor)
-      case SurfaceContent.Outline(symbols, activeLocation, scroll) =>
+      case SurfaceContent.Outline(symbols, activeLocation, scroll, _) =>
         PanelContentResolver.resolveOutline(rect, mode, symbols, activeLocation, scroll)
       case SurfaceContent.Comments(symbols, activeLocation, scroll) =>
         PanelContentResolver.resolveComments(rect, mode, symbols, activeLocation, scroll)

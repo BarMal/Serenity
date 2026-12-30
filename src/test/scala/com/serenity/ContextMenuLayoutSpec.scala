@@ -64,8 +64,7 @@ class ContextMenuLayoutSpec extends AnyFlatSpec with Matchers:
     ContextMenuSurfaceComposition.frameHeight(
       menu,
       itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows =
-        SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config.interfaceDensity)
+      itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
     )
 
   private def menuRect(state: AppState): LayoutRect =

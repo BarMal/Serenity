@@ -35,10 +35,18 @@ import org.typelevel.log4cats.noop.{NoOpFactory, NoOpLogger}
   */
 object StartupWarmUp:
 
-  final case class Plan(rounds: Int, paragraphs: Int)
+  final case class Plan(rounds: Int, paragraphs: Int, palette: Boolean = true)
 
   object Plan:
     val default: Plan = Plan(rounds = 12, paragraphs = 60)
+
+  /** `-Dserenity.warmup.palette=false` leaves the command palette out of the warm-up. The start-up cache's training run
+    * sets it (scripts/train-aot-cache.sh): what the palette's search reaches pushed the cache past what the JDK can
+    * archive (#3271).
+    */
+  val PaletteProperty: String = "serenity.warmup.palette"
+
+  def paletteWanted(property: Option[String]): Boolean = !property.exists(_.trim.equalsIgnoreCase("false"))
 
   enum Outcome:
     case Completed(steps: Int)
@@ -81,7 +89,9 @@ object StartupWarmUp:
       val singles  = List.fill(SingleKeys)(List(keystroke()))
       val takeBack = List.fill(TakenBack)(PendingInput.Ready(DeleteBackward))
       val toggle   = List(PendingInput.Ready(ToggleCommandRunner))
-      val palette  = toggle :: PaletteSearch.toList.map(letter => List(typed(letter))) ::: List(toggle)
+      val palette =
+        if plan.palette then toggle :: PaletteSearch.toList.map(letter => List(typed(letter))) ::: List(toggle)
+        else Nil
       burst :: singles ::: takeBack :: palette ::: movements.map(event => List(PendingInput.Ready(event)))
     List.fill(plan.rounds)(()).flatMap(_ => round)
 

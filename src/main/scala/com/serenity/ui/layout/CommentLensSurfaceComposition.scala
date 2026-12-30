@@ -79,9 +79,10 @@ object CommentLensSurfaceComposition extends RowCompositionSupport:
       cursorOffset = row.cursorColumn,
       segments = row.segments,
       layout = row.layout match
-        case OverlayRowLayout.Distributed     => SurfacePaintLayout.Distributed
-        case OverlayRowLayout.Plain           => SurfacePaintLayout.Plain
-        case OverlayRowLayout.Split           => SurfacePaintLayout.Split
-        case OverlayRowLayout.Columns         => SurfacePaintLayout.Columns
-        case OverlayRowLayout.PriorityColumns => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Distributed        => SurfacePaintLayout.Distributed
+        case OverlayRowLayout.Plain              => SurfacePaintLayout.Plain
+        case OverlayRowLayout.Split              => SurfacePaintLayout.Split
+        case OverlayRowLayout.Columns            => SurfacePaintLayout.Columns
+        case OverlayRowLayout.PriorityColumns    => SurfacePaintLayout.Plain
+        case OverlayRowLayout.List(shape, parts) => SurfacePaintLayout.List(shape, parts)
     )

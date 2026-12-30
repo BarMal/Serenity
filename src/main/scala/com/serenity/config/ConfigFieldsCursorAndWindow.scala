@@ -66,6 +66,10 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.interfaceConfig.paneHeaderStyle,
       (config, value) => config.withPaneHeaderStyle(value)
     ),
+    field("ui.list_rows")(enumerated(ListRows.fromConfigKey, _.configKey))(
+      _.listRows,
+      (config, value) => config.withListRows(value)
+    ),
     field("ui.readout.enabled")(boolean)(
       _.interfaceConfig.readout.enabled,
       (config, value) => config.withReadoutEnabled(value)
