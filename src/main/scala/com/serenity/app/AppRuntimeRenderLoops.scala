@@ -11,7 +11,7 @@ import com.serenity.diagnostics.{FramePhase, FramePhaseClock, FrameTimings, KeyL
 import com.serenity.input.*
 import com.serenity.keystroke.events.Event
 import com.serenity.state.manager.*
-import com.serenity.state.models.{AppState, Damage, MenuBarState}
+import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
 import fs2.concurrent.SignallingRef
 import fs2.{Chunk, Stream}
@@ -347,11 +347,7 @@ private[serenity] object AppRuntimeRenderLoops:
     stateManager.getCurrentState.flatMap { state =>
       cachedTranslators(state.persisted.config, translatorCache).flatMap(translators =>
         inputRouter.setActiveTranslator(FocusedInputTranslator.forState(state, translators)) >>
-          inputRouter.setCursorPeekEnabled(state.persisted.config.surfaceConfig.commandRunnerCursorPeekEnabled) >>
-          inputRouter.setSummonConfig(state.persisted.config.summon) >>
-          inputRouter.setMenuBarKeysEnabled(
-            state.runtime.menuBar.presence != MenuBarState.Presence.Absent
-          )
+          InputRouterSettings.followed(inputRouter, state)
       )
     }
 
