@@ -52,8 +52,7 @@ object DamageProducer:
         chromeDamage(before, after),
         fullRenderDamage(before, after),
         paneChromeDamage(before, after),
-        statusLineDamage(before, after),
-        tabBarDamage(before, after),
+        DerivedSurfaceDamage.between(before, after),
         wordInProgressDamage(before, after),
         scrollbarDamage(before, after)
       )
@@ -494,27 +493,6 @@ object DamageProducer:
       singleSurfaceOnlyContentChange(before, after) match
         case Some(surfaceId) => Damage.Surface(surfaceId)
         case None            => Damage.Everything
-
-  /** The floating status row is a *derived* surface (`AppState.floatingStatusLineSurface`), synthesized per frame
-    * rather than stored in `runtime.uiSurfaces`, so the generic surface-list comparison never sees it change.
-    */
-  private def statusLineDamage(before: AppState, after: AppState): Damage =
-    if before.floatingStatusLineSurface == after.floatingStatusLineSurface then Damage.Nothing
-    else Damage.Surface(UiSurface.StatusLineSurfaceId)
-
-  /** The tab strip is derived too (`AppState.tabBarSurface`), and shows each buffer's title and dirty glyph -- the same
-    * facts a pane header shows, so it changes on the keystroke that raises [[Damage.PaneChrome]]. A strip shown on both
-    * sides stays inside its own rect, so its change is scoped to the strip. The tab under the pointer is not part of
-    * the strip's content, but it decides which inactive tab shows its close box, so a change of it damages the strip
-    * too. Only a strip shown on both sides is compared: one appearing or going away is left to whatever reported it
-    * before.
-    */
-  private def tabBarDamage(before: AppState, after: AppState): Damage =
-    val hoverChanged = before.runtime.pointerGesture.hoveredTab != after.runtime.pointerGesture.hoveredTab
-    (before.tabBarSurface, after.tabBarSurface) match
-      case (Some(beforeStrip), Some(afterStrip)) if beforeStrip != afterStrip || hoverChanged =>
-        Damage.Surface(UiSurface.TabBarSurfaceId)
-      case _ => Damage.Nothing
 
   /** A held thumb is painted differently, and nothing in the buffer says so. The thumb's position needs no fact here:
     * scrolling and editing already report their damage, and the renderer finds the bar moved from its own geometry.
