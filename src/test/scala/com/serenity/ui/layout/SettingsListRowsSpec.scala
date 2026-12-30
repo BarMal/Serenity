@@ -35,9 +35,9 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     )
     val parts = partsOf(CommandPaletteContentResolver.toggleRow(toggle, checked = true, selected = false, Shape))
 
-    parts shouldBe ListRowParts(OverlaySegment("Line wrap"), Some(muted("Soft-wrap long lines")), Some(muted("On")))
+    parts shouldBe ListRowParts(OverlaySegment("Line wrap"), Some(muted("Soft-wrap long lines")), Some(OverlaySegment("On")))
     partsOf(CommandPaletteContentResolver.toggleRow(toggle, checked = false, selected = false, Shape)).trailing shouldBe
-      Some(muted("Off"))
+      Some(OverlaySegment("Off"))
   }
 
   "An option row" should "put the explanation beneath its name and the chosen option trailing" in {
@@ -64,7 +64,7 @@ class SettingsListRowsSpec extends AnyFlatSpec with Matchers:
     parts shouldBe ListRowParts(
       OverlaySegment("Font size"),
       Some(muted("Points for the editor font (default: 14)")),
-      Some(muted("16"))
+      Some(OverlaySegment("16"))
     )
   }
 
