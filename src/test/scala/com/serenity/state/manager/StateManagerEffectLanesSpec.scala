@@ -147,9 +147,9 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
     val program =
       for
         (stateRef, operations) <- boundaryOver(firstEdit)
-        _                      <- operations.modelCommit.commitState(firstEdit.copy(), firstEdit)
+        _                      <- operations.commitOnDispatcher(firstEdit.copy(), firstEdit)
         _                      <- IO.sleep(50.millis)
-        _                      <- operations.modelCommit.commitState(secondEdit, firstEdit)
+        _                      <- operations.commitOnDispatcher(secondEdit, firstEdit)
         _                      <- IO.sleep(110.millis)
         whenFirstWouldApply    <- stateRef.get.map(spellingDiagnosticStarts)
         _                      <- IO.sleep(1.second)
@@ -166,7 +166,7 @@ class StateManagerEffectLanesSpec extends AnyFlatSpec with Matchers with Release
         starts                 <- Ref.of[IO, Int](0)
         (stateRef, operations) <- boundaryOver(edited, beforeDocumentAnalysisStart = starts.update(_ + 1))
         _                      <- operations.shutdownEffects()
-        _                      <- operations.modelCommit.commitState(edited.copy(), edited)
+        _                      <- operations.commitOnDispatcher(edited.copy(), edited)
         _                      <- IO.sleep(1.second)
         started                <- starts.get
         diagnostics            <- stateRef.get.map(spellingDiagnosticStarts)

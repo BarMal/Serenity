@@ -7,19 +7,27 @@ import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 object DocumentNavigation:
 
   def nextSymbol(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
-    sortedSymbols(symbols) match
-      case Nil => None
-      case sorted =>
-        sorted.find(symbol => isAfter(symbol, cursor)).orElse(sorted.headOption)
+    nextSymbolAfter(symbols, cursor).orElse(sortedSymbols(symbols).headOption)
 
   def previousSymbol(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
-    sortedSymbols(symbols) match
-      case Nil => None
-      case sorted =>
-        sorted.reverse.find(symbol => isBefore(symbol, cursor)).orElse(sorted.lastOption)
+    previousSymbolBefore(symbols, cursor).orElse(sortedSymbols(symbols).lastOption)
 
+  /** The next symbol after `cursor` without coming round to the first. */
+  def nextSymbolAfter(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
+    sortedSymbols(symbols).find(symbol => isAfter(symbol, cursor))
+
+  /** The previous symbol before `cursor` without coming round to the last. */
+  def previousSymbolBefore(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
+    sortedSymbols(symbols).reverse.find(symbol => isBefore(symbol, cursor))
+
+  /** The symbol the cursor is in. Only the document's own symbols count: a book-wide list's other sources and source
+    * rows (#3225) are elsewhere.
+    */
   def currentSymbol(symbols: List[Symbol], cursor: CursorPosition): Option[Symbol] =
-    sortedSymbols(symbols).reverse.find(symbol => isAtOrBefore(symbol, cursor))
+    sortedSymbols(symbols.filter(isOwn)).reverse.find(symbol => isAtOrBefore(symbol, cursor))
+
+  private def isOwn(symbol: Symbol): Boolean =
+    symbol.location.path.isEmpty && symbol.kind != SymbolKind.Source
 
   def bookmarkSymbols(bookmarks: List[CursorPosition]): List[Symbol] =
     sortedPositions(bookmarks).map { cursor =>

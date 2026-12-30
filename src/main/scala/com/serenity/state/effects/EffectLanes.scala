@@ -42,16 +42,22 @@ object EffectLanes:
   final class Released extends IllegalStateException("EffectLanes used after its resource was released")
 
   /** `onFailure` should not fail itself; if it does, that error goes to the runtime's failure reporter. Releasing the
-    * resource cancels every running job and discards every waiting one.
+    * resource cancels every running job and discards every waiting one. `beforeEachJob` runs on a job's own fiber
+    * before the job: a job inherits the fiber-local state of whoever submitted it, which the caller may need to set
+    * aside (see `StateManagerDispatcher.leave`).
     */
-  def resource(onFailure: (Lane.Scheduled, Throwable) => IO[Unit]): Resource[IO, EffectLanes] =
+  def resource(
+    onFailure: (Lane.Scheduled, Throwable) => IO[Unit],
+    beforeEachJob: IO[Unit] = IO.unit,
+    delayClock: DelayClock = DelayClock.real
+  ): Resource[IO, EffectLanes] =
     for
       supervisor <- Supervisor[IO](await = false)
       table      <- Resource.make(IO.ref(LaneTable.empty))(table => table.modify(_.release).flatMap(signalOnly))
       lanes      <- Resource.eval(IO.deferred[EffectLanes])
-      delayed    <- Resource.make(DelayedSubmissions.create(handOver(lanes)))(_.discard)
+      delayed    <- Resource.make(DelayedSubmissions.create(handOver(lanes), delayClock))(_.discard)
       _          <- Resource.eval(supervisor.supervise(delayed.run))
-      supervised = SupervisedLanes(supervisor, table, delayed, onFailure)
+      supervised = SupervisedLanes(supervisor, table, delayed, onFailure, beforeEachJob)
       _ <- Resource.eval(lanes.complete(supervised))
     yield supervised
 
@@ -66,7 +72,8 @@ object EffectLanes:
       supervisor: Supervisor[IO],
       table: Ref[IO, LaneTable],
       delayed: DelayedSubmissions,
-      onFailure: (Lane.Scheduled, Throwable) => IO[Unit]
+      onFailure: (Lane.Scheduled, Throwable) => IO[Unit],
+      beforeEachJob: IO[Unit]
   ) extends EffectLanes:
 
     def submit(lane: Lane.Scheduled, job: IO[Unit]): IO[Unit] =
@@ -101,7 +108,7 @@ object EffectLanes:
       signalOnly(actions) >> actions.start.traverse_(started => supervisor.supervise(execute(started)).void)
 
     private def execute(started: Started): IO[Unit] =
-      runUntilCancelled(started.job)
+      (beforeEachJob >> runUntilCancelled(started.job))
         .flatMap(reportFailure(started.lane, _))
         .guarantee(transition(_.finish(started.lane, started.job.ticket)))
 

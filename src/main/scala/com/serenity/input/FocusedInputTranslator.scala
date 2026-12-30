@@ -18,6 +18,7 @@ object FocusedInputTranslator:
       form: SingleLineFormTranslator,
       pinnedPanel: PinnedPanelTranslator,
       peekOverlay: PeekOverlayTranslator,
+      contextMenu: PeekOverlayTranslator,
       globalHotkey: GlobalHotkeyTranslator,
       itemMoves: ItemMoveTranslator
   )
@@ -31,6 +32,7 @@ object FocusedInputTranslator:
         new SingleLineFormTranslator(config),
         new PinnedPanelTranslator(config),
         new PeekOverlayTranslator(config),
+        new PeekOverlayTranslator(config, lettersChoose = true),
         new GlobalHotkeyTranslator(config),
         new ItemMoveTranslator(config)
       )
@@ -73,6 +75,7 @@ object FocusedInputTranslator:
                   case SurfaceContent.CommentLens(_)       => translators.form
                   case SurfaceContent.StartPage(_)         => translators.editor
                   case SurfaceContent.Notice(n, _)         => noticeTranslator(n, translators)
+                  case SurfaceContent.ContextMenu(_)       => translators.contextMenu
                   case _                                   => translators.peekOverlay
           case None =>
             translators.editor

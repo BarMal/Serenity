@@ -153,7 +153,9 @@ object UiPreset:
     val source = preset.config
     // The workflow's app mode travels with it: a prose workflow on a code workspace would otherwise leave the
     // settings tree filtering out exactly the prose groups the workflow just made relevant.
-    val withMode       = base.withAppMode(source.appMode)
+    // Whether the readout shows travels with the workflow too; how long the caret rests before it does stays the
+    // person's own.
+    val withMode       = base.withAppMode(source.appMode).withReadoutEnabled(source.interfaceConfig.readout.enabled)
     val withTypography = patchTypographyConfig(withMode, source)
 
     nameKey(preset.name) match
@@ -161,13 +163,13 @@ object UiPreset:
         val withChrome = patchWorkflowChrome(withTypography, source, includeTextAreaInsets = true)
         patchProseWriting(withChrome, source)
           .withDocumentConfig(source.documentConfig)
-          .withInterfaceConfig(base.interfaceConfig.copy(density = source.interfaceDensity))
+          .withInterfaceConfig(withMode.interfaceConfig.copy(density = source.interfaceDensity))
       case "documentation" =>
         patchWorkflowChrome(withTypography, source)
           .withDocumentConfig(source.documentConfig)
       case "code" =>
         patchWorkflowChrome(withTypography, source)
-          .withInterfaceConfig(base.interfaceConfig.copy(density = source.interfaceDensity))
+          .withInterfaceConfig(withMode.interfaceConfig.copy(density = source.interfaceDensity))
           .withSyntaxHighlighting(source.languageToolsConfig.syntaxHighlightingEnabled)
           .withSpellCheck(base.languageToolsConfig.spellCheck.copy(enabled = false))
       case "compact" =>
@@ -177,12 +179,12 @@ object UiPreset:
           includeWordWrap = true,
           includeContextualToolbar = true
         )
-          .withInterfaceConfig(base.interfaceConfig.copy(density = source.interfaceDensity))
+          .withInterfaceConfig(withMode.interfaceConfig.copy(density = source.interfaceDensity))
           .withSyntaxHighlighting(source.languageToolsConfig.syntaxHighlightingEnabled)
           .withSpellCheck(base.languageToolsConfig.spellCheck.copy(enabled = false))
       case "review" =>
         patchWorkflowChrome(withTypography, source)
-          .withInterfaceConfig(base.interfaceConfig.copy(density = source.interfaceDensity))
+          .withInterfaceConfig(withMode.interfaceConfig.copy(density = source.interfaceDensity))
       case _ => base
 
   private def unknownJsonFields(raw: JsonObject, known: JsonObject): JsonObject =

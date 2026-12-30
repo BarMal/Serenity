@@ -358,5 +358,88 @@ class ExcludedRowTests(unittest.TestCase):
         self.assertEqual(compare_perf_runs.DEFAULT_EXCLUDE_FILE, str(_SCRIPTS / "perf-gate-excluded-rows.txt"))
 
 
+
+class AllocationGateTests(unittest.TestCase):
+    """Rows in `--allocation-gated-file` fail the build on an all-threads allocation rise past 1.5x and 1 MiB (#3235);
+    every other row's allocation is still only reported."""
+
+    _HEADER = (
+        "Serenity performance benchmarks\n"
+        "name,iterations,warmup_invocations,batch,min_ms,p50_ms,p95_ms,max_ms,allocation_p50_bytes,"
+        "allocation_p95_bytes,retained_bytes,allocation_all_threads_p50_bytes,allocation_all_threads_p95_bytes\n"
+    )
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+
+    def _file(self, name: str, text: str) -> str:
+        path = os.path.join(self._tmpdir.name, name)
+        with open(path, "w") as handle:
+            handle.write(text)
+        return path
+
+    def _runs(self, side: str, allocations: dict[str, int]) -> list[str]:
+        body = "".join(f"{name},1,1,1,0,5.0,6.0,0,1000,1000,,{bytes_},{bytes_}\n" for name, bytes_ in allocations.items())
+        return [self._file(f"{side}-{i}.csv", self._HEADER + body) for i in range(3)]
+
+    def _gate(self, base: dict[str, int], head: dict[str, int], gated: str) -> tuple[int, str]:
+        excluded = self._file("excluded.txt", "# none\n")
+        gated_path = self._file("gated.txt", gated)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = compare_perf_runs.main_with_args(
+                [
+                    "--base", *self._runs("base", base), "--head", *self._runs("head", head),
+                    "--exclude-file", excluded, "--allocation-gated-file", gated_path,
+                ]
+            )
+        return code, out.getvalue()
+
+    def test_a_gated_row_allocating_twice_as_much_fails(self) -> None:
+        code, out = self._gate({"novel.open.first_frame": 11_000_000}, {"novel.open.first_frame": 93_000_000}, "novel.open\n")
+        self.assertEqual(code, 1)
+        self.assertIn("::error::novel.open.first_frame", out)
+
+    def test_a_gated_row_under_the_ratio_passes(self) -> None:
+        code, _ = self._gate({"novel.open.first_frame": 10_000_000}, {"novel.open.first_frame": 14_000_000}, "novel.open\n")
+        self.assertEqual(code, 0)
+
+    def test_a_gated_row_over_the_ratio_by_less_than_a_mebibyte_passes(self) -> None:
+        code, _ = self._gate({"novel.typing.mid_chapter": 400_000}, {"novel.typing.mid_chapter": 900_000}, "novel.typing\n")
+        self.assertEqual(code, 0)
+
+    def test_an_ungated_row_is_still_only_reported(self) -> None:
+        code, out = self._gate({"other.row": 1_000_000}, {"other.row": 3_000_000}, "novel.open\n")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::other.row", out)
+        self.assertNotIn("::error::", out)
+
+    def test_a_gated_row_is_reported_once(self) -> None:
+        _, out = self._gate({"novel.open.first_frame": 11_000_000}, {"novel.open.first_frame": 93_000_000}, "novel.open\n")
+        self.assertEqual(out.count("novel.open.first_frame: allocation"), 1)
+
+    def test_the_checked_in_list_gates_the_novel_rows(self) -> None:
+        listed = compare_perf_runs.load_excluded(str(_SCRIPTS / "perf-allocation-gated-rows.txt"))
+        for row in (
+            "novel.open.first_frame",
+            "novel.open.squiggles_settled",
+            "novel.typing.mid_chapter",
+            "novel.typing_frame_2x.mid_chapter.skia_raster",
+        ):
+            self.assertTrue(compare_perf_runs.is_excluded(row, listed), row)
+        self.assertFalse(compare_perf_runs.is_excluded("novel.page_down", listed))
+
+    def test_no_row_is_both_gated_and_excluded(self) -> None:
+        gated = compare_perf_runs.load_excluded(str(_SCRIPTS / "perf-allocation-gated-rows.txt"))
+        excluded = compare_perf_runs.load_excluded(str(_SCRIPTS / "perf-gate-excluded-rows.txt"))
+        for entry in gated:
+            self.assertFalse(compare_perf_runs.is_excluded(entry, excluded), entry)
+
+    def test_the_default_allocation_gate_file_is_the_checked_in_one(self) -> None:
+        self.assertEqual(
+            compare_perf_runs.DEFAULT_ALLOCATION_GATED_FILE, str(_SCRIPTS / "perf-allocation-gated-rows.txt")
+        )
+
 if __name__ == "__main__":
     unittest.main()

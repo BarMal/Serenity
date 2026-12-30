@@ -126,15 +126,35 @@ private[layout] object PanelContentResolver:
     */
   final private[layout] case class OutlineRowView(row: OverlayRow, symbolIndex: Option[Int])
 
+  /** `row` with `symbol`'s section count set right-aligned beside it; its plain text stays the title. */
+  private def withWordCount(row: OverlayRow, symbol: Symbol): OverlayRow =
+    symbol.words.fold(row)(words =>
+      row.copy(
+        layout = OverlayRowLayout.Split,
+        segments = List(
+          OverlaySegment(row.plainText, selected = row.selected),
+          OverlaySegment(WordCountLabel.formatted(words), selected = row.selected)
+        )
+      )
+    )
+
+  /** A book outline's source row (#3225): its name and words, muted, and never addressable. */
+  private def sourceRow(symbol: Symbol): OutlineRowView =
+    val name   = OverlaySegment(symbol.name, tone = OverlayTone.Muted)
+    val words  = symbol.words.map(count => OverlaySegment(WordCountLabel.formatted(count), tone = OverlayTone.Muted))
+    val layout = if words.isDefined then OverlayRowLayout.Split else OverlayRowLayout.Plain
+    OutlineRowView(OverlayRow(symbol.name, segments = name :: words.toList, layout = layout), None)
+
   private[layout] def outlineRowViews(
     rect: LayoutRect,
     symbols: List[Symbol],
     activeLocation: Option[Location],
     scroll: ListScroll = ListScroll()
   ): List[OutlineRowView] =
+    val headed = symbols.filterNot(_.kind == SymbolKind.Source)
     SurfaceLayoutKind.classify(rect) match
       case SurfaceLayoutKind.Horizontal =>
-        val visibleSymbols = symbols.take(4)
+        val visibleSymbols = headed.take(4)
         val activeVisible  = visibleSymbols.exists(symbol => activeLocation.contains(symbol.location))
         List(
           visibleSymbols
@@ -146,29 +166,37 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Vertical | SurfaceLayoutKind.Square if symbols.isEmpty =>
         List(OutlineRowView(emptyStateRow("No headings in this document"), None))
       case SurfaceLayoutKind.Vertical =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
+          case (symbol, _) if symbol.kind == SymbolKind.Source => sourceRow(symbol)
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.kind} ${symbol.name}", selected = active), Some(index))
+            val text =
+              if symbol.kind == SymbolKind.Heading then OutlineIndent.indented(symbol, shallowest)
+              else s"${symbol.kind} ${symbol.name}"
+            OutlineRowView(withWordCount(OverlayRow(s"$prefix$text", selected = active), symbol), Some(index))
         }
       case SurfaceLayoutKind.Square =>
+        val shallowest = OutlineIndent.shallowestLevel(symbols)
         windowed(symbols, ListPanelScrolling.itemRows(rect), activeLocation, scroll)(_.location).map {
+          case (symbol, _) if symbol.kind == SymbolKind.Source => sourceRow(symbol)
           case (symbol, index) =>
             val active = activeLocation.contains(symbol.location)
             val prefix = if active then "> " else ""
-            OutlineRowView(OverlayRow(s"$prefix${symbol.name}", selected = active), Some(index))
+            val row    = OverlayRow(s"$prefix${OutlineIndent.indented(symbol, shallowest)}", selected = active)
+            OutlineRowView(withWordCount(row, symbol), Some(index))
         }
       case SurfaceLayoutKind.Compact =>
-        val current = activeLocation.flatMap(location => symbols.find(_.location == location)).map(_.name)
+        val current = activeLocation.flatMap(location => headed.find(_.location == location)).map(_.name)
         current match
           case Some(name) =>
             List(
-              OutlineRowView(OverlayRow(s"${symbols.length} symbols", selected = true), None),
+              OutlineRowView(OverlayRow(s"${headed.length} symbols", selected = true), None),
               OutlineRowView(OverlayRow(name), None)
             )
           case None =>
-            List(OutlineRowView(OverlayRow(s"${symbols.length} symbols"), None))
+            List(OutlineRowView(OverlayRow(s"${headed.length} symbols"), None))
 
   def resolveOutline(
     rect: LayoutRect,
@@ -317,6 +345,9 @@ private[layout] object PanelContentResolver:
   private def emptyStateRow(message: String): OverlayRow =
     OverlayRow(message, segments = List(OverlaySegment(message, tone = OverlayTone.Muted)))
 
+  private def sectionHeadingRow(title: String): OverlayRow =
+    OverlayRow(title, segments = List(OverlaySegment(title, tone = OverlayTone.Muted)))
+
   /** The toggleable keyboard-shortcuts reference (issue #1247). Deliberately not layout-kind-branched like
     * `resolveOutline`/`resolveDiagnostics` above -- there is no "current" entry to highlight or compact down to a
     * one-line summary, so every render mode gets the same group-then-entries listing, clipped to what `rect` fits.
@@ -324,14 +355,15 @@ private[layout] object PanelContentResolver:
   def resolveShortcutsHelp(
     rect: LayoutRect,
     mode: SurfaceRenderMode,
-    groups: List[ShortcutHelpGroup]
+    groups: List[ShortcutHelpGroup],
+    scroll: ListScroll = ListScroll()
   ): ResolvedSurfaceContent =
-    val maxRows = math.max(1, rect.height - 2)
+    val shown = scroll.window(groups.map(_.rowCount).sum, None, ListPanelScrolling.itemRows(rect))
     val rows = groups
       .flatMap { group =>
-        OverlayRow(group.title) :: group.entries.map(entry => OverlayRow(s"${entry.label}: ${entry.keys}"))
+        sectionHeadingRow(group.title) :: group.entries.map(entry => OverlayRow(s"${entry.label}: ${entry.keys}"))
       }
-      .take(maxRows)
+      .slice(shown.start, shown.end)
     ResolvedSurfaceContent(SurfaceContentResolver.titleFor(mode, "Keyboard Shortcuts"), rows = rows)
 
   /** The mode/tab corner widget's tab list (issue #1307). A dirty tab carries a persistent trailing marker rather than
