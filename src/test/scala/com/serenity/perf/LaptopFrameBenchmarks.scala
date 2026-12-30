@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -194,10 +195,10 @@ private[perf] object LaptopFrameBenchmarks:
     grid: ViewportSize = viewport,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
-    language: Option[LanguageId] = None
+    language: Option[LanguageId] = None,
+    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks")
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
-    val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
     val stateManager = summon[StateManagerOwner].own(
       StateManager(
         NoOpLogger[IO],
