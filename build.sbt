@@ -663,9 +663,15 @@ lazy val app = (project in file("modules/app"))
             registry,
             Set((Compile / classDirectory).value),
             work,
-            patches = Map(QuietCatsEffect.Module -> QuietCatsEffect.patch)
+            patches = ArchivableLambdas.ModulePatches
           )
           .fold(sys.error(_), identity)
+        val unknownLazyValsUses = LazyValsWithoutUnsafe.unknownUses(classpath.map(_.data))
+        if (unknownLazyValsUses.nonEmpty)
+          sys.error(
+            "LazyValsWithoutUnsafe: these classes use members of scala.runtime.LazyVals$ it does not know, so they may " +
+              s"reach sun.misc.Unsafe some other way: ${unknownLazyValsUses.take(10).mkString(", ")}"
+          )
         log.info(
           s"archivableLambdas: ${plan.counts.converted} lambda sites made plain, ${plan.counts.kept} kept, " +
             s"${plan.counts.unreadable} classes unreadable; modules changed: ${plan.changed.mkString(", ")}"

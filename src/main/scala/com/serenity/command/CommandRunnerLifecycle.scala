@@ -32,6 +32,7 @@ private[command] trait CommandRunnerLifecycle:
       commandBindings = CommandRunner.commandBindings(config),
       capabilities = capabilities,
       statusSegments = config.statusLine.segments,
+      groupPreviews = config.surfaceConfig.settingsGroupPreviews,
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode
 
@@ -42,6 +43,7 @@ private[command] trait CommandRunnerLifecycle:
       optionSelections = CommandRunnerOptionSelections.default(config, fontFamilies),
       commandBindings = CommandRunner.commandBindings(config),
       statusSegments = config.statusLine.segments,
+      groupPreviews = config.surfaceConfig.settingsGroupPreviews,
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode.normalizeSubmenuEditMode
 

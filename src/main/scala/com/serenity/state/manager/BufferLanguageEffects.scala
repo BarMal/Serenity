@@ -7,8 +7,7 @@ import com.serenity.state.models.*
 
 /** Setting the focused buffer's language, and moving its language-server binding from the old language to the new. */
 final private[manager] class BufferLanguageEffects(
-    currentState: IO[AppState],
-    commitState: (AppState, AppState) => IO[Unit],
+    commitTransition: (AppState => AppState) => IO[Unit],
     enqueueLsp: LspEffect => IO[Unit]
 ):
 
@@ -16,16 +15,13 @@ final private[manager] class BufferLanguageEffects(
     (state.focusedBufferId, state.focusedBufferId.flatMap(state.persisted.buffers.get)) match
       case (Some(bufferId), Some(buffer)) =>
         val updateLanguage =
-          currentState.flatMap(current =>
-            commitState(
-              current.copy(persisted =
-                current.persisted.copy(buffers =
-                  current.persisted.buffers.updatedWith(bufferId)(
-                    _.map(live => live.copy(document = live.document.copy(language = language)))
-                  )
+          commitTransition(current =>
+            current.copy(persisted =
+              current.persisted.copy(buffers =
+                current.persisted.buffers.updatedWith(bufferId)(
+                  _.map(live => live.copy(document = live.document.copy(language = language)))
                 )
-              ),
-              current
+              )
             )
           )
 

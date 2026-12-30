@@ -305,7 +305,8 @@ class SwingInputHandler[F[_] : Async, E <: Event](
             pixelX = pos.pixelX,
             pixelY = pos.pixelY,
             shiftDown = pos.shiftDown,
-            button = mouseButton(e)
+            button = mouseButton(e),
+            clickCount = e.getClickCount
           )
         )
 

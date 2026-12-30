@@ -54,6 +54,8 @@ final case class SurfaceConfig(
     // the discoverability fix the stage exists to deliver, so it ships on by default; callers who want the old
     // dynamic-footer-only behaviour turn it off explicitly.
     commandRunnerShowKeyHints: Boolean = true,
+    // The dim rows previewing a selected settings group's children; off unless turned on (the owner's default).
+    settingsGroupPreviews: Boolean = false,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.
