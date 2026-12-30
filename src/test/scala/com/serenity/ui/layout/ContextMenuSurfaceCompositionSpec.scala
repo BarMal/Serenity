@@ -187,3 +187,47 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     shown.size should be > 1
     shown.map(_.dividerAbove) shouldBe false :: List.fill(shown.size - 1)(true)
   }
+
+  private def itemBoxes(items: List[ContextMenuItem]) =
+    ContextMenuSurfaceComposition
+      .forMenu(ContextMenu("Edit", Focus.EditorPane(PaneId(0)), items), LayoutRect(0, 0, 40, 10))
+      .paintBoxes
+      .filter(_.kind == SurfacePaintKind.ActionItem)
+
+  "A menu item with a key" should "show its label on the left and the key on the right, muted" in {
+    val box = itemBoxes(List(ContextMenuItem.running("save", "Save", save).copy(accelerator = Some("Ctrl+S")))).head
+    box.layout shouldBe SurfacePaintLayout.Split
+    box.segments.map(segment => (segment.text, segment.tone)) shouldBe
+      List("Save" -> OverlayTone.Normal, "Ctrl+S" -> OverlayTone.Muted)
+  }
+
+  "A disabled menu item" should "be muted, its key too" in {
+    val plain = itemBoxes(List(ContextMenuItem.running("save", "Save", save).copy(enabled = false))).head
+    plain.tone shouldBe OverlayTone.Muted
+    val keyed =
+      itemBoxes(List(ContextMenuItem.running("save", "Save", save).copy(enabled = false, accelerator = Some("Ctrl+S"))))
+    keyed.head.segments.map(_.tone).distinct shouldBe List(OverlayTone.Muted)
+  }
+
+  "A menu with an item that is on or off" should "keep a column for the check mark, so every label lines up" in {
+    val boxes = itemBoxes(
+      List(
+        ContextMenuItem.running("wrap", "Word wrap", save).copy(checked = Some(true)),
+        ContextMenuItem.running("numbers", "Line numbers", save).copy(checked = Some(false)),
+        ContextMenuItem.running("save", "Save", save)
+      )
+    )
+    boxes.flatMap(_.text) shouldBe List("✓ Word wrap", "  Line numbers", "  Save")
+  }
+
+  "A menu with no item that is on or off" should "keep no check column" in {
+    itemBoxes(List(ContextMenuItem.running("save", "Save", save))).flatMap(_.text) shouldBe List("Save")
+  }
+
+  "A menu's width" should "fit the widest label with its key, the check column and a gap between them" in {
+    val items = List(
+      ContextMenuItem.running("wrap", "Word wrap", save).copy(checked = Some(true), accelerator = Some("Alt+Z"))
+    )
+    ContextMenuSurfaceComposition.preferredWidth(ContextMenu("E", Focus.EditorPane(PaneId(0)), items)) shouldBe
+      2 + "Word wrap".length + 2 + "Alt+Z".length + 2
+  }
