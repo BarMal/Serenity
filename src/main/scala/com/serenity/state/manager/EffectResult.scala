@@ -60,9 +60,6 @@ private[manager] enum EffectResult:
   /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
   case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
 
-  /** The book beside documents in `folder` (#3225), or `None` when that folder holds none. */
-  case BookOutlineRead(folder: java.nio.file.Path, book: Option[BookOutline])
-
   /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
   case ReadoutRested(anchor: ReadoutAnchor)
 
