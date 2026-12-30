@@ -21,3 +21,8 @@ trait VersionStore:
   def versionsWithWords(document: Path, count: Array[Byte] => IO[Option[Int]]): IO[List[Version]]
 
   def read(document: Path, version: Version): IO[Array[Byte]]
+
+  /** Gives `document`, opened with no history of its own, the history it left when moved or renamed outside Serenity;
+    * whether it did.
+    */
+  def adoptMoved(document: Path, digest: String): IO[Boolean]
