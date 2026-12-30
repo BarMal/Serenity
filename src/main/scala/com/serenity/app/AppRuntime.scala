@@ -253,7 +253,12 @@ object AppRuntime:
         _             <- IO(registerResizeCallback(resizeCallbackBridge(requestFastRender, resizeCallbackDispatcher)))
         closeCallback <- closeRequest(stateManager.runtimeLifecycle.requestQuit, resizeCallbackDispatcher)
         _             <- IO(registerCloseCallback(closeCallback))
-        renderFull    <- PresentedFrames.reportingRender(runtime, stateManager, resizeCallbackDispatcher)
+        renderFull <- PresentedFrames.reportingRender(
+          runtime,
+          stateManager.runtimeLifecycle,
+          stateManager.getModel,
+          resizeCallbackDispatcher
+        )
         cursorVisible <- Ref.of[IO, Boolean](true)
         windowFocused <- SignallingRef.of[IO, Boolean](true)
         startedAt     <- IO.monotonic
