@@ -94,3 +94,10 @@ class TypographicRowShapingSpec extends AnyFlatSpec with Matchers:
     ligating.foreach(spec => rows.foreach(text => stretches.reading(text, faces.faceFor(spec).shaping)(_ => ())))
     stretches.graphemeShapings shouldBe 0L
   }
+
+  it should "be measured without drawing it when the face has a glyph for each of those characters" in {
+    val memos            = new ShapingMemos()
+    val (_, _, measurer) = measured(memos)
+    specs.foreach(spec => rows.foreach(text => measurer.exactCaretXs(text, 0, LineFonts(spec, Vector.empty))))
+    memos.drawn.size shouldBe 0
+  }

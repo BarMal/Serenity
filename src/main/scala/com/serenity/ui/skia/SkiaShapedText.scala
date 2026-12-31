@@ -420,7 +420,7 @@ final class SkiaShapedTextCache(
         // grapheme route, which shapes them in their own script runs; CR LF is one grapheme, so it keeps it too.
         stretch.orElse(
           Option
-            .when(text.indexOf('\r') < 0 && text.forall(c => c < '\u0300' || (c >= '\u2000' && c <= '\u206f')))(
+            .when(SkiaShapedTextCache.latinWithPunctuation(text))(
               runs.zip(ends).map((run, end) => (end, run._2))
             )
             .flatMap(fonts => ClusterStretch.of(text, collector.frozen, fonts, Array.range(0, text.length + 1)))
@@ -516,6 +516,21 @@ object SkiaShapedTextCache:
     * by Skiko's `TextLine`.
     */
   private[ui] def shapedByLatinRuns(text: String): Boolean = text.forall(_ < FirstCharNeedingScriptRuns)
+
+  /** Whether `text` is Latin text and general punctuation (curly quotes, dashes, the ellipsis) without a tab or CR,
+    * which the font runs shape as one Latin run and lay out by glyph or by cluster from that one shaping (#3397).
+    */
+  private[skia] def latinWithPunctuation(text: String): Boolean =
+    text.indexOf('\t') < 0 && text.indexOf('\r') < 0 &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || (c >= '\u2000' && c <= '\u206f'))
+
+  /** Whether `text` is drawn from one Latin run in `font`, the way Latin text is shaped: it is
+    * [[latinWithPunctuation]], the font runs would give it, and `font` has a glyph for each of its punctuation marks,
+    * so they give it one run.
+    */
+  private[skia] def drawnAsOneLatinRun(text: String, font: Font): Boolean =
+    latinWithPunctuation(text) && FallbackRuns.eligible(text) &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || font.getTypeface.getUTF32Glyph(c.toInt) != 0)
 
   final private case class Key(text: String, font: ShapingFont)
 
