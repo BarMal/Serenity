@@ -635,6 +635,11 @@ p50 exceeds the fastest base p50 by more than **1.3x** (1.5x until 22 Dec 2026, 
 and allocation checks run on the per-benchmark medians as before. `scripts/compare_perf_runs.py` is the gate;
 `scripts/study_perf_gate.py` scores it against recorded runs.
 
+**Rows on one side only.** A row the base or the head lacks has nothing to be compared with, so it does not block. The
+gate prints it as `(new)` or `(gone)` and names it in a notice and in the job summary, so a row dropped or renamed is
+seen. Each side cuts its own list of rows into shards, so adding or dropping rows can also move a row over a shard
+boundary: it then reads as gone in one shard and new in the next, and that pull request is not judged on it.
+
 **Why the fastest run (issue #2443).** A benchmark's p50 is bimodal from one JVM to the next: depending on how far the
 JIT had got when it was measured, the same code reads about 1.4 ms or 3 to 7 ms (`render.cell_grid.frame_emoji_clusters`
 is the example the investigation started from). The slow mode is a state a run lands in; it only ever makes a run slower,

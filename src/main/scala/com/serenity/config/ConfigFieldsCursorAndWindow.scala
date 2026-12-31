@@ -71,6 +71,10 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.interfaceConfig.panelTitleStyle,
       (config, value) => config.withPanelTitleStyle(value)
     ),
+    field("ui.start_page")(enumerated(StartPageStyle.values, StartPageStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.startPage,
+      (config, value) => config.withStartPageStyle(value)
+    ),
     field("ui.pane_header_style")(enumerated(PaneHeaderStyle.values, PaneHeaderStyle.fromConfigKey, _.configKey))(
       _.interfaceConfig.paneHeaderStyle,
       (config, value) => config.withPaneHeaderStyle(value)

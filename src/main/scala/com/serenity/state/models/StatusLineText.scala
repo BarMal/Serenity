@@ -1,5 +1,8 @@
 package com.serenity.state.models
 
+import java.text.NumberFormat
+import java.util.Locale
+
 import cats.syntax.all.*
 import com.serenity.config.{AppMode, StatusSegment}
 import com.serenity.lsp.config.LanguageId
@@ -44,14 +47,32 @@ object StatusLineText:
       case StatusSegment.ReadingTime =>
         s"~${TextStatistics.of(buffer.document.content).readingTimeMinutes} min read"
       case StatusSegment.WordGoal =>
-        state.persisted.config.documentConfig.wordGoal match
-          case None => "No word goal set"
-          case Some(goal) =>
-            val total   = TextStatistics.of(buffer.document.content).wordCount
-            val percent = if goal <= 0 then 0 else math.min(100, total * 100 / goal)
-            s"$total / $goal words ($percent%)"
+        BookProgress.of(state).fold(documentGoal(state, buffer))(bookGoal(state, _))
       case StatusSegment.LineEnding  => lineEnding(buffer.document)
       case StatusSegment.Indentation => buffer.effectiveIndentation(state.persisted.config.indentation).statusLabel
+
+  private def documentGoal(state: AppState, buffer: Buffer): String =
+    state.persisted.config.documentConfig.wordGoal match
+      case None => "No word goal set"
+      case Some(goal) =>
+        val total = TextStatistics.of(buffer.document.content).wordCount
+        s"$total / $goal words (${percentOf(total, goal)}%)"
+
+  /** The whole book against its own goal, or the configured one when its conf sets none. */
+  private def bookGoal(state: AppState, book: BookProgress): String =
+    val words = grouped(book.words)
+    val progress = book.goal.orElse(state.persisted.config.documentConfig.wordGoal) match
+      case None       => s"$words words in the book, no goal set"
+      case Some(goal) => s"$words / ${grouped(goal)} words (${percentOf(book.words, goal)}%)"
+    book.uncounted match
+      case 0 => progress
+      case 1 => s"$progress, 1 file not counted"
+      case n => s"$progress, $n files not counted"
+
+  // Grouped as the outline's counts are (`WordCountLabel`, a layer above this one), the same in every locale.
+  private def grouped(words: Int): String = NumberFormat.getIntegerInstance(Locale.ROOT).format(words.toLong)
+
+  private def percentOf(words: Int, goal: Int): Int = if goal <= 0 then 0 else math.min(100, words * 100 / goal)
 
   private def lineEnding(document: Document): String =
     val label = document.lineEnding.label

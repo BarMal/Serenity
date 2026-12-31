@@ -1,17 +1,29 @@
 package com.serenity.perf
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+
+import scala.concurrent.duration.*
 
 import cats.effect.unsafe.IORuntime
 import cats.effect.{Deferred, IO, Resource}
+import com.serenity.app.NextPageText
 import com.serenity.config.AppConfig
 import com.serenity.document.DocumentOutline
-import com.serenity.keystroke.events.{Event, ModalInsertChar, ModalSubmit, OpenGotoLine, PageDown, PageUp, RunCommand}
+import com.serenity.keystroke.events.{
+  Event,
+  ModalInsertChar,
+  ModalSubmit,
+  OpenGotoLine,
+  PageDown,
+  PageUp,
+  RunCommand,
+  ScrollDown
+}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{StateManager, WrapAhead}
+import com.serenity.state.manager.{DamageProducer, RenderCaches, ScenePrefetch, StateManager, WrapAhead}
 import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, PaneId}
 import com.serenity.testkit.{StateManagerOwner, VariedVocabulary}
 import com.serenity.text.TextStatistics
@@ -43,17 +55,20 @@ private[perf] object NovelBenchmarks:
     ) :: EreaderTypingBenchmarks.typingBenchmark(
       "novel.typing_frame_2x.mid_chapter.skia_raster",
       session(NovelManuscript.midChapterLine(TypingChapter))._1
-    ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: Nil
+    ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
+      heldPageDownFrame() :: Nil
 
   private def session(
     caretLine: Int,
-    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none
+    wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
+    scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     LaptopFrameBenchmarks.stateManagerHolding(
       NovelManuscript.markdown,
       cursorLine = caretLine,
       cursorColumn = 40,
       wrapAhead = wrapAhead,
+      scenePrefetch = scenePrefetch,
       language = Some(LanguageId.Markdown)
     )
 
@@ -292,6 +307,97 @@ private[perf] object NovelBenchmarks:
         assert(after.zip(before).exists(_ > _), s"the first PageDown did not move the caret: $before -> $after")
       ,
       run = _.pageDown()
+    )
+
+  private def shownTop(state: AppState, bufferId: BufferId): Option[(Int, Int)] =
+    state.persisted.buffers.get(bufferId).map(buffer => (buffer.viewport.topLine, buffer.viewport.topVisualLine))
+
+  /** The first wheel step of a session, mid-manuscript: no line below the pane has been measured yet. */
+  private def firstWheelStep()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    def scrolled(fresh: (StateManager, BufferId)): AppState =
+      val (stateManager, _) = fresh
+      (stateManager.applyEvent(ScrollDown(1)) >> stateManager.getCurrentState).unsafeRunSync()
+    BenchmarkRunner.Benchmark.fresh("novel.first_wheel_step", 5, 12)(
+      session(NovelManuscript.midChapterLine(TypingChapter))
+    )(
+      verify = fresh =>
+        val before = shownTop(fresh._1.getCurrentState.unsafeRunSync(), fresh._2)
+        val after  = shownTop(scrolled(fresh), fresh._2)
+        assert(before.isDefined && before != after, s"the first wheel step left the view at $after")
+      ,
+      run = scrolled
+    )
+
+  /** A session with its own frames, which has drawn the page it opened on. */
+  final private class Drawn(val stateManager: StateManager, val bufferId: BufferId)(using IORuntime):
+    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    private val shown  = AtomicReference(state)
+    val _              = frames.render(shown.get, Damage.Everything)
+
+    def state: AppState = stateManager.getCurrentState.unsafeRunSync()
+
+    def apply(events: List[Event]): Unit = events.foreach(stateManager.applyEvent(_).unsafeRunSync())
+
+    /** The frame of whatever was applied since the last one. */
+    def frame(): FramePixels =
+      val next  = state
+      val drawn = frames.render(next, DamageProducer.forTransition(shown.getAndSet(next), next))
+      drawn
+
+    def presented(): Unit =
+      stateManager.getModel
+        .flatMap(model => stateManager.runtimeLifecycle.framePresented(model.commits))
+        .unsafeRunSync()
+
+  /** Go to Line to a chapter this session has not shown, through to its frame: all its text is laid out and shaped. */
+  private def jumpToUnseenChapter()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    lazy val far = NovelManuscript.headingLine(FarChapter)
+    def asked(): Drawn =
+      val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter))
+      val drawn                    = Drawn(stateManager, bufferId)
+      drawn.apply(OpenGotoLine :: (far + 1).toString.toList.map(ModalInsertChar(_)))
+      val _ = drawn.frame()
+      drawn
+    def jump(drawn: Drawn): FramePixels =
+      drawn.apply(List(ModalSubmit))
+      drawn.frame()
+    BenchmarkRunner.Benchmark.fresh("novel.jump.unseen_chapter", 5, 12)(asked())(
+      verify = drawn =>
+        val pixels = jump(drawn)
+        val caret  = drawn.state.persisted.buffers.get(drawn.bufferId).flatMap(_.editing.cursorPositions.headOption)
+        assert(caret.exists(_.line == far), s"the jump landed on $caret, not chapter $FarChapter's heading at $far")
+        assert(LaptopFrameBenchmarks.hasPixels(pixels), "the jump's frame drew nothing")
+      ,
+      run = jump
+    )
+
+  /** How often a held key repeats. */
+  private val KeyRepeat = 33.millis
+
+  /** The frame of a page reached with PageDown held: the pages before it came at the key's own pace, each presented as
+    * soon as it was drawn, so what the session prepared for this one is what it had time to.
+    */
+  private def heldPageDownFrame()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    def held(): Drawn =
+      val (stateManager, bufferId) = session(
+        NovelManuscript.midChapterLine(TypingChapter),
+        WrapAhead.into,
+        caches => ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene, NextPageText.warmer(caches))
+      )
+      val drawn = Drawn(stateManager, bufferId)
+      List.fill(3)(()).foreach { _ =>
+        val page = IO.blocking {
+          drawn.apply(List(PageDown))
+          val _ = drawn.frame()
+          drawn.presented()
+        }
+        page.both(IO.sleep(KeyRepeat)).void.unsafeRunSync()
+      }
+      drawn.apply(List(PageDown))
+      drawn
+    BenchmarkRunner.Benchmark.fresh("novel.held_page_down_frame_2x.skia_raster", 5, 12)(held())(
+      verify = drawn => assert(LaptopFrameBenchmarks.hasPixels(drawn.frame()), "the held page's frame drew nothing"),
+      run = _.frame()
     )
 
   /** The outline and word count a refresh reads after a keystroke: each of [[OutlineEdits]] copies of the manuscript
