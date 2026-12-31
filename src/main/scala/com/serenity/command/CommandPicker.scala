@@ -104,10 +104,16 @@ object CommandPicker:
     sectioned.map(_.section).distinct.flatMap(section => sectioned.filter(_.section == section)) ++
       weak.map(_.copy(section = Some(OtherMatches)))
 
-  /** A settings hit, any choice before anything is typed, or a command the query matches at least as a substring. */
+  /** A settings hit, any choice before anything is typed, or a command whose name or label the query matches at least
+    * as a substring. A match in the description alone is weak here, though the palette ranks it as strong: nothing on
+    * the row shows why it is listed, so it waits under [[OtherMatches]].
+    */
   private def isStrong(action: Command, term: String): Boolean =
     term.trim.isEmpty || action.category == CommandCategory.Settings ||
-      CommandRunnerSearch.isStrongCommandMatch(action, term)
+      List(action.name, action.label).flatMap(CommandRunnerSearch.fuzzyScore(term, _)).exists(_ >= StrongScore)
+
+  /** The score of a substring hit, the lowest the palette counts as a strong match. */
+  private val StrongScore = 700.0
 
   /** Whether the palette kept only its top commands or its top settings hits, so there may be more than it lists. */
   private def reachedCap(found: CommandRunner): Boolean =
