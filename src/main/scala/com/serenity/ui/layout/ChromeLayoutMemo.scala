@@ -73,7 +73,8 @@ object ChromeLayoutMemo:
           statusLineSurface,
           state.chrome,
           persisted.bufferOrder.size,
-          runtime.pointerGesture.cursorPeekResolvedAnchor
+          runtime.pointerGesture.cursorPeekResolvedAnchor,
+          runtime.titleBar
         ),
         references = List(
           persisted.config,

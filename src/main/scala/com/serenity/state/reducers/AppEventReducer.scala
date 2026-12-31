@@ -134,6 +134,12 @@ object AppEventReducer:
           state.copy(runtime = state.runtime.copy(menuBar = state.runtime.menuBar.copy(presence = presence)))
         )
 
+      case TitleBarDrawnInApp =>
+        ReducerResult.noEffects(titleBar(state, _.copy(drawn = true)))
+
+      case WindowMaximized(maximized) =>
+        ReducerResult.noEffects(titleBar(state, _.copy(maximized = maximized)))
+
       case MenuBarAltHeld(held) =>
         ReducerResult.noEffects(
           state.copy(runtime = state.runtime.copy(menuBar = state.runtime.menuBar.withAltHeld(held)))
@@ -160,6 +166,9 @@ object AppEventReducer:
 
   private def openDocumentTo(state: AppState, action: String): ReducerResult =
     ReducerResult.withEffect(state, AppEffect.ShowNotice(KeyNotices.openDocumentTo(action)))
+
+  private def titleBar(state: AppState, change: TitleBarState => TitleBarState): AppState =
+    state.copy(runtime = state.runtime.copy(titleBar = change(state.runtime.titleBar)))
 
   private def summoned(state: AppState, change: ChromeSummons => ChromeSummons): AppState =
     state.copy(runtime = state.runtime.copy(summons = change(state.runtime.summons)))

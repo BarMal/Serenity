@@ -99,6 +99,8 @@ final case class Runtime(
     summons: ChromeSummons = ChromeSummons.empty,
     // Never persisted: the menu bar the application draws for a window without its own, and which of its menus is open.
     menuBar: MenuBarState = MenuBarState.Off,
+    // Never persisted: the title bar the application draws for a window that leaves it one.
+    titleBar: TitleBarState = TitleBarState(),
     // Never persisted: the input method's uncommitted text (#2008). The buffer holds none of it until the commit.
     composition: Option[Composition] = None,
     // The input method started a composition where the editor takes no text, and was told to end it: its composing
