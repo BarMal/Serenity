@@ -40,7 +40,7 @@ final private[effects] class DelayedSubmissions private (
       case Step.Fire(due) => due.traverse_((lane, entry) => submit(lane, entry.job)) >> forget(due) >> serve
       case Step.Wait(until, handed) =>
         handed.traverse_(_.complete(())) >> until
-          .traverse_(deadline => clock.now.flatMap(now => IO.race(clock.sleep(deadline - now), wakeups.take)) >> serve)
+          .traverse_(deadline => IO.race(clock.sleepUntil(deadline), wakeups.take) >> serve)
     }
 
   private def forget(due: Vector[(Lane.Keyed, Entry)]): IO[Unit] =

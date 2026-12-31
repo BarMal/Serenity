@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.command.{CommandRegistry, CommandRunner}
-import com.serenity.config.{AppConfig, StatusLinePlacement, StatusSegment}
+import com.serenity.config.{AppConfig, DockedCornerStyle, StatusLinePlacement, StatusSegment}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -17,6 +17,7 @@ class StatusLineSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
 
   private val floating = AppConfig.default
+    .withDockedCornerStyle(DockedCornerStyle.Flush)
     .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.Title))
     .withStatusLinePlacement(StatusLinePlacement.Floating)
 
