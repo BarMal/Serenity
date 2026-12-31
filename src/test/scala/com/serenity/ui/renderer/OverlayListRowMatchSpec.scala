@@ -20,7 +20,11 @@ class OverlayListRowMatchSpec extends AnyFlatSpec with Matchers:
   private val RowY     = 2
 
   private def row(underlined: Vector[Int], selected: Boolean = false): OverlayRow =
-    OverlayRow.list(ListRowParts(title = OverlaySegment("Save As", underlined = underlined)), ListRowShape.OneLine, selected)
+    OverlayRow.list(
+      ListRowParts(title = OverlaySegment("Save As", underlined = underlined)),
+      ListRowShape.OneLine,
+      selected
+    )
 
   private def paint(surface: MockRenderSurface, painted: OverlayRow): Unit =
     OverlayRowPainter.renderRow(

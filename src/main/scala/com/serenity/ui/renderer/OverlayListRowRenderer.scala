@@ -3,7 +3,7 @@ package com.serenity.ui.renderer
 import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment, OverlayTone}
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 /** Paints a palette or settings list row from [[ListRowLayout]]'s placement. A surface that measures text places and
   * cuts the parts by pixels, one cell's width apart; a cell grid does both in cells. A selected row's title alone is
@@ -79,11 +79,43 @@ private[renderer] object OverlayListRowRenderer:
                 rowBackground,
                 font
               )
+              underlineMatches(piece, segment, column, lineY, bold)
               if bold then surface.disableStyle(theme.focusStyle)
             }
           }
         }
       }
+
+    // Inside the glyph pass's translations, so a rule or a redrawn letter lands where its glyph was drawn.
+    def underlineMatches(piece: ListRowPiece, segment: OverlaySegment, column: Int, lineY: Int, bold: Boolean): Unit =
+      val cut   = piece.text != segment.text && piece.text.endsWith(ListRowLayout.Ellipsis)
+      val shown = if cut then piece.text.length - 1 else piece.text.length
+      val runs  = matchedRuns(segment.underlined.filter(_ < shown))
+      if runs.nonEmpty then
+        val colour = matchColour(theme, rowBackground, selected)
+        if measuring then
+          val measureFont = if bold && theme.focusStyle.isBold then font.copy(bold = true) else font
+          val startPx     = cellMetrics.toPixelX(x + column).toDouble
+          val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + cellMetrics.ascent + 1
+          val ruleHeight  = math.max(1, math.round(cellMetrics.lineHeight / 14.0).toInt)
+          runs.foreach { (from, until) =>
+            val left  = startPx + measured(piece.text.take(from), advances, measureFont)
+            val width = measured(piece.text.slice(from, until), advances, measureFont)
+            surface.pixels.fillPixelRect(
+              math.round(left).toInt,
+              ruleY,
+              math.max(1, math.round(width).toInt),
+              ruleHeight,
+              colour
+            )
+          }
+        else
+          surface.setForegroundColor(colour)
+          surface.enableStyle(MatchStyle)
+          runs.foreach { (from, until) =>
+            CharacterRenderer.renderStringPlain(surface, x + column + from, lineY, piece.text.slice(from, until))
+          }
+          surface.disableStyle(MatchStyle)
 
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
@@ -127,6 +159,22 @@ private[renderer] object OverlayListRowRenderer:
       .getOrElse(foreground)
 
   private val MinimumContrast = 4.5
+
+  private val MatchContrast = 3.0
+  private val MatchStyle    = TextStyle(isUnderlined = true)
+
+  /** The accent, unless it is too faint on a selected row's background; then the selection's own foreground. */
+  private def matchColour(theme: Theme, background: RenderColor, selected: Boolean): RenderColor =
+    if selected && Theme.contrastRatio(theme.accent, background) < MatchContrast then theme.selection.foreground
+    else theme.accent
+
+  /** Sorted indices as half-open runs of neighbours: 0, 1, 5, 6 is [0, 2) and [5, 7). */
+  private def matchedRuns(indices: Vector[Int]): List[(Int, Int)] =
+    indices.sorted.foldRight(List.empty[(Int, Int)]) { (index, runs) =>
+      runs match
+        case (from, until) :: rest if from == index + 1 => (index, until) :: rest
+        case _                                          => (index, index + 1) :: runs
+    }
 
   private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
     if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble

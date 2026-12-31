@@ -172,6 +172,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette_result_count"
     )(boolean)(_.surfaceConfig.paletteResultCount, (config, value) => config.withPaletteResultCount(value)),
     field(
+      "ui.palette.underline_matches",
+      "palette.underline_matches",
+      "palette.underline.matches",
+      "palette_underline_matches"
+    )(boolean)(_.surfaceConfig.paletteUnderlineMatches, (config, value) => config.withPaletteUnderlineMatches(value)),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
       "command.runner.cursor.peek.enabled",
