@@ -179,6 +179,7 @@ object CommandRunnerSettingsGroups:
         Some(CommandRunnerSettingsTextDisplayItems.commandRunnerKeyHintsOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.settingsGroupPreviewsOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteResultCountOptionItem(optionSelections)),
+        Some(CommandRunnerSettingsTextDisplayItems.paletteUnderlineMatchesOptionItem(optionSelections)),
         Some(summonGroup)
       ).flatten
     )

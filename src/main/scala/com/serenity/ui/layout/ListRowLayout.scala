@@ -8,7 +8,10 @@ import com.serenity.config.ListRowShape
 final case class ListRowParts(
     title: OverlaySegment,
     description: Option[OverlaySegment] = None,
-    trailing: Option[OverlaySegment] = None
+    trailing: Option[OverlaySegment] = None,
+    // The indices in the title's text a search matched, underlined in the accent colour. Here rather than on the
+    // segment, which every surface builds by the hundred each frame and should not grow for one row kind's use.
+    titleMatches: Vector[Int] = Vector.empty
 ):
   def segments: List[OverlaySegment] = title :: description.toList ++ trailing.toList
 
