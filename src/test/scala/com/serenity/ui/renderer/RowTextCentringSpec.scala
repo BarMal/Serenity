@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.config.ListRowShape
 import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -117,6 +118,23 @@ class RowTextCentringSpec extends AnyFlatSpec with Matchers:
         changed.map(_._1).min.toFloat should be >= left - scale
         changed.map(_._1).max.toFloat should be <= right + scale
         (changed.map(_._1).max - changed.map(_._1).min).toFloat should be > (right - left) / 2
+      }
+  }
+
+  "The rule under a list row's matched letters" should "stand clear below them" in {
+    def listed(matches: Vector[Int]): OverlayRow = OverlayRow.list(
+      ListRowParts(title = OverlaySegment(capitals), titleMatches = matches),
+      ListRowShape.OneLine,
+      selected = false
+    )
+    for scale <- List(1, 2) do
+      val (plain, marked) = (picture(listed(Vector.empty), scale), picture(listed(Vector(0, 1)), scale))
+      val changed = points(plain).collect { case (x, y) if plain.rgbAt(x, y) != marked.rgbAt(x, y) => y }
+      val (_, bottom) = inkOf(listed(Vector.empty), scale)
+      withClue(s"at ${scale}x, letters end at $bottom: ") {
+        changed should not be empty
+        changed.min should be >= bottom
+        changed.max should be < 2 * metrics.lineHeight * scale
       }
   }
 

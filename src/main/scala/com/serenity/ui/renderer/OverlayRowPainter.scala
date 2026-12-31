@@ -277,7 +277,8 @@ private[renderer] object OverlayRowPainter:
             advances,
             pixelY,
             textInsetPx,
-            pixelHeight
+            pixelHeight,
+            baselinePx
           )
     })
 
