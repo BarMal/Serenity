@@ -72,6 +72,7 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     private val failures     = new AtomicReference(Vector.empty[String])
     private val places       = new AtomicReference(Vector.empty[PixelRect])
     private val caretLines   = new AtomicReference(Vector.empty[Option[Int]])
+    private val chromes      = new AtomicReference(Vector.empty[(AppState, Int)])
 
     private val resizing = new AtomicReference(Option.empty[SurfaceView])
 
@@ -95,6 +96,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       ,
       line =>
         val _ = caretLines.updateAndGet(_ :+ line)
+      ,
+      (state, view) =>
+        val _ = chromes.updateAndGet(_ :+ (state, view.geometry.logicalWidthPx))
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =
@@ -113,6 +117,9 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
     def caretLinesShown: Vector[Option[Int]] = caretLines.get
 
     def reported: Vector[String] = failures.get
+
+    /** The state and the width of the view the window's chrome was told of, once for each frame drawn. */
+    def chromeTold: Vector[(AppState, Int)] = chromes.get
 
     /** What each swap so far showed at the points, once everything asked for has been shown. */
     def shown: Vector[List[Vector[Int]]] =
@@ -150,6 +157,16 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       window.shown shouldBe Vector(List(rgba(caret)))
       window.presenter.drawnFrames shouldBe 1
       window.reported shouldBe empty
+    }
+
+  it should "tell the window's chrome of each frame it draws, at the size it was drawn, and not of a caret's blink" taggedAs SdlNativeTest in
+    painting(List(middleOf(caret.rect))) { window =>
+      window.full(state, cursorVisible = true)
+      window.resizeDuringNextPaint(500, 400)
+      window.full(moved, cursorVisible = true)
+      window.cursor(moved, cursorVisible = false)
+      window.full(state, cursorVisible = true)
+      window.chromeTold shouldBe Vector((state, logicalW), (moved, logicalW), (state, 500))
     }
 
   it should "show no caret while the cursor is hidden" taggedAs SdlNativeTest in

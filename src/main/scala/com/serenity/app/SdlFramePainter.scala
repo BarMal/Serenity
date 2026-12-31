@@ -22,7 +22,8 @@ import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter
   * the render thread, which it waits for. `report` is told why a frame could not be drawn; the window keeps the one
   * before. The window can be resized while a frame is drawn, so `currentView` is asked once for each, and what it gives
   * must not change afterwards. `typingAt` is told where the caret of the focused field is, or else the document's, and
-  * `caretPainted` the line of the focused document's caret each frame shows, before it is shown.
+  * `caretPainted` the line of the focused document's caret each frame shows, before it is shown. `chromeAt` is told of
+  * each frame drawn and the view it was drawn at, so a window drawing its own title bar moves from where it shows.
   */
 final class SdlFramePainter(
     presenter: SkiaGlPresenter,
@@ -30,7 +31,8 @@ final class SdlFramePainter(
     report: String => Unit,
     timings: FrameTimings,
     typingAt: PixelRect => Unit,
-    caretPainted: Option[Int] => Unit
+    caretPainted: Option[Int] => Unit,
+    chromeAt: (AppState, SurfaceView) => Unit = (_, _) => ()
 ) extends FramePainter:
 
   private val caretCanvases = new SkiaCaretCanvases
@@ -66,7 +68,9 @@ final class SdlFramePainter(
       .awaitDrawn(Await.result(drawing, Duration.Inf))
       .fold(
         report,
-        _ => show(state, overlay.get.carets, cursorVisible, caches)(presenter.showOverlay(overlay.get.thumbs, _))
+        _ =>
+          chromeAt(state, view)
+          show(state, overlay.get.carets, cursorVisible, caches)(presenter.showOverlay(overlay.get.thumbs, _))
       )
 
   def paintCursor(
