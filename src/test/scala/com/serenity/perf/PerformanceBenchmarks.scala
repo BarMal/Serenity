@@ -102,6 +102,7 @@ object PerformanceBenchmarks:
       MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
+      List(CompletionUpdateFrames.benchmark(com.serenity.SkiaFrames)) ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
       MeasuredRowCountBenchmarks.benchmarks() ++
