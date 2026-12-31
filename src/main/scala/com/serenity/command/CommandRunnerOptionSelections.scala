@@ -32,6 +32,7 @@ object CommandRunnerOptionSelections:
       "status-char-count"          -> enabledIndex(config.statusLine.segments.contains(StatusSegment.CharCount)),
       "status-reading-time"        -> enabledIndex(config.statusLine.segments.contains(StatusSegment.ReadingTime)),
       "status-word-goal"           -> enabledIndex(config.statusLine.segments.contains(StatusSegment.WordGoal)),
+      "status-words-today"         -> enabledIndex(config.statusLine.segments.contains(StatusSegment.WordsToday)),
       "status-line-ending"         -> enabledIndex(config.statusLine.segments.contains(StatusSegment.LineEnding)),
       "status-indentation"         -> enabledIndex(config.statusLine.segments.contains(StatusSegment.Indentation)),
       "interface-density"          -> interfaceDensityIndex(interfaceConfig.density),

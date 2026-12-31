@@ -56,10 +56,14 @@ final case class EditorConfig(
 final case class DocumentConfig(
     markdownViewMode: MarkdownViewMode = MarkdownViewMode.Source,
     defaultMode: DefaultDocumentMode = DefaultDocumentMode.PlainText,
-    // A target word count for the active document; `None` means no goal is set. Progress is shown by the
-    // `StatusSegment.WordGoal` status-line segment as the document's total word count against this target -- not a
-    // daily-delta tracker, since that would need date-based session state this config has no home for yet.
+    // A target word count for the active document, or for a book that sets no goal of its own; `None` means no goal is
+    // set. Progress is shown by the `StatusSegment.WordGoal` status-line segment.
     wordGoal: Option[Int] = None,
+    // How the `StatusSegment.WordsToday` segment counts, and when its day starts (#3225). The day's tally itself lives
+    // in the session (`Persisted.writingDays`), not here.
+    wordsToday: WordsTodayCount = WordsTodayCount.Net,
+    dayStart: DayStartMode = DayStartMode.Midnight,
+    dayStartIdleHours: Int = 4,
     // Gates the multi-line drop cap paragraph role (issue: "Drop caps"). When false, a paragraph already tagged
     // ParagraphRole.DropCap keeps that role in the document (no data loss), but rendering/layout treats it as plain
     // Body -- see RichTextStyling/TextLayoutSnapshot's drop-cap gating.
