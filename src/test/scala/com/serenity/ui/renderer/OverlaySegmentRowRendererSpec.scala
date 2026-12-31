@@ -295,15 +295,41 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     ends.max should be <= (18 * measuredCellPx + 0.5)
   }
 
-  // A segment's background fills as many cells as it has characters; its glyphs are narrower, so the fill is cut there.
-  it should "on a surface that measures text, clip each segment to its own measured width" in {
+  // A segment's background fills as many cells as it has characters, past its narrower glyphs, so it is cut at the
+  // segment's own box: its measured glyphs with half a measured space either side, inside the row.
+  it should "on a surface that measures text, clip each segment to its glyphs and half a space either side" in {
     val s      = surface()
     val crumbs = List("Settings >", "Look >")
     val starts = measuredStarts(s, crumbs, width = 60)
+    val pad    = measuredAdvances.advanceOf(" ", proportional).toDouble / 2
 
     s.pixelClipCalls.map(clip => (clip.xPx, clip.widthPx)) shouldBe crumbs.zip(starts).map { (crumb, start) =>
-      (math.floor(start).toInt, math.ceil(measuredAdvances.advanceOf(crumb, proportional).toDouble).toInt)
+      val left  = math.max(0.0, start - pad)
+      val right = start + measuredAdvances.advanceOf(crumb, proportional).toDouble + pad
+      (math.floor(left).toInt, math.ceil(right - math.floor(left)).toInt)
     }
+  }
+
+  it should "on a surface that measures text, fill a selected segment's whole box with the selection colour" in {
+    val s = surface()
+    OverlaySegmentRowRenderer.renderMeasuredInlineSegments(
+      s,
+      x = 0,
+      y = 0,
+      width = 60,
+      OverlayRow(plainText = "a b", segments = List(OverlaySegment("plain"), OverlaySegment("Wide", selected = true))),
+      theme,
+      fg,
+      bg,
+      proportional,
+      measuredAdvances,
+      measuredMetrics,
+      rowTopPx = 0
+    )
+    val selectedBox = s.pixelClipCalls.lastOption.getOrElse(fail("no clip for the selected segment"))
+    val fills       = s.fillPixelRectCalls.filter(_.color == withAlphaOf(theme.selection.background, bg))
+
+    fills.map(fill => (fill.xPx, fill.widthPx)) shouldBe List((selectedBox.xPx, selectedBox.widthPx))
   }
 
   private val proportional     = TestFontSpecs.logical("SansSerif", 12f)

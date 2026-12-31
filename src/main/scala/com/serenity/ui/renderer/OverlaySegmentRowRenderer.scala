@@ -335,6 +335,7 @@ object OverlaySegmentRowRenderer:
     val rightPx = width * cellPx
     val leftPx  = cellMetrics.toPixelX(x)
     val spacePx = advances.advanceOf(" ", font).toDouble
+    val padPx   = spacePx / 2
     @tailrec def paintFrom(segments: List[OverlaySegment], offsetPx: Double): Unit =
       segments match
         case Nil => ()
@@ -358,17 +359,37 @@ object OverlaySegmentRowRenderer:
                   font
                 )
               }
+            // The segment's box: its glyphs and half a measured space either side, so neighbouring selected
+            // segments meet and a highlight keeps a margin round its text.
+            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padPx)).toInt
+            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padPx)).toInt
+            val boxColor   = segmentBackground(segment, theme, defaultBackground)
+            def paintBox(): Unit =
+              if boxColor != defaultBackground then
+                surface.pixels.fillPixelRect(
+                  boxLeftPx,
+                  rowTopPx,
+                  boxRightPx - boxLeftPx,
+                  cellMetrics.lineHeight,
+                  boxColor
+                )
+              paint()
             surface.panelOutlines match
               case Some(outlines) =>
-                outlines.withPixelClip(
-                  leftPx + math.floor(offsetPx).toInt,
-                  rowTopPx,
-                  math.ceil(textPx).toInt,
-                  cellMetrics.lineHeight
-                )(paint())
-              case None => paint()
+                outlines.withPixelClip(boxLeftPx, rowTopPx, boxRightPx - boxLeftPx, cellMetrics.lineHeight)(
+                  paintBox()
+                )
+              case None => paintBox()
           paintFrom(rest, offsetPx + textPx + spacePx)
     if cellPx > 0 then paintFrom(row.segments, 0.0)
+
+  private def segmentBackground(segment: OverlaySegment, theme: Theme, defaultBackground: RenderColor): RenderColor =
+    segment.backgroundColor
+      .map(_.withAlpha(defaultBackground.alpha))
+      .getOrElse(
+        if segment.selected then theme.selection.background.withAlpha(defaultBackground.alpha)
+        else toneBackground(segment.tone, theme).fold(defaultBackground)(_.withAlpha(defaultBackground.alpha))
+      )
 
   /** The longest start of `text` whose measured width fits `roomPx`. */
   private def fittingPrefix(text: String, roomPx: Double, font: FontSpec, advances: MeasuredTextAdvances): String =
@@ -463,13 +484,7 @@ object OverlaySegmentRowRenderer:
     font: FontSpec
   ): Unit =
     if width > 0 then
-      val segmentBackground =
-        segment.backgroundColor
-          .map(_.withAlpha(defaultBackground.alpha))
-          .getOrElse(
-            if segment.selected then theme.selection.background.withAlpha(defaultBackground.alpha)
-            else toneBackground(segment.tone, theme).fold(defaultBackground)(_.withAlpha(defaultBackground.alpha))
-          )
+      val background = segmentBackground(segment, theme, defaultBackground)
       val segmentForeground =
         segment.foregroundColor
           .map(_.withAlpha(defaultForeground.alpha))
@@ -478,7 +493,7 @@ object OverlaySegmentRowRenderer:
             else toneForeground(segment.tone, theme).fold(defaultForeground)(_.withAlpha(defaultForeground.alpha))
           )
       surface.setForegroundColor(segmentForeground)
-      surface.setBackgroundColor(segmentBackground)
+      surface.setBackgroundColor(background)
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
         segment.inlineIconFontFamily.foreach(family => surface.text.setFont(font.inFamily(family)))
