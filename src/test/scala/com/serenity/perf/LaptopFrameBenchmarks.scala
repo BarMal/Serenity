@@ -131,7 +131,7 @@ private[perf] object LaptopFrameBenchmarks:
     lazy val transitions = interactionTransitions
     renderBenchmarks ++ interactionBenchmarks(
       transitions
-    ) ++ LigatureTypingBenchmarks.benchmarks ++ MixedScriptTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ MinimalPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
+    ) ++ LigatureTypingBenchmarks.benchmarks ++ MixedScriptTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ MinimalPanelBenchmarks.benchmarks ++ LineNumberDividerBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
       LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions) ++
       FreshPageDownFrames.benchmarks ++ GuiColdFrames.benchmarks
 

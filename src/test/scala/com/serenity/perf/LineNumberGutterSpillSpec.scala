@@ -1,5 +1,7 @@
 package com.serenity.perf
 
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.LineNumberDivider
 import com.serenity.keystroke.events.{ScrollDown, ScrollUp}
 import com.serenity.richtext.{RichTextDocument, RichTextParagraph, RichTextRun}
 import com.serenity.testkit.ArgbPixels
@@ -39,7 +41,11 @@ class LineNumberGutterSpillSpec extends AnyFlatSpec with Matchers with ColdFrame
     }
 
     s"A wrapped continuation row's line-number fill at ${scale}x" should "leave the spacer column beside the counter unpainted once scrolled" in {
-      val session = Session(wrappedProse, scale, baseConfig.withLineNumbers(true))
+      val session = Session(
+        wrappedProse,
+        scale,
+        baseConfig.withLineNumbers(true).withLineNumberDivider(LineNumberDivider.Stripe)
+      )
       val theme   = session.currentState.persisted.theme
       val gutter  = theme.panel.background.argb & 0xffffff
       val divider = theme.panelBorder.argb & 0xffffff

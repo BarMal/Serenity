@@ -193,6 +193,10 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.lineNumberLayout.side,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(side = value))
     ),
+    field("editor.line_number_divider")(enumerated(LineNumberDivider.fromConfigKey, _.configKey))(
+      _.surfaceConfig.lineNumberDivider,
+      (config, value) => config.withLineNumberDivider(value)
+    ),
     named(
       "editor.line_number_margin_left",
       "lineNumberMarginLeft",
