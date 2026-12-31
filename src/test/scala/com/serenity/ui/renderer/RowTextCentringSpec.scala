@@ -129,8 +129,8 @@ class RowTextCentringSpec extends AnyFlatSpec with Matchers:
     )
     for scale <- List(1, 2) do
       val (plain, marked) = (picture(listed(Vector.empty), scale), picture(listed(Vector(0, 1)), scale))
-      val changed = points(plain).collect { case (x, y) if plain.rgbAt(x, y) != marked.rgbAt(x, y) => y }
-      val (_, bottom) = inkOf(listed(Vector.empty), scale)
+      val changed         = points(plain).collect { case (x, y) if plain.rgbAt(x, y) != marked.rgbAt(x, y) => y }
+      val (_, bottom)     = inkOf(listed(Vector.empty), scale)
       withClue(s"at ${scale}x, letters end at $bottom: ") {
         changed should not be empty
         changed.min should be >= bottom
