@@ -40,12 +40,27 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
     val toolbar = SurfaceContent.ContextualToolbar(ContextualToolbarState())
 
     List(menu, toolbar).foreach { content =>
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Compact, ListRows.Auto) shouldBe 1
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Spacious, ListRows.Auto) shouldBe 2
+      SurfaceFrameLayout.itemTargetRowsFor(
+        content,
+        InterfaceDensity.Compact,
+        ListRows.Auto,
+        cellGrid = false
+      ) shouldBe 1
+      SurfaceFrameLayout.itemTargetRowsFor(
+        content,
+        InterfaceDensity.Spacious,
+        ListRows.Auto,
+        cellGrid = false
+      ) shouldBe 2
     }
-    SurfaceFrameLayout.itemTargetRowsFor(toolbar, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(
+      toolbar,
+      InterfaceDensity.Comfortable,
+      ListRows.Auto,
+      cellGrid = false
+    ) shouldBe 2
     // #2389 (owner decision): a context menu item is its own one-row target at Comfortable.
-    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 1
+    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable, ListRows.Auto, cellGrid = false) shouldBe 1
   }
 
   it should "calculate visible item rows after header, footer, and reserved detail rows" in {
