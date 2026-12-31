@@ -89,6 +89,6 @@ class FloatingSurfaceSpec extends AnyFlatSpec with Matchers:
       .find(_.id == SceneNodeId.Surface(expandedId))
       .map(_.frameRect)
       .getOrElse(fail("expected expanded surface frame"))
-    (frame.x until frame.right).map(surface.getChar(_, frame.y)).mkString.trim should include("diagnostics")
+    (frame.x until frame.right).map(surface.getChar(_, frame.y)).mkString.trim should include("Diagnostics")
   }
 end FloatingSurfaceSpec

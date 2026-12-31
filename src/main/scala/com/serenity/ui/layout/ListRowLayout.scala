@@ -55,6 +55,20 @@ object ListRowLayout:
         )
     ListRowPlacement(title, description, trailing)
 
+  /** The gap between a two-line row's title and description, when its box has room to centre them as one block. */
+  val LineGapPx = 2.0
+
+  /** How far `line` (0 or 1) of a row moves down from where a cell grid puts it (line 0 at the top, line 1 a cell
+    * below): a two-line row in a box with room for both lines and [[LineGapPx]] centres them as one block, so the
+    * padding above and below is a share of the row and grows with the text. A box without that room keeps the lines a
+    * cell apart. Asked per line rather than as a pair, so painting a row allocates nothing for it.
+    */
+  def lineOffsetPx(shape: ListRowShape, heightPx: Double, lineHeightPx: Double, line: Int): Double =
+    val blockPx = 2 * lineHeightPx + LineGapPx
+    if shape == ListRowShape.TwoLine && heightPx >= blockPx then
+      (heightPx - blockPx) / 2 + (if line == 0 then 0.0 else LineGapPx)
+    else 0.0
+
   /** The longest prefix of `text` that fits `room` once it ends in [[Ellipsis]], or `text` itself when it fits. */
   def fit(text: String, room: Double, measure: String => Double): String =
     if measure(text) <= room then text
