@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.CommandRegistry
-import com.serenity.config.{AppConfig, StatusLinePlacement, TabStripMode}
+import com.serenity.config.{AppConfig, DockedCornerStyle, StatusLinePlacement, TabStripMode}
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.{Event, InsertChar}
 import com.serenity.richtext.RichTextDocument
@@ -55,6 +55,7 @@ trait ColdFrameHarness extends ReleasesStateManagers:
 
   protected val baseConfig: AppConfig =
     AppConfig.default
+      .withDockedCornerStyle(DockedCornerStyle.Flush)
       .withStatusLinePlacement(StatusLinePlacement.Pinned)
       .withLineNumbers(false)
       .withPaneHeaders(false)
