@@ -40,8 +40,11 @@ object SdlEvent:
   final case class Stamped(event: SdlEvent, timestampNanos: Long)
 
   enum WindowKind:
+
     case Shown, Moved, Resized, PixelSizeChanged, MouseEnter, MouseLeave, FocusGained, FocusLost, CloseRequested,
-      DisplayScaleChanged, EnterFullScreen, LeaveFullScreen, Minimized, Maximized, Restored
+      DisplayScaleChanged, EnterFullScreen, LeaveFullScreen, Minimized, Maximized, Restored,
+      /** SDL started a move or resize from its hit-test and kept the press, which X11 says and Wayland does not. */
+      HitTest
 
   private val windowKinds: Map[Int, WindowKind] = Map(
     SdlLayouts.eventType("SDL_EVENT_WINDOW_SHOWN")                 -> WindowKind.Shown,
@@ -58,7 +61,8 @@ object SdlEvent:
     SdlLayouts.eventType("SDL_EVENT_WINDOW_LEAVE_FULLSCREEN")      -> WindowKind.LeaveFullScreen,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_MINIMIZED")             -> WindowKind.Minimized,
     SdlLayouts.eventType("SDL_EVENT_WINDOW_MAXIMIZED")             -> WindowKind.Maximized,
-    SdlLayouts.eventType("SDL_EVENT_WINDOW_RESTORED")              -> WindowKind.Restored
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_RESTORED")              -> WindowKind.Restored,
+    SdlLayouts.eventType("SDL_EVENT_WINDOW_HIT_TEST")              -> WindowKind.HitTest
   )
 
   private def offset(field: String): Long = SdlLayouts.offset(field)

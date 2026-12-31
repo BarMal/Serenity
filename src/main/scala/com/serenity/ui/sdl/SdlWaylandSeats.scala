@@ -63,6 +63,9 @@ final private[sdl] class SdlWaylandSeats(
   /** How many seats the window has bound. */
   def seatCount: Int = seats.get.size
 
+  /** Whether a left press is held over the window that a move could start from. */
+  def holdsPress: Boolean = held.get.isDefined
+
   /** Whether a seat has a pointer this window follows, so that it can move itself after a press. */
   def canMove: Boolean = seats.get.values.exists(_.pointer != NoPointer)
 

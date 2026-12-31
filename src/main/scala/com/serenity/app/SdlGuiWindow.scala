@@ -9,7 +9,16 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.models.AppState
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.SurfaceView
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlIcon, SdlWindowControl, SdlWindowHost, TitleBarChromeRegions}
+import com.serenity.ui.sdl.{
+  ChromeRegions,
+  Sdl,
+  SdlError,
+  SdlGlWindow,
+  SdlIcon,
+  SdlWindowControl,
+  SdlWindowHost,
+  TitleBarChromeRegions
+}
 import com.serenity.ui.skia.{RgbaImage, SkiaGlPresenter}
 
 object SdlGuiWindow:
@@ -62,7 +71,8 @@ object SdlGuiWindow:
             view.geometry.logicalWidthPx,
             view.geometry.logicalHeightPx,
             control.windowUnits,
-            control.isFullScreen
+            control.isFullScreen,
+            if control.movesItself then ChromeRegions.MoveBy.Application else ChromeRegions.MoveBy.Sdl
           )
         )
 

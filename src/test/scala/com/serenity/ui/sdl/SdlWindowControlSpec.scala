@@ -442,21 +442,6 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.commands.asked shouldBe Vector(Asked.SystemMenu(400, 15))
   }
 
-  it should "move itself through the seats it was given, and say it can once one has a pointer" in {
-    val window   = harness
-    val requests = SdlWaylandSeatsSpec.Requests()
-    val seats    = SdlWaylandSeats(requests, 1L, 2L, 3L)
-    window.control.beginMove()
-    window.control.movesItself shouldBe false
-    window.control.moveWith(seats)
-    window.control.movesItself shouldBe false
-    seats.global(7, SdlWaylandSeats.SeatInterface)
-    seats.capabilities(SdlWaylandSeatsSpec.seatOf(7), SdlWaylandSeats.PointerCapability)
-    window.control.movesItself shouldBe true
-    window.control.beginMove()
-    window.commands.asked shouldBe Vector(Asked.BeginMove(seats))
-  }
-
   it should "leave a right press to the application while it has published no chrome" in {
     val window = harness
     settled(window.report(SdlEvent.MouseButton(down = true, 3, 1, 400f, 15f)))

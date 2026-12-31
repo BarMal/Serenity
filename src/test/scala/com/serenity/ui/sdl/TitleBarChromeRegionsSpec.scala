@@ -21,9 +21,10 @@ class TitleBarChromeRegionsSpec extends AnyFlatSpec with Matchers:
   private def regions(
     state: AppState,
     units: WindowUnits = WindowUnits.Logical,
-    fullScreen: Boolean = false
+    fullScreen: Boolean = false,
+    moves: ChromeRegions.MoveBy = ChromeRegions.MoveBy.Sdl
   ): ChromeRegions =
-    TitleBarChromeRegions.of(state, cells, cells.viewportSize(400, 300), 400, 300, units, fullScreen)
+    TitleBarChromeRegions.of(state, cells, cells.viewportSize(400, 300), 400, 300, units, fullScreen, moves)
 
   private val drawn = withRow(MenuBarState.Off, TitleBarState(drawn = true))
 
@@ -49,6 +50,13 @@ class TitleBarChromeRegionsSpec extends AnyFlatSpec with Matchers:
     maximized.hitTest(0, 0) shouldBe HitTest.Draggable
     maximized.hitTest(0, 150) shouldBe HitTest.Normal
     maximized.hitTest(399, 299) shouldBe HitTest.Normal
+  }
+
+  it should "leave the press on its row to the window when the window moves itself" in {
+    val itself = regions(drawn, moves = ChromeRegions.MoveBy.Application)
+    itself.hitTest(200, 10) shouldBe HitTest.Normal
+    itself.movesAt(200, 10) shouldBe true
+    itself.hitTest(200, 2) shouldBe HitTest.ResizeTop
   }
 
   it should "stop resizing in full screen" in {

@@ -67,6 +67,12 @@ final class Sdl private (
       checked(SetHint)(handle(SetHint).invokeExact(area.allocateFrom(name), area.allocateFrom(value)): Boolean)
     )
 
+  /** A hint's value, as SDL holds it: set by the application or from the environment. */
+  private[sdl] def hint(name: String): Option[String] =
+    scratch(area =>
+      Option(SdlEvent.cString(handle(GetHint).invokeExact(area.allocateFrom(name)): MemorySegment)).filter(_.nonEmpty)
+    )
+
   def quit(): Unit = handle(Quit).invokeExact(): Unit
 
   /** The video drivers this build of SDL offers, whether or not the machine can use them. */

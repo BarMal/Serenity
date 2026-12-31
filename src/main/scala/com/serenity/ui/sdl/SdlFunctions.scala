@@ -20,6 +20,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GetError              extends SdlFunction("SDL_GetError", FunctionDescriptor.of(Pointer))
   case GetVersion            extends SdlFunction("SDL_GetVersion", FunctionDescriptor.of(Int32))
   case SetHint               extends SdlFunction("SDL_SetHint", FunctionDescriptor.of(Bool, Pointer, Pointer))
+  case GetHint               extends SdlFunction("SDL_GetHint", FunctionDescriptor.of(Pointer, Pointer))
   case GetCurrentVideoDriver extends SdlFunction("SDL_GetCurrentVideoDriver", FunctionDescriptor.of(Pointer))
   case GetNumVideoDrivers    extends SdlFunction("SDL_GetNumVideoDrivers", FunctionDescriptor.of(Int32))
   case GetVideoDriver        extends SdlFunction("SDL_GetVideoDriver", FunctionDescriptor.of(Pointer, Int32))

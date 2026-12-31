@@ -9,8 +9,8 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.all.*
 import com.serenity.testkit.SdlNativeTest
-import io.circe.{ACursor, Json}
 import io.circe.parser.parse
+import io.circe.{ACursor, Json}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -130,4 +130,81 @@ class SdlWindowMoveNativeSpec extends AnyFlatSpec with Matchers:
     assume(onWayland, "no sway to move a window on")
     val (before, after, _) = dragged(moving = false)
     after shouldBe before
+  }
+
+  /** Where sway had a window before and after a drag on its title bar, which the window's control follows as it does in
+    * the application: the press reaches it from SDL, and the drag past the threshold starts the move.
+    */
+  private def draggedByTitleBar: ((Int, Int), (Int, Int)) =
+    SdlGlWindow
+      .open(sdl, SdlGlWindow.Settings(Title, 320, 240, Some("wayland"), borderless = true))
+      .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
+      .flatMap(window =>
+        cats.effect.Resource
+          .eval(SdlWindowControl.of(window, com.serenity.ui.layout.CellMetrics(10, 20, 15), _ => ()))
+          .evalMap(control => IO.fromEither(control.leftMap(error => new AssertionError(error.describe))))
+          .flatMap(control =>
+            SdlWaylandSeats
+              .of(window)
+              .evalMap(seats => IO.fromEither(seats.leftMap(error => new AssertionError(error.describe))))
+              .map(seats => seats.getOrElse(fail("no seats on a Wayland window")))
+              .evalTap(seats => IO(control.moveWith(seats)))
+              .map((control, _))
+          )
+          .map((window, _))
+      )
+      .flatMap((window, moving) => pointer.map((window, moving, _)))
+      .use {
+        case (window, (control, seats), pointer) =>
+          // Each step waits for the window's seat to see it, so the move starts while the button is held.
+          def until(seen: SdlWaylandSeats => Boolean, tries: Int = 40): IO[Boolean] =
+            window
+              .onSdlThread(_ => seen(seats))
+              .flatMap(now => if now || tries == 0 then IO.pure(now) else IO.sleep(50.millis) *> until(seen, tries - 1))
+          def itself(tries: Int = 40): IO[Boolean] =
+            IO(control.movesItself).flatMap(can =>
+              if can || tries == 0 then IO.pure(can) else IO.sleep(50.millis) *> itself(tries - 1)
+            )
+          for
+            _   <- window.clearAndSwap(0f, 0f, 0f) *> IO.sleep(300.millis)
+            _   <- swaymsg(s"[title=\"^$Title$$\"]", "floating enable, move position 100 100")
+            _   <- IO.sleep(200.millis)
+            can <- itself()
+            _ <- IO(
+              control.publishChrome(
+                ChromeRegions(
+                  320,
+                  240,
+                  IArray(SdlRect(0, 0, 320, 30)),
+                  IArray.empty,
+                  6,
+                  ChromeRegions.MoveBy.Application
+                )
+              )
+            )
+            before <- position
+            _      <- pointer.send("a 200 115") *> pointer.send("p")
+            held   <- until(_.holdsPress)
+            _      <- pointer.send("a 210 115")
+            begun  <- until(!_.holdsPress)
+            _      <- pointer.send("a 350 215") *> pointer.send("a 500 315") *> pointer.send("r")
+            _      <- IO.sleep(300.millis)
+            after  <- position
+          yield
+            withClue("the window should move itself once vptr makes a pointer")(can shouldBe true)
+            withClue("the window's seat should see the press")(held shouldBe true)
+            withClue("the drag past the threshold should start the move")(begun shouldBe true)
+            (before, after)
+      }
+      .timeout(30.seconds)
+      .unsafeRunSync()
+
+  it should "move from its title bar once a drag on it passes the threshold" taggedAs SdlNativeTest in {
+    assume(onWayland, "no sway to move a window on")
+    val (before, after) = draggedByTitleBar
+    val (dx, dy)        = (after._1 - before._1, after._2 - before._2)
+    withClue(s"moved by ($dx, $dy)") {
+      dx should be >= 280
+      dy should be >= 190
+    }
   }
