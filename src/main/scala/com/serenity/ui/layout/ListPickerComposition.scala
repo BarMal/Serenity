@@ -35,7 +35,7 @@ object ListPickerComposition:
       ModalSurfaceComposition.rowRect(bounds, 0)
     )
     val queryRow       = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure))
-    val firstChoiceRow = 1 + queryRow.size
+    val firstChoiceRow = 1 + picker.query.size
     val wrap           = ModalWrap.ofContent(content.width, measure)
     def messageRows(text: String, tone: OverlayTone) =
       wrap.lines(text).zipWithIndex.map { (line, offset) =>
