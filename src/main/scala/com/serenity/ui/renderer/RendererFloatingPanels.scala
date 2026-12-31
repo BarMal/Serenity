@@ -65,8 +65,8 @@ object RendererFloatingPanels:
     // which always runs before this method for a given frame) still sees last frame's rects while planning this one --
     // see `RendererFrameState.previousFloatingSurfaceRects`' doc comment.
     val currentFloatingRects: Map[SurfaceId, PixelRect] =
-      (overlays.aboveCursorStack ++ panels.belowCursorOverlays ++ overlays.cornerStack).flatMap { overlay =>
-        overlay.surfaceId.map(_ -> floatingPanelPixelRect(overlay.rect, context.cellMetrics))
+      (overlays.aboveCursorStack ++ panels.belowCursorOverlays ++ overlays.cornerStack ++ overlays.modal).flatMap {
+        overlay => overlay.surfaceId.map(_ -> floatingPanelPixelRect(overlay.rect, context.cellMetrics))
       }.toMap
     context.caches.frameState.rememberFloatingSurfaceRects(context.surface, currentFloatingRects)
 
@@ -84,22 +84,28 @@ object RendererFloatingPanels:
   def renderModalLayer(state: AppState, context: RenderContext, scene: UiSceneSnapshot): Unit =
     renderModalLayer(state, context, scene, FramePanels.of(state, context, scene))
 
+  /** `kept` is what the frame holds from the one before, which dimmed it: dimmed again, it would be darker with every
+    * key typed into the dialog.
+    */
   private[renderer] def renderModalLayer(
     state: AppState,
     context: RenderContext,
     scene: UiSceneSnapshot,
-    panels: FramePanels
+    panels: FramePanels,
+    kept: List[PixelRect] = Nil
   ): Unit =
     scene.modalBackdrop.foreach { backdrop =>
-      LayerCompositor.withEffect(context.surface)(ModalBackdropEffect) {
-        context.surface.setBackgroundColor(state.persisted.theme.margin)
-        context.surface.fillRect(
-          backdrop.frameRect.x,
-          backdrop.frameRect.y,
-          backdrop.frameRect.width,
-          backdrop.frameRect.height,
-          ' '
-        )
+      PreservedPixels.keepingOff(context.surface, kept) {
+        LayerCompositor.withEffect(context.surface)(ModalBackdropEffect) {
+          context.surface.setBackgroundColor(state.persisted.theme.margin)
+          context.surface.fillRect(
+            backdrop.frameRect.x,
+            backdrop.frameRect.y,
+            backdrop.frameRect.width,
+            backdrop.frameRect.height,
+            ' '
+          )
+        }
       }
     }
     panels.overlays.modal.foreach { overlay =>
