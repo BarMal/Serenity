@@ -288,6 +288,9 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     ),
     field("editor.default_document_mode", "Mode for new buffers: plain-text, markdown or rich-text"),
     field("document.word_goal", "Word-count goal for the active document; auto means no goal is set"),
+    field("document.words_today", "How words written today are counted: net (cuts subtract) or added"),
+    field("document.day_start", "When a writing day starts: midnight, or idle (after day_start_idle_hours away)"),
+    field("document.day_start_idle_hours", "Hours away after which a new writing day starts, when day_start is idle"),
     field(
       "document.comment_author",
       "Name new comments and replies are written under; auto uses the operating system's user name"

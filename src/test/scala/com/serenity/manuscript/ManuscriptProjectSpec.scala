@@ -58,6 +58,27 @@ class ManuscriptProjectSpec extends AnyFlatSpec with Matchers:
       .isLeft shouldBe true
   }
 
+  it should "carry the book's daily word goal" in {
+    ManuscriptProject
+      .fromConf(
+        dir,
+        """daily-goal = 1500
+                                      |sources = [{ path = "01.md" }]""".stripMargin
+      )
+      .map(_.flatMap(_.dailyGoal)) shouldBe
+      Right(Some(1500))
+  }
+
+  it should "refuse a daily goal that is not a positive number of words" in {
+    ManuscriptProject
+      .fromConf(
+        dir,
+        """daily-goal = -5
+                                      |sources = [{ path = "01.md" }]""".stripMargin
+      )
+      .isLeft shouldBe true
+  }
+
   it should "name the file it is read from" in {
     ManuscriptProject.confIn(dir) shouldBe dir.resolve("manuscript.conf")
   }

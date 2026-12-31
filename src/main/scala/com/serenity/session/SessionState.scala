@@ -40,6 +40,9 @@ final case class SessionState(
     commandUsage: Map[String, Int] = Map.empty,
     // Keyed by `ChromeElement.configKey`. Added without a schema bump: an older build ignores it, losing only the lock.
     lockedChrome: List[String] = Nil,
+    // Today's tally of words written (#3225). Added without a schema bump: an older build ignores it, losing only the
+    // day's count.
+    writingDays: Map[String, SessionDayTally] = Map.empty,
     schemaVersion: SchemaVersion = SessionState.CurrentSchemaVersion
 ):
 
@@ -49,6 +52,20 @@ final case class SessionState(
 
   /** The theme to restore this in. */
   def restoredThemeName: String = if movesToDefaultTheme then DefaultThemeName.Current else themeName
+
+/** A [[DayTally]] as the session file holds it, its date in ISO form. */
+final case class SessionDayTally(date: String, startWords: Int, lastSeen: Int, added: Int, lastSeenAtMillis: Long):
+
+  def restored: Option[DayTally] =
+    Either
+      .catchOnly[java.time.format.DateTimeParseException](java.time.LocalDate.parse(date))
+      .toOption
+      .map(DayTally(_, startWords, lastSeen, added, lastSeenAtMillis))
+
+object SessionDayTally:
+
+  def of(tally: DayTally): SessionDayTally =
+    SessionDayTally(tally.date.toString, tally.startWords, tally.lastSeen, tally.added, tally.lastSeenAtMillis)
 
 /** A [[SessionState]] whose buffers' unsaved text is left out, keyed by buffer id, for the content store to take. */
 final private[session] case class SessionSnapshot(state: SessionState, unsavedText: Map[Int, UnsavedText])
@@ -120,7 +137,8 @@ object SessionState:
       // `commandUsage` is keyed by `CommandId` in `Persisted` (issue #1693); the session file itself stays plain
       // `String`-keyed JSON, the same convention `recentFilesByMode` above uses for `AppMode`.
       commandUsage = appState.persisted.commandUsage.map { case (id, generation) => id.value -> generation },
-      lockedChrome = appState.runtime.summons.locked.toList.sortBy(_.ordinal).map(_.configKey)
+      lockedChrome = appState.runtime.summons.locked.toList.sortBy(_.ordinal).map(_.configKey),
+      writingDays = appState.persisted.writingDays.view.mapValues(SessionDayTally.of).toMap
     )
 
   private def orderedBuffers(appState: AppState): List[Buffer] =
@@ -198,7 +216,8 @@ object SessionState:
         commandUsage = CommandUsageHistory.restored(
           sessionState.commandUsage.map { case (name, generation) => CommandId(name) -> generation },
           CommandRegistry.withToggleUI.isRegistered
-        )
+        ),
+        writingDays = sessionState.writingDays.flatMap((key, tally) => tally.restored.map(key -> _))
       ),
       runtime = Runtime(
         uiSurfaces = restoredLayout.surfaces,

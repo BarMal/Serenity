@@ -83,6 +83,9 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `document.markdown_live_in_terminal` | `false` | In a terminal, live preview also hides Markdown markers off the cursor's line |
 | `editor.default_document_mode` | `plain-text` | Mode for new buffers: plain-text, markdown or rich-text |
 | `document.word_goal` | `auto` | Word-count goal for the active document; auto means no goal is set |
+| `document.words_today` | `net` | How words written today are counted: net (cuts subtract) or added |
+| `document.day_start` | `midnight` | When a writing day starts: midnight, or idle (after day_start_idle_hours away) |
+| `document.day_start_idle_hours` | `4` | Hours away after which a new writing day starts, when day_start is idle |
 | `document.comment_author` | `auto` | Name new comments and replies are written under; auto uses the operating system's user name |
 | `document.drop_caps_enabled` | `true` | Render a drop-cap paragraph's first character as a large glyph several lines tall |
 | `document.drop_cap_gap` | `0.25` | Room between the ink of a drop cap's glyph and the text beside it, in em of the body font (0-2) |
