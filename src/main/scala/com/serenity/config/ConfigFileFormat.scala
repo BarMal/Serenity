@@ -389,6 +389,11 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
     field("ui.panel_title_style", "Weight of a docked panel's title: bold or plain"),
+    field(
+      "ui.start_page",
+      "Start page, in groups under headings: justified puts names at the left and folders and keys at the right, left " +
+        "puts folders beside their names, centred centres every row; list is one centred list of whole paths"
+    ),
     field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
     field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
     field("ui.file_name.pane_header", "Show the file's name in its pane header; off, the header says only unsaved"),

@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import com.serenity.app.AppStartup
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
@@ -48,7 +49,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     val page        = AppStartup.createStartPage(sessionExists = false, recentFiles = Nil)
     val codeMetrics = CellMetrics(charWidth = 8, lineHeight = 12, ascent = 9)
     val uiMetrics   = CellMetrics(charWidth = 11, lineHeight = 24, ascent = 18)
-    val base        = AppState.empty
+    val base        = AppState.empty(AppConfig.default.withStartPageStyle(StartPageStyle.Plain))
     val state = base.copy(runtime =
       base.runtime.copy(
         viewportSize = Some(viewport),
