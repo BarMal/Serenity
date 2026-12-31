@@ -338,6 +338,8 @@ enum TextDisplayIntent:
 enum InterfaceChromeIntent:
   case SetCommandRunnerShowKeyHints(enabled: Boolean)
   case SetSettingsGroupPreviews(enabled: Boolean)
+  case SetPaletteResultCount(enabled: Boolean)
+  case SetPaletteUnderlineMatches(enabled: Boolean)
   case SetUiElementGap(gap: Double)
   case SetUiOutlineThicknessPx(thickness: Int)
   case SetUiCornerRadiusPx(radius: Int)

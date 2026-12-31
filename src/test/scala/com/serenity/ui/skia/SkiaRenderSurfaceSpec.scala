@@ -241,6 +241,22 @@ class SkiaRenderSurfaceSpec extends AnyFlatSpec with Matchers:
     canvas.at(101, 101) shouldBe Color.BLUE.getRGB
   }
 
+  it should "start a row placed at its own pixel y at that y, where the glyphs drawn in the row land" in {
+    val canvas = painted(canvasAt()) { surface =>
+      blackWhite(surface)
+      surface.text.withLogicalPixelRow(3, 33) {
+        surface.panelOutlines.getOrElse(fail("expected rect clipping")).withRectClip(1, 3, 2, 1) {
+          surface.pixels.fillPixelRect(0, 0, width, height, colour(Color.RED))
+        }
+      }
+    }
+
+    canvas.at(7, 33) shouldBe Color.RED.getRGB
+    canvas.at(7, 45) shouldBe Color.RED.getRGB
+    canvas.at(7, 32) shouldBe Color.BLACK.getRGB
+    canvas.at(7, 46) shouldBe Color.BLACK.getRGB
+  }
+
   "withPixelTranslation" should "move fills by the offset and move them back afterwards" in {
     val canvas = painted(canvasAt()) { surface =>
       surface.pixels.withPixelTranslation(30.0, 12.0)(surface.pixels.fillPixelRect(0, 0, 4, 4, colour(Color.RED)))

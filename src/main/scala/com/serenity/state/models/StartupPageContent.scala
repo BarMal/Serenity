@@ -17,6 +17,17 @@ object StartupPageContent:
   private def distinctRecent(paths: List[Path]): List[Path] =
     paths.map(_.toAbsolutePath.normalize()).distinct.take(RecentFilesLimit)
 
+  /** `path` split into its name and the folder holding it, with the home folder written `~`. */
+  private def recentPlace(path: Path, home: Option[Path], isFolder: Boolean): RecentPlace =
+    val name = Option(path.getFileName).fold(path.toString)(_.toString)
+    val folder = Option(path.getParent).fold("") { parent =>
+      home.filter(parent.startsWith(_)) match
+        case Some(root) if parent == root => "~"
+        case Some(root)                   => s"~${path.getFileSystem.getSeparator}${root.relativize(parent)}"
+        case None                         => parent.toString
+    }
+    RecentPlace(name, folder, isFolder)
+
   def createStartPage(
     sessionExists: Boolean,
     recentFiles: List[Path] = Nil,
@@ -24,7 +35,8 @@ object StartupPageContent:
     resumeIdentifier: Option[String] = None,
     fileOrFolderOpen: Boolean = false,
     recentFolders: List[Path] = Nil,
-    resumeUnsaved: Int = 0
+    resumeUnsaved: Int = 0,
+    home: Option[Path] = Option(System.getProperty("user.home")).filter(_.nonEmpty).map(Path.of(_))
   ): StartupPage =
     val statusMessage =
       configNotice.orElse(Option.when(!sessionExists)("No previous session found"))
@@ -98,7 +110,8 @@ object StartupPageContent:
           s"Open recent file $path",
           CommandIntent.File(FileIntent.OpenRecentFile(path))
         ),
-        detail = Some("Recent")
+        detail = Some("Recent"),
+        recent = Some(recentPlace(path, home, isFolder = false))
       )
     }
     val recentFolderActions = distinctRecent(recentFolders).map { path =>
@@ -110,7 +123,8 @@ object StartupPageContent:
           s"Open recent folder $path",
           CommandIntent.File(FileIntent.OpenRecentFolder(path))
         ),
-        detail = Some("Recent folder")
+        detail = Some("Recent folder"),
+        recent = Some(recentPlace(path, home, isFolder = true))
       )
     }
     val workflowActions = List(("Writing", 'W'), ("Code", 'C'), ("Compact", 'M')).map { (name, key) =>

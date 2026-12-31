@@ -398,7 +398,8 @@ object OverlayViewModel:
             rect,
             itemGapRowsFor(content, state),
             SurfaceFrameLayout.itemTargetRowsFor(content, state),
-            showKeyHintsFor(content, state)
+            showKeyHintsFor(content, state),
+            headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
           )
         )
       case SurfaceContent.CommandRunnerPeek(runner) =>

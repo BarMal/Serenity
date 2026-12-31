@@ -94,9 +94,9 @@ class TuiStartupSpec extends TuiSpec:
     for
       _ <- verify("start page") { screen =>
         screen.containsText("Welcome to Serenity") shouldBe true
-        screen.containsText("[1] New document") shouldBe true
-        screen.containsText("[2] Open file") shouldBe true
-        screen.containsText("[3] Open folder") shouldBe true
+        screen.rows.exists(row => row.contains("New document") && row.contains("[1]")) shouldBe true
+        screen.rows.exists(row => row.contains("Open file") && row.contains("[2]")) shouldBe true
+        screen.rows.exists(row => row.contains("Open folder") && row.contains("[3]")) shouldBe true
         screen.caretVisible shouldBe false
       }
       _ <- verifyState("focus")(current => current.persisted.focus should not be a[Focus.EditorPane])

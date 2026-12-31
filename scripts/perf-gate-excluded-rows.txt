@@ -34,6 +34,14 @@ laptop.input.state_manager.first_page_down_cold
 tui.frame
 tui.input
 
+# What a writer meets once in a novel (#3225): new rows with no flag history, each on a session of its own. The held page
+# also depends on how much of it the session had time to prepare. The first two entries also cover `.as_drawn` and
+# `.after_a_pause`, the same moments with the app's work ahead done. Delete a line to gate its rows, once the nightly ABBA
+# has at least a week of their noise.
+novel.first_wheel_step
+novel.jump.unseen_chapter
+novel.held_page_down_frame_2x
+
 # ---- #2478 scaling rows: record-only until the owner has read the numbers (#2478), NOT covered by the nightly ABBA ----
 # A new row has no baseline, so it is measured and printed here and gated only once the owner has read its numbers.
 # Delete a line to start gating that row. `scrollbar.four_panes.all_bars` and
