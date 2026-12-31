@@ -21,8 +21,25 @@ class FontFamilyCatalogSpec extends AnyFlatSpec with Matchers:
     val catalogue =
       listing(Fontconfig.Listed("Hack", fixedPitch = true), Fontconfig.Listed("Inter", fixedPitch = false))
 
-    catalogue.monospace shouldBe List(FontLoader.BundledCodeFontFamily, "Monospaced", "Hack")
-    catalogue.text shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", "SansSerif", "Serif", "Inter")
+    catalogue.monospace shouldBe List(
+      FontLoader.BundledCodeFontFamily,
+      "IBM Plex Mono",
+      "JetBrains Mono",
+      "Monospaced",
+      "Hack"
+    )
+    catalogue.text shouldBe List(
+      "Noto Sans",
+      "Noto Serif",
+      "Courier Prime",
+      "Literata",
+      "Newsreader",
+      "IBM Plex Mono",
+      "JetBrains Mono",
+      "SansSerif",
+      "Serif",
+      "Inter"
+    )
     catalogue.ui shouldBe catalogue.text
   }
 
@@ -38,8 +55,18 @@ class FontFamilyCatalogSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "offer only the families the application names where the machine's cannot be listed" in {
-    named.monospace shouldBe List(FontLoader.BundledCodeFontFamily, "Monospaced")
-    named.text shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", "SansSerif", "Serif")
+    named.monospace shouldBe List(FontLoader.BundledCodeFontFamily, "IBM Plex Mono", "JetBrains Mono", "Monospaced")
+    named.text shouldBe List(
+      "Noto Sans",
+      "Noto Serif",
+      "Courier Prime",
+      "Literata",
+      "Newsreader",
+      "IBM Plex Mono",
+      "JetBrains Mono",
+      "SansSerif",
+      "Serif"
+    )
     listing().text shouldBe named.text
   }
 

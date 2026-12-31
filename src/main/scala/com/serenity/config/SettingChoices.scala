@@ -28,6 +28,6 @@ object SettingChoices:
       case "notices.tint"                                     => s"expected ${phrase(NoticeTintKeys)}"
       case "editor.text_area.left" | "editor.text_area.right" => s"expected ${Gutter.Accepted}"
       case "editor.text_area.top" | "editor.text_area.bottom" =>
-        "expected a percentage (12.5 or 12.5%) or a count of cells (12cells)"
+        s"expected ${Gutter.AcceptedAboveAndBelow}"
       case _ => "not a value this setting accepts"
     s"$why, using its default ($default)"

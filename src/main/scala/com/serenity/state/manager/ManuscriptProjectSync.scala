@@ -25,7 +25,7 @@ private[manager] object ManuscriptProjectSync:
   def loadDue(committed: AppState, previous: AppState): Option[Path] =
     focusedFolder(committed).filter(folder =>
       !focusedFolder(previous).contains(folder) || confSaved(committed, previous, folder) ||
-        (HeadingPicker.isOpen(committed) && !HeadingPicker.isOpen(previous))
+        sourceSaved(committed, previous) || (HeadingPicker.isOpen(committed) && !HeadingPicker.isOpen(previous))
     )
 
   /** Submits the read [[loadDue]] calls for after the commit from `previous` to `committed`, handing its result to
@@ -66,7 +66,14 @@ private[manager] object ManuscriptProjectSync:
 
   private def confSaved(committed: AppState, previous: AppState, folder: Path): Boolean =
     val conf = ManuscriptProject.confIn(folder)
+    savedSince(committed, previous)(_ == conf)
+
+  // A saved source is read again so that, once it closes, the book counts what was saved rather than what was read.
+  private def sourceSaved(committed: AppState, previous: AppState): Boolean =
+    committed.runtime.bookOutline.exists(book => savedSince(committed, previous)(book.contains))
+
+  private def savedSince(committed: AppState, previous: AppState)(isWatched: Path => Boolean): Boolean =
     committed.persisted.buffers.exists((id, buffer) =>
-      buffer.document.filePath.exists(_.toAbsolutePath.normalize == conf) &&
+      buffer.document.filePath.exists(path => isWatched(path.toAbsolutePath.normalize)) &&
         previous.persisted.buffers.get(id).exists(_.document.savedGeneration < buffer.document.savedGeneration)
     )
