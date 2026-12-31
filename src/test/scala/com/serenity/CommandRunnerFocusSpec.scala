@@ -1,6 +1,7 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.config.AppConfigOps.*
 import com.serenity.command.CommandRunner
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.*
@@ -23,7 +24,10 @@ class CommandRunnerFocusSpec extends AnyFlatSpec with Matchers with StateManager
       runner.activeSettingsSurface.flatMap(_.ancestors.headOption.map(_.groupId))
 
   private def createStateManager(): StateManager =
-    createStateManager("CommandRunnerFocusSpec", initialConfig = AppConfig.default)
+    createStateManager(
+      "CommandRunnerFocusSpec",
+      initialConfig = AppConfig.default.withPaletteSectionHeadings(false)
+    )
 
   private def currentRunner(stateManager: StateManager) =
     stateManager.getCurrentState

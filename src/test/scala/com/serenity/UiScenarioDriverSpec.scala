@@ -1,6 +1,7 @@
 package com.serenity
 
 import java.nio.file.Files
+import com.serenity.config.AppConfigOps.*
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.AppStartup
@@ -93,7 +94,11 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
       val runnerDriver = acquire(
         UiScenarioDriver
-          .create(s"semantic-$themeName-runner", environment)
+          .create(
+            s"semantic-$themeName-runner",
+            environment,
+            initialConfig = com.serenity.config.AppConfig.default.withPaletteSectionHeadings(false)
+          )
       )
         .unsafeRunSync()
       runnerDriver.dispatch(ToggleCommandRunner).unsafeRunSync()

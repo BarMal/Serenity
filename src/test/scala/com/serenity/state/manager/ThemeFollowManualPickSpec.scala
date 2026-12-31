@@ -1,6 +1,7 @@
 package com.serenity.state.manager
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.config.AppConfigOps.*
 import cats.effect.{IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.command.{Command, CommandIntent, ThemeCommands, ThemeIntent}
@@ -26,7 +27,9 @@ class ThemeFollowManualPickSpec extends AnyFlatSpec with Matchers with ReleasesS
   private def followingManager(
     detector: OsAppearanceDetector = OsAppearanceDetector.fixed(OsAppearance.Dark)
   ): StateManager =
-    val config = AppConfig.default.withThemeFollowConfig(ThemeFollowConfig(followSystem = true))
+    val config = AppConfig.default
+      .withThemeFollowConfig(ThemeFollowConfig(followSystem = true))
+      .withPaletteSectionHeadings(false)
     val manager = IO
       .blocking(TestTemp.directory("theme-follow-manual-pick"))
       .flatMap(root =>

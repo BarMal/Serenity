@@ -1,5 +1,6 @@
 package com.serenity.command
 
+import com.serenity.command.menu.{MenuEntry, MenuSpec}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, ConfigFileFormat, ConfigRegistry}
 import com.serenity.rope.Balance
@@ -105,6 +106,20 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
 
     sections shouldBe order.filter(sections.contains)
     sections.lastOption shouldBe Some("Settings")
+  }
+
+  it should "list each section's entries as its menu does, ahead of the commands no menu holds" in {
+    val menuOrder = menuCommandOrder(MenuSpec.forOs("linux").menus.flatMap(_._2))
+    val listed    = choices(searched(""))
+
+    listed.headOption.map(_.action.name) shouldBe Some("new")
+    listed.groupBy(_.section).values.foreach { inSection =>
+      val ranks = inSection.map(choice => menuOrder.indexOf(CommandId(choice.action.name))).map {
+        case -1   => Int.MaxValue
+        case rank => rank
+      }
+      ranks shouldBe ranks.sorted
+    }
   }
 
   it should "lead with up to five recent commands under Recent, most recent first, listed once" in {
@@ -223,6 +238,13 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
       "palette-section-headings"
     )
   }
+
+  private def menuCommandOrder(entries: List[MenuEntry]): List[CommandId] =
+    entries.flatMap {
+      case MenuEntry.Item(id)             => List(id)
+      case MenuEntry.Submenu(_, children) => menuCommandOrder(children)
+      case _                              => Nil
+    }
 
   private def cmd(name: String): Command =
     Command.typed(
