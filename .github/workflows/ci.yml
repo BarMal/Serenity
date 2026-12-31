@@ -541,7 +541,7 @@ jobs:
           retention-days: 1
 
   perf:
-    # The 1x suite runs as three shards (contiguous slices of the suite, each judged on its own rows, see BenchmarkShard;
+    # The 1x suite runs as three shards (each row placed by its name and judged in its own shard, see BenchmarkShard;
     # a third runner since #2464, as these shards set every merge train's wall clock).
     # This job is the 1x set; the 2x HiDPI pair is perf-2x below, which is gated differently.
     #
