@@ -46,6 +46,7 @@ final class SdlWindowControl private[sdl] (
   private val focusObservers   = new AtomicReference(Vector.empty[Boolean => Unit])
   private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
   private val maximizeWatchers = new AtomicReference(Vector.empty[() => Unit])
+  private val chrome           = new AtomicReference(ChromeRegions.None)
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -142,7 +143,9 @@ final class SdlWindowControl private[sdl] (
     val _ = maximizeWatchers.updateAndGet(_ :+ observer)
 
   /** Where the window moves and resizes from, for SDL's hit-test; only a borderless window asks. */
-  def publishChrome(regions: ChromeRegions): Unit = publishRegions(regions)
+  def publishChrome(regions: ChromeRegions): Unit =
+    chrome.set(regions)
+    publishRegions(regions)
 
   override def minimizeWindow(): Unit = commands.minimize()
 
@@ -168,16 +171,22 @@ final class SdlWindowControl private[sdl] (
       IO(changed(_.copy(pixelWidth = width, pixelHeight = height)))
     case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) =>
       IO(rescaled(unitsAt(scale))) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)     => focusChanged(true)
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)       => focusChanged(false)
-    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _) => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _) => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)       => maximizedNow(true)
-    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)        => maximizedNow(false)
-    case SdlEvent.DropBegin(window)                                 => IO(dropBegan(window))
-    case SdlEvent.DropFile(window, path)                            => IO(dropped(window, path))
-    case SdlEvent.DropComplete(window)                              => IO(dropCompleted(window))
-    case _                                                          => IO.unit
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)      => focusChanged(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)        => focusChanged(false)
+    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _)  => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _)  => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)        => maximizedNow(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)         => maximizedNow(false)
+    case SdlEvent.MouseButton(true, SdlLayouts.ButtonRight, _, x, y) => IO(systemMenuAt(x, y))
+    case SdlEvent.DropBegin(window)                                  => IO(dropBegan(window))
+    case SdlEvent.DropFile(window, path)                             => IO(dropped(window, path))
+    case SdlEvent.DropComplete(window)                               => IO(dropCompleted(window))
+    case _                                                           => IO.unit
+
+  // The press reaches the application as well, which opens nothing of its own on that row.
+  private def systemMenuAt(x: Float, y: Float): Unit =
+    val (atX, atY) = (math.floor(x).toInt, math.floor(y).toInt)
+    if chrome.get.hitTest(atX, atY) == SdlLayouts.HitTest.Draggable then commands.showSystemMenu(atX, atY)
 
   private def dropBegan(window: Int): Unit =
     val _ = dropping.updateAndGet(_ - window)

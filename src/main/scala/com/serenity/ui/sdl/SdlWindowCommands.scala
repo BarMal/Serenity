@@ -26,6 +26,11 @@ private[sdl] trait SdlWindowCommands:
   def maximize(): Unit
   def restore(): Unit
 
+  /** The window system's own menu for the window, at a point in its units: a borderless window has no title bar of the
+    * window system's to right-click.
+    */
+  def showSystemMenu(x: Int, y: Int): Unit
+
   /** Asks for `icon` and gives SDL's answer to `answered` on the SDL thread. A compositor without the icon protocol
     * refuses it, which is no failure of the window, so the answer is not reported as one.
     */
@@ -53,6 +58,7 @@ private[sdl] object SdlWindowCommands:
     def minimize(): Unit                              = ask(_.minimizeWindow(window.handle))
     def maximize(): Unit                              = ask(_.maximizeWindow(window.handle))
     def restore(): Unit                               = ask(_.restoreWindow(window.handle))
+    def showSystemMenu(x: Int, y: Int): Unit          = ask(_.showWindowSystemMenu(window.handle, x, y))
     def setIcon(icon: SdlIcon, answered: Either[SdlError, Unit] => Unit): Unit =
       window.post(sdl => answered(sdl.setWindowIcon(window.handle, icon)))
 
