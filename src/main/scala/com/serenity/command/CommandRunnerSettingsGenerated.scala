@@ -1,6 +1,6 @@
 package com.serenity.command
 
-import com.serenity.config.{AppConfig, ConfigField, ConfigFileFormat, ConfigRegistry, FieldCodec, SettingKind}
+import com.serenity.config.{AppConfig, ConfigField, ConfigFileFormat, ConfigRegistry, SettingKind}
 
 /** Makes the rows [[GeneratedSettings]] lists: the kind of value a setting takes picks the control, and the config
   * file's own explanation is its hint.
@@ -12,11 +12,18 @@ private[command] object CommandRunnerSettingsGenerated:
   /** What an input shows and takes for "not set", whichever word the config file has for it. */
   private val AutoText = "auto"
 
-  private lazy val fields: List[(GeneratedSetting, ConfigField[?])] =
-    GeneratedSettings.all.flatMap(setting => ConfigRegistry.find(setting.key).map(setting -> _))
+  /** A row with everything but its current value, which is all that differs from one build of the tree to the next. */
+  private enum Control:
+    case Options(values: Vector[String], row: CommandSurfaceItem.OptionItem)
+    case Input(kind: SettingKind, row: CommandSurfaceItem.InputItem)
 
-  private lazy val explanations: Map[String, String] =
-    fields.flatMap((setting, _) => ConfigFileFormat.docFor(setting.key).map(setting.key -> _)).toMap
+  final private case class Prepared(rowId: String, field: ConfigField[?], control: Control)
+
+  private lazy val prepared: List[Prepared] =
+    GeneratedSettings.all.flatMap(setting => ConfigRegistry.find(setting.key).map(prepare(setting, _)))
+
+  private lazy val optionRows: Map[String, CommandSurfaceItem.OptionItem] =
+    prepared.collect { case Prepared(id, _, Control.Options(_, row)) => id -> row }.toMap
 
   private val RowIdPrefix = "setting-"
 
@@ -25,7 +32,7 @@ private[command] object CommandRunnerSettingsGenerated:
   def isRowId(id: String): Boolean = id.startsWith(RowIdPrefix)
 
   private def text(field: ConfigField[?], config: AppConfig): String =
-    FieldCodec.flatten(field.setting(config)._2.config)
+    field.setting(config)._2.text
 
   private def intent(key: String, value: String): CommandIntent =
     CommandIntent.Settings(SettingsIntent.Registered(key, value))
@@ -41,40 +48,60 @@ private[command] object CommandRunnerSettingsGenerated:
   private def valueLabel(value: String): String =
     GeneratedSettings.valueLabels.getOrElse(value, value.split('-').map(_.capitalize).mkString(" "))
 
+  private def prepare(setting: GeneratedSetting, field: ConfigField[?]): Prepared =
+    val explanation = ConfigFileFormat.docFor(setting.key)
+    val control = choices(field.codec.kind) match
+      case Some(options) => Control.Options(options.map(_._2).toVector, optionItem(setting, options, explanation))
+      case None          => Control.Input(field.codec.kind, inputItem(setting, field, explanation))
+    Prepared(rowId(setting.key), field, control)
+
   /** The current choice of every generated option row, by row id. */
   def selections(config: AppConfig): Map[String, Int] =
-    fields.flatMap { (setting, field) =>
-      choices(field.codec.kind).map(options =>
-        rowId(setting.key) -> options.indexWhere(_._2 == text(field, config)).max(0)
-      )
+    prepared.collect {
+      case Prepared(id, field, Control.Options(values, _)) => id -> values.indexOf(text(field, config)).max(0)
     }.toMap
 
   def inputItems(config: AppConfig): List[CommandSurfaceItem.InputItem] =
-    fields
-      .filter((_, field) => choices(field.codec.kind).isEmpty)
-      .map((setting, field) => inputItem(setting, field, config))
+    prepared.collect {
+      case Prepared(_, field, Control.Input(kind, row)) => row.copy(currentValue = shown(kind, text(field, config)))
+    }
 
   private def inputItem(
     setting: GeneratedSetting,
     field: ConfigField[?],
-    config: AppConfig
+    explanation: Option[String]
   ): CommandSurfaceItem.InputItem =
-    val kind = field.codec.kind
+    val kind         = field.codec.kind
+    val defaultValue = shown(kind, text(field, AppConfig.default))
     CommandSurfaceItem.InputItem(
       id = rowId(setting.key),
       label = setting.label,
-      hint = (explanations.get(setting.key).toList ++ accepted(kind)).mkString(". "),
-      currentValue = shown(kind, text(field, config)),
+      hint = (explanation.toList ++ accepted(kind)).mkString(". "),
+      currentValue = defaultValue,
       kind = kind.present match
         case SettingKind.Number(_, _, whole) => CommandSurfaceItem.InputKind.Numeric(decimal = !whole)
         case _                               => CommandSurfaceItem.InputKind.FreeText
       ,
       parse = typed => written(kind, typed).filter(takes(field, _)).map(intent(setting.key, _)),
       category = CommandCategory.Settings,
-      defaultValue = Some(shown(kind, text(field, AppConfig.default))),
+      defaultValue = Some(defaultValue),
       stepFromAuto = kind.present match
         case SettingKind.Number(Some(min), _, _) => Some(min.toInt)
         case _                                   => None
+    )
+
+  private def optionItem(
+    setting: GeneratedSetting,
+    options: List[(String, String)],
+    explanation: Option[String]
+  ): CommandSurfaceItem.OptionItem =
+    CommandSurfaceItem.OptionItem(
+      id = rowId(setting.key),
+      label = setting.label,
+      options = options.map((label, value) => CommandOption(label, intent(setting.key, value))),
+      selectedIndex = 0,
+      category = CommandCategory.Settings,
+      hint = explanation
     )
 
   private def shown(kind: SettingKind, value: String): String =
@@ -117,9 +144,12 @@ private[command] object CommandRunnerSettingsGenerated:
 
     def rows(settings: List[GeneratedSetting]): List[CommandSurfaceItem] =
       settings.flatMap { setting =>
-        optionItem(setting, optionSelections)
+        val id = rowId(setting.key)
+        optionRows
+          .get(id)
+          .map(selected(_, optionSelections.getOrElse(id, 0)))
           .flatMap(onFrontend.row(setting.frontend, _))
-          .orElse(inputs.get(rowId(setting.key)).flatMap(onFrontend.row(setting.frontend, _)))
+          .orElse(inputs.get(id).flatMap(onFrontend.row(setting.frontend, _)))
       }
 
     def added(group: CommandSurfaceItem.GroupItem): CommandSurfaceItem.GroupItem =
@@ -137,21 +167,5 @@ private[command] object CommandRunnerSettingsGenerated:
 
     groups.map(added)
 
-  private def optionItem(
-    setting: GeneratedSetting,
-    optionSelections: Map[String, Int]
-  ): Option[CommandSurfaceItem.OptionItem] =
-    for
-      field   <- ConfigRegistry.find(setting.key)
-      options <- choices(field.codec.kind)
-      made = options.map((label, value) => CommandOption(label, intent(setting.key, value)))
-      id   = rowId(setting.key)
-    yield CommandSurfaceItem.OptionItem(
-      id = id,
-      label = setting.label,
-      options = made,
-      selectedIndex =
-        CommandRunnerSettingsOptionItemHelpers.boundedOptionIndex(optionSelections.getOrElse(id, 0), made),
-      category = CommandCategory.Settings,
-      hint = explanations.get(setting.key)
-    )
+  private def selected(row: CommandSurfaceItem.OptionItem, index: Int): CommandSurfaceItem.OptionItem =
+    row.copy(selectedIndex = CommandRunnerSettingsOptionItemHelpers.boundedOptionIndex(index, row.options))
