@@ -125,6 +125,26 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         self.assertIn("2 logged, 1 over 100 ms, 0 over 1 s", output)
         self.assertIn("Full GCs: 1, 400.000 ms in total.", output)
 
+    def test_names_the_thread_and_frame_of_a_jvm_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "hs_err_pid8333.log").write_text(
+                "#\n# A fatal error has been detected by the Java Runtime Environment:\n#\n"
+                "#  SIGSEGV (0xb) at pc=0x00007f7c3d2487ed, pid=8333, tid=8334\n#\n"
+                "# Problematic frame:\n# C  [libskiko-linux-x64.so+0x3a1b2c]  SkString::unref() const+0xc\n#\n"
+                'Current thread (0x00007f7c2c02bfd0):  JavaThread "pool-7-thread-3"  [_thread_in_native, id=8334]\n'
+            )
+            output = _summarize(Path(directory))
+        self.assertIn("JVM crash reports: 1.", output)
+        self.assertIn(
+            '| hs_err_pid8333.log | SIGSEGV | C  [libskiko-linux-x64.so+0x3a1b2c]  SkString::unref() const+0xc | JavaThread "pool-7-thread-3" |',
+            output,
+        )
+
+    def test_a_run_without_a_crash_says_so(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = _summarize(Path(directory))
+        self.assertIn("No JVM crash reports.", output)
+
     def test_missing_logs_are_reported_not_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as empty:
             output = _summarize(Path(empty))

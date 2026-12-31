@@ -157,6 +157,34 @@ fi
 
 echo
 
+# -XX:ErrorFile writes a JVM crash's report here. Its signal, the frame it died in and the thread running it are the
+# first things to read, so they go in the summary; the whole report is in the uploaded artifact.
+crash_reports="$(ls "$dir"/hs_err_pid*.log 2>/dev/null)"
+if [ -n "$crash_reports" ]; then
+  echo "JVM crash reports: $(printf '%s\n' "$crash_reports" | wc -l | tr -d ' ')."
+  echo
+  echo "| Report | Signal | Problematic frame | Thread |"
+  echo "|---|---|---|---|"
+  printf '%s\n' "$crash_reports" | while IFS= read -r report; do
+    awk -v name="$(basename "$report")" '
+      signal == "" && /^#  [A-Z_]+ \(0x/ { signal = $2 }
+      frameNext && /^# / { frame = substr($0, 3); frameNext = 0 }
+      /^# Problematic frame:/ { frameNext = 1 }
+      thread == "" && /^Current thread/ {
+        rest = substr($0, index($0, ":") + 1)
+        sub(/^ +/, "", rest)
+        sub(/ +\[.*/, "", rest)
+        thread = rest
+      }
+      END { printf "| %s | %s | %s | %s |\n", name, signal, frame, thread }
+    ' "$report"
+  done
+else
+  echo "No JVM crash reports."
+fi
+
+echo
+
 mem_log="$dir/os-mem.log"
 if [ -s "$mem_log" ]; then
   # Records are: epoch, page bytes, free pages, compressor pages, swapouts, swap used MB, free memory % (see

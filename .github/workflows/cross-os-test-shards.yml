@@ -109,6 +109,8 @@ jobs:
       # wall-clock time. Written outside target/ so extracting the build output into target/ cannot touch it.
       # SafepointTimeout names, in that log, any thread that keeps a safepoint waiting over 500 ms: the 3.7 s stalls that
       # broke wall-clock specs were one thread not stopping, not GC work (#3378).
+      # ErrorFile puts a JVM crash's hs_err report (the crashing thread, its native and Java frames) in jvm-diag/ too, so
+      # the upload below keeps it; by default it lands in the working directory and is lost with the runner.
       - name: Enable JVM stall diagnostics
         shell: bash
         # The extra options come last, so an -Xmx there wins over the one in .jvmopts.
@@ -116,7 +118,7 @@ jobs:
           EXTRA_JVM_OPTS: ${{ inputs.jvm_opts }}
         run: |
           mkdir -p jvm-diag
-          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500 -Dserenity.test.stallLog=jvm-diag/stalls.log $EXTRA_JVM_OPTS" >> "$GITHUB_ENV"
+          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500 -XX:ErrorFile=jvm-diag/hs_err_pid%p.log -Dserenity.test.stallLog=jvm-diag/stalls.log $EXTRA_JVM_OPTS" >> "$GITHUB_ENV"
           echo "SERENITY_TEST_SHARD=${{ matrix.shard }}/2" >> "$GITHUB_ENV"
 
       - name: Download the build output
