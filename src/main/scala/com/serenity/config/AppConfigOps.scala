@@ -1,6 +1,6 @@
 package com.serenity.config
 
-/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll and writing-day operations on
+/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll, writing-day and find operations on
   * [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
@@ -21,6 +21,16 @@ object AppConfigOps:
     /** The hours away after which a new writing day starts, when the day starts after idling. */
     def withDayStartIdleHours(hours: Int): AppConfig =
       appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStartIdleHours = hours))
+
+    def withFindLiveSearch(enabled: Boolean): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(liveSearch = enabled))
+      )
+
+    def withFindSettleDelayMillis(millis: Long): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(settleDelayMillis = millis.max(0L)))
+      )
 
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))

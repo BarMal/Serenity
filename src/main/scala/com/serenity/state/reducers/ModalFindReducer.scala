@@ -6,16 +6,18 @@ import com.serenity.ui.layout.SurfaceAction
 import com.serenity.ui.widget.{TextField, TextFieldOutcome, WidgetInput}
 
 /** Find modal input: typing, deletes, paste, Left/Right and Home/End edit the query through its `TextField`, and each
-  * change to the query's text or options starts a new search seeded from the caret; Enter, Down and find-next step to
-  * the next match after the caret, Up and find-previous to the one before it, Ctrl+Home/Ctrl+End jump to the ends of
-  * the results, as does clicking one. Also applies search results computed asynchronously by the find-search effect.
+  * change to the query's text or options asks for the match nearest the caret (a preview the view goes to) and, once
+  * the query settles, for all of them; the caret stays where it was while the query is typed. Enter, Down and find-next
+  * take the caret to the match on screen, then step to the next one after it; Up and find-previous go to the one before
+  * the caret; Ctrl+Home/Ctrl+End jump to the ends of the results, as does clicking one. Escape puts the view back where
+  * find opened if no match was taken. Also applies search results computed asynchronously by the find-search effect.
   */
 private[reducers] object ModalFindReducer:
   import ModalEventReducer.{currentModal, dismissToPane, updateModal}
 
   def reduce(event: ModalInputEvent, currentState: AppState): ReducerResult =
     event match
-      case ModalDismiss => ReducerResult.noEffects(dismissToPane(currentState))
+      case ModalDismiss => ReducerResult.noEffects(dismissToPane(withOriginRestored(currentState)))
       case _ =>
         currentModal(currentState) match
           case Some((id, find: Modal.Find)) =>
@@ -59,20 +61,61 @@ private[reducers] object ModalFindReducer:
       case ModalActionClick(SurfaceAction.SelectFindResult(index)) if find.results.indices.contains(index) =>
         Some(Right(index))
       case _ => None
-    move
+    val result = move
       .filter(_ => find.query.text.nonEmpty)
       .fold(ReducerResult.noEffects(state)) {
-        case Left(direction) if find.results.nonEmpty => ReducerResult.noEffects(stepped(state, id, find, direction))
+        case Left(FindDirection.Forward) if awaitingSearch(state, find) => searchedOnEnter(state, id, find)
+        case Left(FindDirection.Forward) if shownElsewhere(state, find).isDefined =>
+          ReducerResult.noEffects(taken(state, id, find, shownElsewhere(state, find)))
+        case Left(direction) if find.results.nonEmpty || find.preview.isDefined =>
+          ReducerResult.noEffects(stepped(state, id, find, direction))
         case Left(_)      => ReducerResult.noEffects(selected(state, id, find, find.results, 0))
         case Right(index) => ReducerResult.noEffects(selected(state, id, find, find.results, index))
       }
+    if result.state eq state then result else result.copy(state = followingShown(id, result.state))
+
+  /** With live search off, a query nothing has been looked for yet: Enter asks for its matches. */
+  private def awaitingSearch(state: AppState, find: Modal.Find): Boolean =
+    !state.persisted.config.editorConfig.find.liveSearch && find.results.isEmpty && find.preview.isEmpty &&
+      FindPattern.compile(find.query.text, find.options).isRight
+
+  private def searchedOnEnter(state: AppState, id: SurfaceId, find: Modal.Find): ReducerResult =
+    (for
+      bufferId <- activeBufferId(state)
+      buffer   <- state.persisted.buffers.get(bufferId)
+    yield ReducerResult.withEffect(
+      state,
+      AppEffect.Workflow(
+        WorkflowEffect.RefreshFind(
+          searchRequest(id, bufferId, buffer, find.query.text, find.options, FindSearchPurpose.Seed)
+        )
+      )
+    )).getOrElse(ReducerResult.noEffects(state))
+
+  /** The match on screen, while the caret is not on it (no match has been taken since the query changed) and the text
+    * still matches there: an edit may have moved other text under it, and then Enter steps from the caret instead.
+    */
+  private def shownElsewhere(state: AppState, find: Modal.Find): Option[FindResult] =
+    activeBuffer(state).flatMap { buffer =>
+      find.preview
+        .orElse(find.results.lift(find.currentIndex))
+        .filterNot(shown => buffer.editing.cursorPositions.headOption.map(FindResult.at).contains(shown))
+        .filter(shown => FindSearch.stillMatches(buffer.document.content, find.query.text, shown, find.options))
+    }
+
+  private def taken(state: AppState, id: SurfaceId, find: Modal.Find, shown: Option[FindResult]): AppState =
+    shown.fold(state) { target =>
+      val results = if find.results.contains(target) then find.results else Vector(target)
+      selected(state, id, withPreview(find, None), results, results.indexOf(target))
+    }
 
   private def stepped(state: AppState, id: SurfaceId, find: Modal.Find, direction: FindDirection): AppState =
     activeBuffer(state).fold(state) { buffer =>
       val current = FindState(find.query.text, find.results, find.currentIndex, find.options, find.capped)
       FindNavigation.step(buffer.document.content, current, buffer.editing.cursors.head.position, direction) match
-        case Some(next) => selected(state, id, withCapped(find, next.capped), next.results, next.currentIndex)
-        case None       => selected(state, id, find, Vector.empty, 0)
+        case Some(next) =>
+          selected(state, id, withPreview(withCapped(find, next.capped), None), next.results, next.currentIndex)
+        case None => selected(state, id, find, Vector.empty, 0)
     }
 
   def applyFindSearchResults(
@@ -94,10 +137,55 @@ private[reducers] object ModalFindReducer:
       case (Some(find), Some(buffer)) =>
         val firstAtOrAfterCaret = FindResultSet.indexAtOrAfter(results, buffer.editing.cursors.head.position)
         val landed              = withCapped(find, capped)
-        request.purpose match
-          case FindSearchPurpose.Seed    => selected(state, request.surfaceId, landed, results, firstAtOrAfterCaret)
-          case FindSearchPurpose.Refresh => synced(state, request.surfaceId, landed, results, firstAtOrAfterCaret)
+        val updated = request.purpose match
+          case FindSearchPurpose.Preview => previewed(state, request.surfaceId, find, results.headOption)
+          case FindSearchPurpose.Seed if !state.persisted.config.editorConfig.find.liveSearch =>
+            selected(state, request.surfaceId, landed, results, firstAtOrAfterCaret)
+          case FindSearchPurpose.Seed | FindSearchPurpose.Refresh =>
+            synced(state, request.surfaceId, withPreview(landed, None), results, firstAtOrAfterCaret)
+        if updated eq state then state else followingShown(request.surfaceId, updated)
       case _ => state
+
+  /** The nearest match while the query is still typed, highlighted alone; a preview that lands once every match has is
+    * dropped, so it cannot take their highlights away.
+    */
+  private def previewed(state: AppState, id: SurfaceId, find: Modal.Find, nearest: Option[FindResult]): AppState =
+    if find.results.nonEmpty then state
+    else
+      val modalState = updateModal(state, id, withPreview(find, nearest))
+      nearest match
+        case Some(target) =>
+          updateActiveBuffer(modalState)(
+            _.copy(findState = Some(FindState(find.query.text, Vector(target), 0, find.options)))
+          )
+        case None => clearActiveFindState(modalState)
+
+  /** The find panel anchored to the match it shows (else the caret), below it and flipping above near the pane's foot,
+    * so the match the view went to is never under the panel.
+    */
+  private def followingShown(id: SurfaceId, state: AppState): AppState =
+    val target = shownMatch(state)
+      .map(shown => CursorPosition(shown.line, shown.column))
+      .orElse(activeBuffer(state).flatMap(_.editing.cursorPositions.headOption))
+    target.fold(state) { position =>
+      state.copy(runtime = state.runtime.copy(uiSurfaces = state.runtime.uiSurfaces.map {
+        case surface @ UiSurface(`id`, _, SurfacePresentation.Floating(_, placement), _) =>
+          surface.copy(presentation = SurfacePresentation.Floating(Some(position), placement))
+        case other => other
+      }))
+    }
+
+  /** The match the view should show: the preview, else the current result. */
+  def shownMatch(state: AppState): Option[FindResult] =
+    openFind(state).flatMap((_, find) => find.preview.orElse(find.results.lift(find.currentIndex)))
+
+  /** Before Escape closes find: the view goes back to where find opened, unless a match was taken (the caret moved). */
+  private def withOriginRestored(state: AppState): AppState =
+    openFind(state).flatMap(_._2.origin).fold(state) { origin =>
+      activeBuffer(state)
+        .filter(_.editing.cursorPositions.headOption.contains(origin.caret))
+        .fold(state)(_ => updateActiveBuffer(state)(_.copy(viewport = origin.viewport)))
+    }
 
   def refreshDue(before: AppState, after: AppState): Option[FindSearchRequest] =
     for
@@ -115,25 +203,27 @@ private[reducers] object ModalFindReducer:
       case UiSurface(id, SurfaceContent.ModalWorkflow(find: Modal.Find), _, _) => id -> find
     }
 
+  /** A changed query asks for its nearest match, then for every match once it settles. The last query's highlights stay
+    * until the new ones land, so they do not blink out between keys.
+    */
   private def updateFindQuery(state: AppState, id: SurfaceId, query: TextField, options: FindOptions): ReducerResult =
-    val queryState = updateModal(state, id, Modal.Find(query, Vector.empty, 0, options))
-    val clearedState = activeBufferId(queryState)
-      .map(bufferId => clearFindState(queryState, bufferId))
-      .getOrElse(queryState)
+    val origin     = openFind(state).flatMap(_._2.origin)
+    val queryState = updateModal(state, id, Modal.Find(query, Vector.empty, 0, options, origin = origin))
     val searchable = query.text.nonEmpty && FindPattern.compile(query.text, options).isRight
-    if !searchable then ReducerResult.noEffects(clearedState)
+    if !searchable then ReducerResult.noEffects(clearActiveFindState(queryState))
+    else if !state.persisted.config.editorConfig.find.liveSearch then ReducerResult.noEffects(queryState)
     else
       (for
-        bufferId <- activeBufferId(clearedState)
-        buffer   <- clearedState.persisted.buffers.get(bufferId)
-      yield ReducerResult.withEffect(
-        clearedState,
-        AppEffect.Workflow(
-          WorkflowEffect.RefreshFind(
-            searchRequest(id, bufferId, buffer, query.text, options, FindSearchPurpose.Seed)
+        bufferId <- activeBufferId(queryState)
+        buffer   <- queryState.persisted.buffers.get(bufferId)
+      yield ReducerResult(
+        queryState,
+        List(FindSearchPurpose.Preview, FindSearchPurpose.Seed).map(purpose =>
+          AppEffect.Workflow(
+            WorkflowEffect.RefreshFind(searchRequest(id, bufferId, buffer, query.text, options, purpose))
           )
         )
-      )).getOrElse(ReducerResult.noEffects(clearedState))
+      )).getOrElse(ReducerResult.noEffects(queryState))
 
   private def searchRequest(
     id: SurfaceId,
@@ -190,7 +280,10 @@ private[reducers] object ModalFindReducer:
 
   // `new`, since an enum case's `apply` and `copy` widen to `Modal`.
   private def withCapped(find: Modal.Find, capped: Boolean): Modal.Find =
-    new Modal.Find(find.query, find.results, find.currentIndex, find.options, capped)
+    new Modal.Find(find.query, find.results, find.currentIndex, find.options, capped, find.preview, find.origin)
+
+  private def withPreview(find: Modal.Find, preview: Option[FindResult]): Modal.Find =
+    new Modal.Find(find.query, find.results, find.currentIndex, find.options, find.capped, preview, find.origin)
 
   private def modalShowing(find: Modal.Find, resultSet: FindResultSet): Modal =
     find.copy(results = resultSet.results, currentIndex = resultSet.currentIndex, capped = resultSet.capped)

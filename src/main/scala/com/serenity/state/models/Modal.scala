@@ -532,13 +532,17 @@ enum Modal:
       arrangement: com.serenity.state.models.PanelArrangement
   )
 
-  /** Find in the current buffer: the query being typed, and what it has matched so far. */
+  /** Find in the current buffer: the query being typed, and what it has matched so far. `preview` is the match nearest
+    * the caret while the query is still being typed, before `results` hold them all.
+    */
   case Find(
       query: TextField,
       results: Vector[FindResult],
       currentIndex: Int,
       options: FindOptions = FindOptions.default,
-      capped: Boolean = false
+      capped: Boolean = false,
+      preview: Option[FindResult] = None,
+      origin: Option[FindOrigin] = None
   )
 
   case FileWorkflow(

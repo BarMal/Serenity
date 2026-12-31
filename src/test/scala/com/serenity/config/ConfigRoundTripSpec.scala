@@ -132,6 +132,8 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withChapterGhosts(false)
     .withAnalysisDebounceMillis(450L)
     .withOutlineDebounceMillis(350L)
+    .withFindLiveSearch(false)
+    .withFindSettleDelayMillis(600L)
     .withCursorBlinkTimeoutMillis(4000L)
     .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.WordCount))
     .withStatusLinePlacement(StatusLinePlacement.Floating)

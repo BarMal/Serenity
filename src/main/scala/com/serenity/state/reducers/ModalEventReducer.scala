@@ -71,6 +71,10 @@ object ModalEventReducer:
   ): AppState =
     ModalFindReducer.applyFindSearchResults(state, request, results, capped)
 
+  /** The match an open find has on screen: its preview while the query is typed, else its current result. */
+  def shownFindMatch(state: AppState): Option[FindResult] =
+    ModalFindReducer.shownMatch(state)
+
   /** The search an open find needs after `before` -> `after`: it just opened on a stored query, or the document it
     * searches changed underneath it.
     */

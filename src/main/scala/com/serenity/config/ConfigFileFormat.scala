@@ -220,6 +220,12 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "Up and Down move the cursor by wrapped rows on screen rather than by lines"
     ),
     field(
+      "editor.find.live_search",
+      "Find as you type: matches are looked for while the query is typed and the view follows the nearest; off, " +
+        "find searches when Enter is pressed"
+    ),
+    field("editor.find.settle_delay_ms", "Milliseconds typing in find must pause before every match is highlighted"),
+    field(
       "editor.typewriter_scrolling",
       "Keep the cursor's line vertically centred (typewriter scrolling), padding past the document's end"
     ),

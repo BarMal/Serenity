@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.{TextStyle, Theme}
@@ -143,8 +144,19 @@ private[renderer] object OverlayRowPainter:
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 
     val glyphs = if surface.text.measuresText then withoutPreedit(rowView.row) else rowView.row
+    val measure = Option.when(surface.text.measuresText)(
+      RowMeasure(
+        advances,
+        if wholeRowInFocusStyle(rowView.row) && theme.focusStyle.isBold then font.copy(bold = true) else font,
+        cellMetrics,
+        pixelY.getOrElse(cellMetrics.toPixelY(y)),
+        baselineOf(rowView.row, font, cellMetrics, advances),
+        textInsetPx
+      )
+    )
+    val baselinePx = measure.fold(cellMetrics.ascent)(_.baselinePx)
     // The caret and the pre-edit are measured in the font's own spacing, so what is typed has to be drawn in it.
-    surface.text.withFontSpacing {
+    surface.text.withFontSpacing(surface.text.withBaseline(baselinePx) {
       glyphs.layout match
         case OverlayRowLayout.Plain =>
           // `leadingPadding` indents a Plain row (e.g. the settings-surface group-preview rows) by shrinking its
@@ -167,7 +179,8 @@ private[renderer] object OverlayRowPainter:
                 font,
                 advances,
                 cellMetrics,
-                pixelY.getOrElse(cellMetrics.toPixelY(y))
+                pixelY.getOrElse(cellMetrics.toPixelY(y)),
+                measure
               )
             else
               OverlaySegmentRowRenderer.renderInlineSegments(
@@ -191,6 +204,7 @@ private[renderer] object OverlayRowPainter:
               glyphs.plainText,
               font,
               cellMetrics,
+              baselinePx,
               advances,
               rowRightXPx
             )
@@ -236,7 +250,8 @@ private[renderer] object OverlayRowPainter:
             theme,
             rowForeground,
             rowBackground,
-            font
+            font,
+            measure
           )
         case OverlayRowLayout.Columns =>
           OverlayColumnRowRenderer.renderColumnRow(
@@ -279,9 +294,10 @@ private[renderer] object OverlayRowPainter:
             advances,
             pixelY,
             textInsetPx,
-            pixelHeight
+            pixelHeight,
+            baselinePx
           )
-    }
+    })
 
     if surface.text.measuresText then
       rowView.row.preedit.foreach(
@@ -297,6 +313,7 @@ private[renderer] object OverlayRowPainter:
           rowBackground,
           font,
           cellMetrics,
+          baselinePx,
           advances
         )
       )
@@ -340,6 +357,17 @@ private[renderer] object OverlayRowPainter:
         }
 
     if wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
+
+  /** Two lines are set as a block, their own leading between them, and that block is centred already. */
+  private def baselineOf(
+    row: OverlayRow,
+    font: FontSpec,
+    cellMetrics: CellMetrics,
+    advances: MeasuredTextAdvances
+  ): Int =
+    row.layout match
+      case OverlayRowLayout.List(ListRowShape.TwoLine, _) => cellMetrics.ascent
+      case _ => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
 
   /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
   private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
@@ -385,6 +413,7 @@ private[renderer] object OverlayRowPainter:
     background: RenderColor,
     font: FontSpec,
     cellMetrics: CellMetrics,
+    baselinePx: Int,
     advances: MeasuredTextAdvances
   ): Unit =
     val rowStyle    = if rowView.row.selected then theme.focusStyle else TextStyle.normal
@@ -407,7 +436,7 @@ private[renderer] object OverlayRowPainter:
           yPx,
           endPx - startPx,
           cellMetrics.lineHeight,
-          cellMetrics.ascent,
+          baselinePx,
           rowView.row.plainText.substring(start, end)
         )
         surface.disableStyle(style)
@@ -478,6 +507,7 @@ private[renderer] object OverlayRowPainter:
     text: String,
     font: FontSpec,
     cellMetrics: CellMetrics,
+    baselinePx: Int,
     advances: MeasuredTextAdvances,
     maxRightXPx: Int
   ): Unit =
@@ -487,7 +517,7 @@ private[renderer] object OverlayRowPainter:
       val textXPx    = cellMetrics.toPixelX(x).toFloat
       val maxWidthPx = math.max(1.0f, maxRightXPx.toFloat - textXPx)
       val widthPx    = advancePx.max(1.0f).min(maxWidthPx)
-      surface.text.drawRunPx(textXPx, yPx, widthPx, cellMetrics.lineHeight, cellMetrics.ascent, visibleText)
+      surface.text.drawRunPx(textXPx, yPx, widthPx, cellMetrics.lineHeight, baselinePx, visibleText)
 
   private def renderMeasuredCursor(
     surface: RenderSurface,
