@@ -185,6 +185,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "settings_group_previews"
     )(boolean)(_.surfaceConfig.settingsGroupPreviews, (config, value) => config.withSettingsGroupPreviews(value)),
     field(
+      "ui.palette.result_count",
+      "palette.result_count",
+      "palette.result.count",
+      "palette_result_count"
+    )(boolean)(_.surfaceConfig.paletteResultCount, (config, value) => config.withPaletteResultCount(value)),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
       "command.runner.cursor.peek.enabled",
