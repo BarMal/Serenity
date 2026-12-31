@@ -160,10 +160,8 @@ private[manager] object ContextualToolbarHitTesting:
               hasHeader = false,
               hasFooter = false,
               itemGapRows = state.effectiveUiElementGap,
-              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(
-                SurfaceContent.ContextualToolbar(toolbarState),
-                state.persisted.config
-              )
+              itemTargetRows =
+                SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextualToolbar(toolbarState), state)
             )
             .translated(0.0, FloatingSurfaceGeometry.signedRowOffsetPixels(floatingOffsetRows, metrics))
           index <- geometry.itemIndexAt(pixelX, pixelY)

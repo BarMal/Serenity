@@ -349,3 +349,13 @@ object CornerPosition:
       case "bottom-left"  => Some(CornerPosition.BottomLeft)
       case "bottom-right" => Some(CornerPosition.BottomRight)
       case _              => None
+
+/** The weight a docked panel's title is drawn in. */
+enum PanelTitleStyle(val configKey: String):
+  case Bold  extends PanelTitleStyle("bold")
+  case Plain extends PanelTitleStyle("plain")
+
+object PanelTitleStyle:
+
+  def fromConfigKey(value: String): Option[PanelTitleStyle] =
+    PanelTitleStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
