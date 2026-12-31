@@ -2,6 +2,9 @@ package com.serenity.ui.sdl
 
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
+import cats.effect.{IO, Resource}
+import cats.syntax.all.*
+
 /** The `wl_seat`s a borderless window binds on SDL's Wayland display, beside SDL's own, and their pointers: what the
   * window needs to start a move after the press that began it, which SDL cannot do (#2380).
   *
@@ -57,6 +60,9 @@ final private[sdl] class SdlWaylandSeats(
       if state == Pressed then held.set(seatWith(pointer).map(Press(_, pointer, serial)))
       else forgetPressOf(pointer)
 
+  /** How many seats the window has bound. */
+  def seatCount: Int = seats.get.size
+
   /** Whether a seat has a pointer this window follows, so that it can move itself after a press. */
   def canMove: Boolean = seats.get.values.exists(_.pointer != NoPointer)
 
@@ -91,6 +97,34 @@ final private[sdl] class SdlWaylandSeats(
     val _ = held.updateAndGet(_.filterNot(_.pointer == pointer))
 
 private[sdl] object SdlWaylandSeats:
+
+  /** The seats of `window` while it is open, when SDL drives it on Wayland, and `None` on any other driver. They are
+    * let go on the SDL thread before the window is, so no event of theirs arrives after.
+    */
+  def of(window: SdlGlWindow): Resource[IO, Either[SdlError, Option[SdlWaylandSeats]]] =
+    Resource.make(window.onSdlThread(sdl => bound(sdl, window.handle)))(opened =>
+      opened.toOption.flatten.traverse_(seats =>
+        window.onSdlThread { sdl =>
+          sdl.waylandListeners.tell(None)
+          seats.close()
+        }
+      )
+    )
+
+  // The registry's globals, then each seat's capabilities, arrive as SDL pumps events: nothing here waits for them.
+  private def bound(sdl: Sdl, window: SdlWindow): Either[SdlError, Option[SdlWaylandSeats]] =
+    sdl
+      .waylandWindow(window)
+      .traverse(handles =>
+        sdl.wayland.map { wayland =>
+          val listeners = sdl.waylandListeners
+          val registry  = wayland.registry(handles.display)
+          val seats     = SdlWaylandSeats(listeners.requests(wayland), registry, handles.surface, handles.toplevel)
+          listeners.tell(Some(seats))
+          val _ = wayland.addListener(registry, listeners.registry)
+          seats
+        }
+      )
 
   /** What the seats ask of the compositor; [[SdlWaylandListeners]] attaches its listeners to what they bind. */
   trait Requests:

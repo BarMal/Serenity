@@ -142,3 +142,23 @@ class SdlWindowChromeNativeSpec extends AnyFlatSpec with Matchers:
       SdlWayland.open(java.lang.foreign.Arena.global()).map(_.interfaceNames)
     ) shouldBe Right(List("wl_registry", "wl_seat", "wl_pointer"))
   }
+
+  // The registry's globals arrive as SDL pumps events, which it does between the tasks of its thread.
+  private def settledSeats(window: SdlGlWindow, seats: SdlWaylandSeats): IO[(Int, Boolean)] =
+    window
+      .onSdlThread(_ => (seats.seatCount, seats.canMove))
+      .flatMap(now => if now._1 > 0 then IO.pure(now) else IO.sleep(50.millis) *> settledSeats(window, seats))
+
+  private def seatsOn(driver: String): Either[SdlError, Option[(Int, Boolean)]] =
+    SdlGlWindow
+      .open(sdl, SdlGlWindow.Settings("window chrome spec", 320, 240, Some(driver), borderless = true))
+      .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
+      .flatMap(window => SdlWaylandSeats.of(window).evalMap(_.traverse(_.traverse(settledSeats(window, _)))))
+      .use(IO.pure)
+      .timeout(30.seconds)
+      .unsafeRunSync()
+
+  it should "bind the compositor's seat beside SDL's, and let it go before the window; headless it has no pointer" taggedAs SdlNativeTest in {
+    seatsOn("wayland") shouldBe Right(Some((1, false)))
+    seatsOn("x11") shouldBe Right(None)
+  }

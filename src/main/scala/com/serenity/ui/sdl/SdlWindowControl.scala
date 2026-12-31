@@ -3,7 +3,7 @@ package com.serenity.ui.sdl
 import java.nio.file.Path
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
-import cats.effect.{Deferred, IO}
+import cats.effect.{Deferred, IO, Resource}
 import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
@@ -47,6 +47,7 @@ final class SdlWindowControl private[sdl] (
   private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
   private val maximizeWatchers = new AtomicReference(Vector.empty[() => Unit])
   private val chrome           = new AtomicReference(ChromeRegions.None)
+  private val seats            = new AtomicReference(Option.empty[SdlWaylandSeats])
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -147,6 +148,14 @@ final class SdlWindowControl private[sdl] (
     chrome.set(regions)
     publishRegions(regions)
 
+  /** The seats a borderless window on Wayland moves itself with, after a press SDL has passed on. */
+  private[sdl] def moveWith(moving: SdlWaylandSeats): Unit = seats.set(Some(moving))
+
+  /** Whether the window can start a move itself, which SDL cannot once it has passed a press on. */
+  def movesItself: Boolean = seats.get.exists(_.canMove)
+
+  def beginMove(): Unit = seats.get.foreach(commands.beginMove)
+
   override def minimizeWindow(): Unit = commands.minimize()
 
   // As SDL last said: a request it has not answered yet is asked again rather than undone.
@@ -236,6 +245,19 @@ final class SdlWindowControl private[sdl] (
     onResize.get.foreach(_.apply())
 
 object SdlWindowControl:
+
+  /** Gives a borderless window on Wayland seats of its own to move itself with while it is open. One that cannot have
+    * them still moves from SDL's hit-test; `report` says why.
+    */
+  def movingItself(window: SdlGlWindow, control: SdlWindowControl, report: String => Unit): Resource[IO, Unit] =
+    if !window.borderless then Resource.unit
+    else
+      SdlWaylandSeats
+        .of(window)
+        .evalMap {
+          case Right(seats) => IO(seats.foreach(control.moveWith))
+          case Left(error)  => IO(report(s"The title bar cannot move the window itself: ${error.describe}"))
+        }
 
   /** The window's size in SDL's units and in the pixels of its framebuffer. */
   final private[sdl] case class Extent(

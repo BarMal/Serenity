@@ -27,6 +27,12 @@ final class Sdl private (
   /** What every borderless window of this library asks where it moves and resizes from; see [[SdlHitTestCallback]]. */
   private[sdl] lazy val hitTestCallback: SdlHitTestCallback = SdlHitTestCallback.in(arena)
 
+  /** The libwayland-client SDL's Wayland driver loaded, for a borderless window to move itself; see [[SdlWayland]]. */
+  private[sdl] lazy val wayland: Either[SdlError, SdlWayland] = SdlWayland.open(arena)
+
+  /** What the seats of every borderless window on Wayland hear the compositor through; see [[SdlWaylandListeners]]. */
+  private[sdl] lazy val waylandListeners: SdlWaylandListeners = SdlWaylandListeners.in(arena)
+
   private val calls = SdlCalls(handles)
   import calls.{checked, errorText, failed, handle, scratch}
 
