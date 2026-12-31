@@ -32,7 +32,8 @@ private[perf] object AllThreadsRows:
       "novel.typing.mid_chapter",
       "novel.page_down",
       "novel.jump",
-      "novel.first_page_down_cold"
+      "novel.first_page_down_cold",
+      "novel.first_wheel_step"
     )
 
   private def covers(name: String): Boolean = Listed.exists(entry => name == entry || name.startsWith(entry + "."))

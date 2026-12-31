@@ -35,6 +35,9 @@ object DropCapColour:
       case Accent       => "accent"
       case Fixed(color) => ColorFormat.toHex(color, withAlpha = true)
 
+  /** The colours the theme supplies, as [[configKey]] spells them. */
+  val names: List[String] = List(Text, Heading, Accent).map(configKey)
+
   def fromConfigKey(text: String): Option[DropCapColour] =
     text.trim.toLowerCase(Locale.ROOT) match
       case "text"            => Some(Text)
