@@ -69,7 +69,7 @@ class RendererTrialLaunchSpec extends AnyFlatSpec with Matchers:
       for
         router <- InputRouter.create[IO, Event](new TextEntryTranslator)
         metrics = () => CellMetrics(8, 16, 13)
-        _    <- host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None))
+        _    <- host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None))
         quit <- Deferred[IO, Unit]
         _ <- RendererTrialLaunch.firstFrame(
           options("--renderer-trial=skia-raster", "--safe-mode"),

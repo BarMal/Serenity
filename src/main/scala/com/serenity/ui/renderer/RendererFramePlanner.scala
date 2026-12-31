@@ -215,7 +215,9 @@ object RendererFramePlanner:
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
       FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, panels) },
-      ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
+      ModalLayerId -> { () =>
+        RendererFloatingPanels.renderModalLayer(state, context, scene, panels, framePlan.fold(Nil)(_.preserved))
+      }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
 
@@ -313,7 +315,8 @@ object RendererFramePlanner:
         val geometryChanged =
           context.caches.frameState.chromeGeometryChanged(persistenceKey, ChromeGeometry.of(renderPlan))
         val effectiveDamage =
-          if inputsOrPanesChanged || geometryChanged then Damage.Everything else bufferDamageSinceLastDraw
+          if inputsOrPanesChanged || geometryChanged then Damage.Everything
+          else DialogRepaint.withDialogs(state, bufferDamageSinceLastDraw)
 
         // A ghost is derived from a note's text and from which chapters are empty, and the readout from where the caret
         // rests, none of which a buffer's own damage reports. Rows whose overlay changed are found by comparing frames
@@ -352,7 +355,6 @@ object RendererFramePlanner:
         }
         context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
-
         val chrome = RendererChromePlan.plan(
           state,
           context,
@@ -361,7 +363,7 @@ object RendererFramePlanner:
           persistenceKey,
           effectiveDamage,
           dirtyRowsByPane,
-          geometryChanged,
+          geometryChanged || DialogRepaint.keepsNoChrome(state),
           redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
           counters
         )
