@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{NoticePlacement, StatusLinePlacement}
+import com.serenity.config.{DockedCornerStyle, NoticePlacement, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.NoticeReducer
@@ -31,7 +31,9 @@ class NoticeStripLayoutSpec extends AnyFlatSpec with Matchers:
   private def base(placement: NoticePlacement, statusLine: Boolean, size: ViewportSize = viewport): AppState =
     val initial = AppState.initial
     val config =
-      val placed = initial.persisted.config.withNoticePlacement(placement)
+      val placed = initial.persisted.config
+        .withDockedCornerStyle(DockedCornerStyle.Flush)
+        .withNoticePlacement(placement)
       if statusLine then placed.withStatusLinePlacement(StatusLinePlacement.Pinned) else placed.withoutStatusLine
     initial.copy(
       persisted = initial.persisted.copy(config = config),

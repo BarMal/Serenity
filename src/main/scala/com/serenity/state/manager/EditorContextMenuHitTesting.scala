@@ -173,7 +173,7 @@ private[manager] object EditorContextMenuHitTesting:
                   menu,
                   node.frameRect,
                   state.persisted.config.effectiveCommandRunnerItemGapRows,
-                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
+                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state)
                 )
                 .hitAt(event.col.toDouble, event.row.toDouble)
             yield (surface, menu, hit, depth)
@@ -195,7 +195,7 @@ private[manager] object EditorContextMenuHitTesting:
             menu,
             node.frameRect,
             state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
+            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state)
           )
           SurfaceFrameLayout(node.frameRect).contentRect.contains(event.col, event.row) &&
           !composition.paintBoxes.exists(_.rect.contains(event.col.toDouble, event.row.toDouble))
