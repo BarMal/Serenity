@@ -29,6 +29,11 @@ private[manager] object DebouncedEffects:
   def readout(rest: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.Readout), rest)
 
+  // Typing that never pauses is still counted every few seconds, as the edit-idle session backup is (#3237).
+  val WordsCountedNow: DebouncedEffect = DebouncedEffect(switchLatest(LaneKey.WordsToday), Duration.Zero)
+  val WordsCountedAfterPause: DebouncedEffect =
+    DebouncedEffect(switchLatest(LaneKey.WordsToday), 2.seconds, Some(5.seconds))
+
   def outlineRefresh(delay: FiniteDuration): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.OutlineRefresh), delay)
 

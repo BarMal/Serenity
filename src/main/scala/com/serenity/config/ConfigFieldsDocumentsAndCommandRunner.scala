@@ -53,6 +53,18 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.wordGoal,
       (config, value) => config.withWordGoal(value)
     ),
+    field("document.words_today")(enumeratedValues(WordsTodayCount.values, _.configKey))(
+      _.documentConfig.wordsToday,
+      (config, value) => config.withWordsToday(value)
+    ),
+    field("document.day_start")(enumeratedValues(DayStartMode.values, _.configKey))(
+      _.documentConfig.dayStart,
+      (config, value) => config.withDayStart(value)
+    ),
+    field("document.day_start_idle_hours")(int.atLeast(1))(
+      _.documentConfig.dayStartIdleHours,
+      (config, value) => config.withDayStartIdleHours(value)
+    ),
     field("document.comment_author")(string.filtered(_.nonEmpty).orAuto)(
       _.documentConfig.commentAuthor,
       (config, value) => config.withCommentAuthor(value)

@@ -225,6 +225,9 @@ object ConfigGenerators:
       markdown  <- oneOfEnum(MarkdownViewMode.values)
       default   <- oneOfEnum(DefaultDocumentMode.values)
       goal      <- Gen.option(Gen.choose(1, 100000))
+      today     <- oneOfEnum(WordsTodayCount.values)
+      dayStart  <- oneOfEnum(DayStartMode.values)
+      idleHours <- Gen.choose(1, 24)
       dropCaps  <- Gen.oneOf(true, false)
       ghosts    <- Gen.oneOf(true, false)
       analysis  <- Gen.chooseNum(0L, 5000L)
@@ -236,7 +239,22 @@ object ConfigGenerators:
       author <- Gen.option(
         Gen.alphaNumStr.suchThat(name => name.nonEmpty && !Set("auto", "default").contains(name.toLowerCase))
       )
-    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour, live)
+    yield DocumentConfig(
+      markdown,
+      default,
+      goal,
+      today,
+      dayStart,
+      idleHours,
+      dropCaps,
+      author,
+      ghosts,
+      analysis,
+      outline,
+      gap,
+      capColour,
+      live
+    )
 
   val genAutoSaveConfig: Gen[AutoSaveConfig] =
     for
@@ -384,6 +402,7 @@ object ConfigGenerators:
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
       menuDividers        <- Gen.oneOf(true, false)
+      numberDivider       <- oneOfEnum(LineNumberDivider.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -452,6 +471,7 @@ object ConfigGenerators:
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
       contextMenuDividers = menuDividers,
+      lineNumberDivider = numberDivider,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,

@@ -31,6 +31,9 @@ enum LaneKey:
   /** The cursor readout's rest (#3225): a newer caret move restarts it. */
   case Readout
 
+  /** Today's count of words written (#3225): a newer edit restarts the wait for a pause in typing. */
+  case WordsToday
+
   /** The "Go to File" finder's walk of the project: reopening the finder supersedes a walk still running. */
   case ProjectFiles
 
