@@ -273,11 +273,31 @@ final private[manager] class StateManagerOperationBoundary private (
         case FindSearchPurpose.Seed if config.editorConfig.find.liveSearch =>
           (DebouncedEffects.findSettle(config.editorConfig.find.settleDelay), FindSearch.MatchLimit)
         case FindSearchPurpose.Seed | FindSearchPurpose.Refresh => (DebouncedEffects.FindSearch, FindSearch.MatchLimit)
+      val search = IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor, limit))
       submitAfter(
         debounce,
-        IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor, limit))
-          .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
+        search.flatMap(matches =>
+          if request.purpose == FindSearchPurpose.Preview then previewLaidOut(request, matches)
+          else postResult(EffectResult.FindSearchCompleted(request, matches))
+        )
       )
+    }
+
+  /** A preview lands without moving the view; its page is then laid out here, on the search lane, and the view goes to
+    * it only if find still shows that match. A newer key cancels this with the search, or leaves its result stale.
+    */
+  private def previewLaidOut(request: FindSearchRequest, matches: FindMatches): IO[Unit] =
+    Deferred[IO, Option[AppState]].flatMap { landed =>
+      val land = modelCommit.applyResult(
+        EffectResult.FindSearchCompleted(request, matches),
+        state => landed.complete(Some(state)).void
+      ) >> landed.complete(None).void
+      dispatcher.post(land) >> landed.get.flatMap(_.traverse_ { state =>
+        ModalEventReducer.shownFindMatch(state).traverse_ { shown =>
+          IO.blocking(wrapAhead.layOut(FindViewport.showingMatch(state, request.bufferId, wrapCache))) >>
+            postResult(EffectResult.FindPreviewLaidOut(request, shown))
+        }
+      })
     }
 
   /** Re-parses the outline of `bufferId` once edits to it pause: large documents take several milliseconds to parse,

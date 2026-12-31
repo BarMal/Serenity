@@ -75,6 +75,9 @@ object ModalEventReducer:
   def shownFindMatch(state: AppState): Option[FindResult] =
     ModalFindReducer.shownMatch(state)
 
+  def findRequestStillCurrent(state: AppState, request: FindSearchRequest): Boolean =
+    ModalFindReducer.requestStillCurrent(state, request)
+
   /** The search an open find needs after `before` -> `after`: it just opened on a stored query, or the document it
     * searches changed underneath it.
     */

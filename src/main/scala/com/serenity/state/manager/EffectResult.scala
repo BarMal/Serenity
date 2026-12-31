@@ -18,6 +18,7 @@ import com.serenity.state.models.{
   BufferId,
   FileWorkflowState,
   FindMatches,
+  FindResult,
   FindSearchPurpose,
   FindSearchRequest,
   ListPicker,
@@ -50,6 +51,11 @@ import com.serenity.ui.theme.Theme
   */
 private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
+
+  /** The page a preview of `request` takes the view to has been laid out, for the match `shown`: the view goes there if
+    * find still shows that match.
+    */
+  case FindPreviewLaidOut(request: FindSearchRequest, shown: FindResult)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(
@@ -186,8 +192,14 @@ private[manager] object EffectResult:
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
         val shown = CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
-        if request.purpose == FindSearchPurpose.Refresh || found.eq(state) then shown
+        // A preview's view waits for its page to be laid out (`FindPreviewLaidOut`).
+        if request.purpose != FindSearchPurpose.Seed || found.eq(state) then shown
         else FindViewport.showingMatch(shown, request.bufferId, wrapCache)
+      case FindPreviewLaidOut(request, shown) =>
+        if ModalEventReducer
+              .findRequestStillCurrent(state, request) && ModalEventReducer.shownFindMatch(state).contains(shown)
+        then FindViewport.showingMatch(state, request.bufferId, wrapCache)
+        else state
       case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
