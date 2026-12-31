@@ -63,6 +63,12 @@ class PickerResultCountSpec extends AnyFlatSpec with Matchers:
     countBox(picker("ch", 1)).map(_.segments.map(_.text)) shouldBe Some(List("1 result"))
   }
 
+  it should "say at least, when the list was cut short of everything the query matched" in {
+    val p = picker("ch", 12).copy(countIsLowerBound = true)
+
+    countBox(p).map(_.segments.map(_.text)) shouldBe Some(List("12+ results"))
+  }
+
   it should "stop the query field a cell short of the count, so the caret never runs under it" in {
     val p     = picker("ch", 12)
     val count = countBox(p).getOrElse(fail("no count"))
@@ -106,6 +112,16 @@ class PickerResultCountSpec extends AnyFlatSpec with Matchers:
 
     opened(AppConfig.conventional).countResults shouldBe true
     opened(AppConfig.conventional.withPaletteResultCount(false)).countResults shouldBe false
+  }
+
+  it should "count at least, not exactly, once a query reaches the palette's result cap" in {
+    given registry: CommandRegistry = CommandRegistry.default
+    val opened = CommandPicker.opened(CommandRunner.empty.activate(registry, AppConfig.conventional), registry)
+    def searched(query: String) =
+      ListPickerSearch.refreshed(opened.copy(query = Some(TextField.of(query))), AppState.initial)
+
+    searched("sa").countIsLowerBound shouldBe true
+    searched("toggle full screen").countIsLowerBound shouldBe false
   }
 
   it should "follow a change of the setting while the runner is open" in {
