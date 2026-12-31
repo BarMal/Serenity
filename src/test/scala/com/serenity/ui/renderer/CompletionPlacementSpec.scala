@@ -59,6 +59,13 @@ class CompletionPlacementSpec extends AnyFlatSpec with Matchers:
     shown shouldBe List("gle Li" + ListRowLayout.Ellipsis)
   }
 
+  it should "show one ellipsis, not two, when it cuts a label that ends in its own" in {
+    val ownDots = ghostBox(11).copy(completion = Some(" DOCX..."))
+    val shown   = drawn(ownDots, measuresText = false).putStringCalls.map(_.s).filter(_.contains("DOCX"))
+
+    shown shouldBe List(" DOCX" + ListRowLayout.Ellipsis)
+  }
+
   "On a surface that measures text, the rest" should "start where the typed text's measured width ends, muted" in {
     val runs  = drawn(ghostBox(30), measuresText = true).drawRunPxCalls
     val typed = runs.find(_.s == "tog").getOrElse(fail("no typed run"))
