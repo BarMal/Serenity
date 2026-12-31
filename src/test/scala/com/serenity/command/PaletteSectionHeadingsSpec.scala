@@ -115,6 +115,8 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
 
     headings.flatMap(_.text) shouldBe List("File", "View")
     headings.map(_.tone).distinct shouldBe List(OverlayTone.Muted)
+    headings.map(_.kind).distinct shouldBe List(SurfacePaintKind.Heading)
+    headings.map(_.bold).distinct shouldBe List(true)
     rowOf(boxes, "File") should be < rowOf(boxes, "Save")
     rowOf(boxes, "Save As") should be < rowOf(boxes, "View")
     rowOf(boxes, "View") should be < rowOf(boxes, "Split Pane")
