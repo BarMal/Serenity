@@ -203,7 +203,7 @@ private[manager] object MouseTargetLayoutKey:
       tabStripShown = state.showsTabStrip,
       commandRunnerVisibleRows = state.persisted.config.effectiveCommandRunnerVisibleRows,
       commandRunnerItemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      commandRunnerCursorGapRows = state.persisted.config.effectiveCommandRunnerCursorGapRows,
+      commandRunnerCursorGapRows = state.effectiveCommandRunnerCursorGapRows,
       layoutState = state.persisted.layout,
       focus = state.persisted.focus,
       focusPaneId = state.persisted.focus match
