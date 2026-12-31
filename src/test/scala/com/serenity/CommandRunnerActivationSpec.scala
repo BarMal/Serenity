@@ -156,6 +156,8 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "menu-bar",
         "command-runner-key-hints",
         "settings-group-previews",
+        "palette-result-count",
+        "palette-underline-matches",
         "settings-summon"
       )
     )

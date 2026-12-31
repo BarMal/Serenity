@@ -4,18 +4,21 @@ import java.nio.file.Path
 
 import com.serenity.ui.layout.Symbol
 
-/** The headings of every source a `manuscript.conf` includes, in its order (#3225), as last read from disk. */
-final case class BookOutline(confDir: Path, sources: Vector[BookSource]):
+/** The headings of every source a `manuscript.conf` includes, in its order (#3225), as last read from disk, and the
+  * book's word goal if the conf sets one.
+  */
+final case class BookOutline(confDir: Path, sources: Vector[BookSource], goal: Option[Int] = None):
 
   def contains(path: Path): Boolean = sources.exists(_.path == path)
 
-/** One source's headings, or why they could not be read. `stamp` is what the file was when read, so an unchanged one is
-  * not read again.
+/** One source's headings and whole word count, or why they could not be read. `stamp` is what the file was when read,
+  * so an unchanged one is not read again.
   */
 final case class BookSource(
     path: Path,
     stamp: Option[BookSource.Stamp],
-    headings: Either[BookSource.Unread, List[Symbol]]
+    headings: Either[BookSource.Unread, List[Symbol]],
+    words: Option[Int] = None
 )
 
 object BookSource:
