@@ -48,7 +48,8 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     */
   private def isWeak(choice: ListChoice, term: String): Boolean =
     !choice.action.name.startsWith("open-settings-at:") &&
-      !CommandRunnerSearch.fuzzyScore(term, choice.action.label).exists(_ >= 700.0)
+      !CommandRunnerSearch.fuzzyScore(term, choice.action.label).exists(_ >= 700.0) &&
+      !CommandRunnerSearch.isExactCommandMatch(choice.action, term)
 
   "With headings on, the picker" should "keep each section's strong results together, sections in the order of their best" in {
     val grouped   = choices(searched("line")).filterNot(_.section.contains(CommandPicker.OtherMatches))
@@ -108,6 +109,12 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     idOnly.foreach(choice => choice.section shouldBe Some(CommandPicker.OtherMatches))
     labelled should not be empty
     labelled.foreach(choice => choice.section should not be Some(CommandPicker.OtherMatches))
+  }
+
+  it should "keep a command whose id the query names exactly as strong, listing it first" in {
+    List("select-all", "save-as", "open-folder").foreach { id =>
+      choices(searched(id)).headOption.map(_.action.name) shouldBe Some(id)
+    }
   }
 
   it should "keep a weak match's category in its hint, as Other matches does not name it" in {
