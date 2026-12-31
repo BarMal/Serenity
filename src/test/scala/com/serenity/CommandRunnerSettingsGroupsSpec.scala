@@ -124,6 +124,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "palette-result-count",
       "palette-underline-matches",
       "palette-section-headings",
+      "palette-recent-count",
       "settings-summon"
     )
     // Blur, spacing, corners, outlines, render cadence and decorative extras are one Advanced leaf, not five groups.

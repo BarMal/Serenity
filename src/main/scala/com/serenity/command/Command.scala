@@ -338,6 +338,7 @@ enum InterfaceChromeIntent:
   case SetPaletteResultCount(enabled: Boolean)
   case SetPaletteUnderlineMatches(enabled: Boolean)
   case SetPaletteSectionHeadings(enabled: Boolean)
+  case SetPaletteRecentCount(count: Int)
   case SetUiElementGap(gap: Double)
   case SetUiOutlineThicknessPx(thickness: Int)
   case SetUiCornerRadiusPx(radius: Int)

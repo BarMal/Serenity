@@ -453,6 +453,10 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("ui.palette.underline_matches", "Underline the letters of each palette result that your query matched"),
     field("ui.palette.section_headings", "Group the palette's results under a heading for each section"),
     field(
+      "ui.palette.recent_count",
+      "How many recently run commands an empty palette lists first (0 to 10, 0 for none)"
+    ),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"
     ),

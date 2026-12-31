@@ -34,6 +34,9 @@ object AppConfigOps:
     def withPaletteSectionHeadings(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteSectionHeadings = enabled))
 
+    def withPaletteRecentCount(count: Int): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteRecentCount = count))
+
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
 

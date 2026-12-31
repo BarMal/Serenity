@@ -280,6 +280,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.palette.result_count` | `true` | Count the palette's results at the end of its query while you type |
 | `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
 | `ui.palette.section_headings` | `true` | Group the palette's results under a heading for each section |
+| `ui.palette.recent_count` | `5` | How many recently run commands an empty palette lists first (0 to 10, 0 for none) |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

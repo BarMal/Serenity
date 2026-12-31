@@ -106,6 +106,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withPaletteResultCount(false)
     .withPaletteUnderlineMatches(false)
     .withPaletteSectionHeadings(false)
+    .withPaletteRecentCount(3)
     .withCommandRunnerCursorPeekEnabled(true)
     .withCommandRunnerCursorPeekModifier(Modifier.Ctrl)
     .withCommandRunnerCursorPeekTapWindowMillis(300L)

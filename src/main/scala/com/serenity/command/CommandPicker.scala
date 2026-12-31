@@ -17,8 +17,6 @@ object CommandPicker:
   /** The section that opens an empty query when commands have been run: the most recent of them. */
   val Recent: String = "Recent"
 
-  private val RecentLimit = 5
-
   /** The sections of an empty query, in the menu bar's order, Settings last. */
   private val MenuOrder: List[CommandCategory] =
     List(
@@ -62,7 +60,7 @@ object CommandPicker:
     val found = runner.updateSearchTerm(term)(using registry)
     picker
       .withChoices(choicesFrom(found, term), NoMatches)
-      .copy(countIsLowerBound = term.nonEmpty && reachedCap(found))
+      .copy(countResults = runner.resultCount, countIsLowerBound = term.nonEmpty && reachedCap(found))
 
   def choices(runner: CommandRunner, registry: CommandRegistry, term: String): Vector[ListChoice] =
     choicesFrom(runner.updateSearchTerm(term)(using registry), term)
@@ -77,15 +75,15 @@ object CommandPicker:
         )
       else listed
     if !found.sectionHeadings then matched.map(_._1)
-    else if term.trim.isEmpty then browsed(matched.map(_._1), found.commandUsage)
+    else if term.trim.isEmpty then browsed(matched.map(_._1), found.commandUsage, found.recentCount)
     else grouped(matched)
 
-  /** Before anything is typed: up to [[RecentLimit]] of the most recently run commands under [[Recent]], then every
-    * other choice under its section, sections in the menu bar's order with Settings last, each listing its menu's
-    * entries in the menu's order, then the commands no menu holds in the order listed.
+  /** Before anything is typed: up to `recentCount` (`ui.palette.recent_count`) of the most recently run commands under
+    * [[Recent]], then every other choice under its section, sections in the menu bar's order with Settings last, each
+    * listing its menu's entries in the menu's order, then the commands no menu holds in the order listed.
     */
-  private def browsed(choices: Vector[ListChoice], usage: Map[CommandId, Int]): Vector[ListChoice] =
-    val recentIds = usage.toList.sortBy((_, generation) => -generation).take(RecentLimit).map(_._1)
+  private def browsed(choices: Vector[ListChoice], usage: Map[CommandId, Int], recentCount: Int): Vector[ListChoice] =
+    val recentIds = usage.toList.sortBy((_, generation) => -generation).take(recentCount).map(_._1)
     val recent    = recentIds.flatMap(id => choices.find(choice => CommandId(choice.action.name) == id)).toVector
     val rest      = choices.filterNot(recent.contains)
     val ordered   = MenuOrder ++ CommandCategory.values.filterNot(MenuOrder.contains)

@@ -48,6 +48,8 @@ final case class CommandRunner(
     underlineMatches: Boolean = false,
     // `ui.palette.section_headings`, refreshed alongside `groupPreviews`.
     sectionHeadings: Boolean = false,
+    // `ui.palette.recent_count`, refreshed alongside `groupPreviews`.
+    recentCount: Int = com.serenity.config.SurfaceConfig.DefaultPaletteRecentCount,
     // `ui.list_rows` resolved against the density, refreshed alongside `groupPreviews`.
     listRowShape: ListRowShape = ListRowShape.TwoLine,
     context: CommandRunnerContext = CommandRunnerContext.empty,

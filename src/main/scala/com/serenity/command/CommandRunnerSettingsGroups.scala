@@ -181,6 +181,7 @@ object CommandRunnerSettingsGroups:
         Some(CommandRunnerSettingsTextDisplayItems.paletteResultCountOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteUnderlineMatchesOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteSectionHeadingsOptionItem(optionSelections)),
+        input("palette-recent-count").headOption,
         Some(summonGroup)
       ).flatten
     )

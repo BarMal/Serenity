@@ -63,7 +63,10 @@ class PaletteRecentCountSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "follow a change of the setting while the runner is open" in {
-    CommandRunner.empty.activate(registry, AppConfig.conventional).updateInputItems(withRecentCount(0)).recentCount shouldBe
+    CommandRunner.empty
+      .activate(registry, AppConfig.conventional)
+      .updateInputItems(withRecentCount(0))
+      .recentCount shouldBe
       0
   }
 
