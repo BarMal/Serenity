@@ -126,7 +126,7 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     planFor(plain).paintBoxes.flatMap(_.text) should not contain "File"
   }
 
-  it should "count heading rows in the frame's height" in {
+  it should "count heading rows in the frame's height, half a row of air above each later one on pixels" in {
     val withSections = ListPicker.of(
       "Commands",
       Vector(choice("Save", "File"), choice("Split Pane", "View")),
@@ -139,7 +139,27 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     )
     val wrap = ModalWrap.ofContent(60)
 
-    ListPickerComposition.frameHeight(withSections, wrap) shouldBe ListPickerComposition.frameHeight(without, wrap) + 2
+    // Two heading rows, and half a row above the second, rounded up to a whole row of frame.
+    ListPickerComposition.frameHeight(withSections, wrap) shouldBe ListPickerComposition.frameHeight(without, wrap) + 3
+    ListPickerComposition.frameHeight(withSections, wrap, cellGrid = true) shouldBe
+      ListPickerComposition.frameHeight(without, wrap, cellGrid = true) + 2
+  }
+
+  "A later heading" should "have half a row of air above it on a surface that draws in pixels, and none on a cell grid" in {
+    val picker = ListPicker.of(
+      "Commands",
+      Vector(choice("Save", "File"), choice("Save As", "File"), choice("Split Pane", "View")),
+      ListPicker.NoMatches
+    )
+    def gapAbove(heading: String, after: String, cellGrid: Boolean): Double =
+      val boxes = ModalSurfaceComposition
+        .forModal(Modal.ListPicker(picker), LayoutRect(0, 0, 60, 24), 1, cellGrid = cellGrid)
+        .getOrElse(fail("no plan"))
+        .paintBoxes
+      rowOf(boxes, heading) - (rowOf(boxes, after) + 1.0)
+
+    gapAbove("View", "Save As", cellGrid = false) shouldBe 0.5
+    gapAbove("View", "Save As", cellGrid = true) shouldBe 0.0
   }
 
   it should "keep every row inside a short frame, the highlighted choice among them" in {
