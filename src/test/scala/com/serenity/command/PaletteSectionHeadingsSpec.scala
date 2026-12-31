@@ -99,8 +99,9 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "list a command matched only by its hidden id under Other matches" in {
-    val tog      = choices(searched("tog"))
-    val idOnly   = tog.filter(choice => choice.action.name.startsWith("toggle-") && !choice.label.toLowerCase.contains("tog"))
+    val tog = choices(searched("tog"))
+    val idOnly =
+      tog.filter(choice => choice.action.name.startsWith("toggle-") && !choice.label.toLowerCase.contains("tog"))
     val labelled = tog.filter(_.label.toLowerCase.startsWith("toggle"))
 
     idOnly should not be empty
