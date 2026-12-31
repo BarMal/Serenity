@@ -37,8 +37,11 @@ private[skia] object FallbackLines:
   def contextsFor(cp: Int): Vector[(String, String => String)] =
     if cp >= 0x2000 && cp <= 0x206f then Contexts ++ LigatureContexts else Contexts
 
-  /** The strings the ligature contexts rely on, each with a base font of [[namedFonts]] that ligates it. */
-  val Ligatures: Vector[String] = Vector("fi", "->")
+  /** The ligature a bundled text face draws in fewer glyphs than characters, on every machine. The bundled code faces
+    * draw `->` as a contextual alternate, two glyphs, so beside them that context compares the runs laid out glyph by
+    * glyph; an installed face that ligates it (Inter does) compares the cluster route there too.
+    */
+  val Ligatures: Vector[String] = Vector("fi")
 
   def text(cp: Int, wrap: String => String): String = wrap(new String(Character.toChars(cp)))
 

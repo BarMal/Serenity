@@ -56,6 +56,8 @@ final class FallbackLinesLigatureSpec extends AnyFlatSpec with Matchers:
     finally shaper.close()
 
   for ligature <- FallbackLines.Ligatures do
-    s"The ligature context around '$ligature'" should "have a base font that draws it in fewer glyphs than characters" in {
-      FallbackLines.namedFonts.exists((_, font) => glyphCount(ligature, font) < ligature.length) shouldBe true
+    s"The ligature context around '$ligature'" should "have a bundled face that draws it in fewer glyphs than characters" in {
+      FallbackLines.namedFonts
+        .filter((name, _) => name.startsWith("bundled "))
+        .exists((_, font) => glyphCount(ligature, font) < ligature.length) shouldBe true
     }
