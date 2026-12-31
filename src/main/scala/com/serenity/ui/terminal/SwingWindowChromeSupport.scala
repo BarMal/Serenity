@@ -5,11 +5,11 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
 import com.serenity.config.WindowChromeMode
+import com.serenity.state.models.WindowControlKind
 import com.serenity.ui.layout.{
   CellMetrics,
   IconLine,
   WindowControlIcon,
-  WindowControlKind,
   WindowControlLayout,
   WindowControlPaint,
   WindowControlPalette,

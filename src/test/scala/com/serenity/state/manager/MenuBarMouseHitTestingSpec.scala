@@ -122,3 +122,13 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
     val state = withTitleBar(shown)
     clickedState(state, col = 7)._2.runtime.menuBar.open shouldBe Some(1)
   }
+
+  "The pointer over a drawn title bar's control" should "mark that control, and leave none marked once it moves off" in {
+    val state = withTitleBar(MenuBarState(MenuBarState.Presence.OnAlt, titles = titles))
+    def hoveredAt(from: AppState, col: Int, row: Int) =
+      MouseTransition.run(from)(MenuBarMouseHitTesting.hover(col, row, from))._1.state
+    val overClose = hoveredAt(state, 78, 0)
+    overClose.runtime.titleBar.hovered shouldBe Some(WindowControlKind.Close)
+    hoveredAt(overClose, 40, 0).runtime.titleBar.hovered shouldBe None
+    hoveredAt(overClose, 40, 5).runtime.titleBar.hovered shouldBe None
+  }

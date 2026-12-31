@@ -6,11 +6,9 @@ import com.serenity.ui.theme.Theme
 /** The minimise, maximise or restore, and close controls of a title bar the application draws, whichever host draws it:
   * their order, their icons and their colours.
   */
-enum WindowControlKind(val accessibleName: String):
-  case Minimize extends WindowControlKind("Minimize")
-  case Maximize extends WindowControlKind("Maximize")
-  case Restore  extends WindowControlKind("Restore")
-  case Close    extends WindowControlKind("Close")
+// The kinds are the model's, which a title bar's state names (`TitleBarState.hovered`); exported so every user of the
+// title bar's pieces finds them here.
+export com.serenity.state.models.WindowControlKind
 
 enum WindowControlPlacement:
   case Left, Right

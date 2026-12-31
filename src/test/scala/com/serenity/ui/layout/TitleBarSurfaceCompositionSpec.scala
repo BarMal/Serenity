@@ -17,7 +17,8 @@ class TitleBarSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     menuShown: Boolean = false,
     maximized: Boolean = false,
     controls: WindowControlLayout = onLinux,
-    windowTitle: String = title
+    windowTitle: String = title,
+    hovered: Option[WindowControlKind] = None
   ): ResolvedSurfaceComposition =
     TitleBarSurfaceComposition.forRow(
       TitleBarSurfaceComposition.Row(
@@ -26,7 +27,8 @@ class TitleBarSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
         letters = Nil,
         title = windowTitle,
         controls = controls,
-        maximized = maximized
+        maximized = maximized,
+        hovered = hovered
       ),
       LayoutRect(0, 0, width, 1)
     )
@@ -101,3 +103,8 @@ class TitleBarSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
   it should "draw no title for a window with none" in
     (row(100, windowTitle = "").paintBoxes.count(_.kind == SurfacePaintKind.Text) shouldBe 0)
+
+  it should "mark the control under the pointer, and only that one" in {
+    val marked = row(100, hovered = Some(WindowControlKind.Close)).paintBoxes.filter(_.selected)
+    marked.flatMap(_.focusId.flatMap(TitleBarSurfaceComposition.controlKindOf)) shouldBe List(WindowControlKind.Close)
+  }

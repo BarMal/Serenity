@@ -3,9 +3,9 @@ package com.serenity.ui.renderer
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 
-/** Paints a drawn title bar's controls: a control in a hover or press state gets its colour behind it, and every icon
-  * is filled as pixel rects in one batch a control. Only a surface of pixels has a title bar to draw; a grid of cells
-  * has none.
+/** Paints a drawn title bar's controls: the one under the pointer (marked selected) gets its colour behind it, and
+  * every icon is filled as pixel rects in one batch a control. Only a surface of pixels has a title bar to draw; a grid
+  * of cells has none.
   */
 object WindowControlPainter:
 
@@ -13,8 +13,7 @@ object WindowControlPainter:
     surface: RenderSurface,
     composition: ResolvedSurfaceComposition,
     palette: WindowControlPalette[RenderColor],
-    cells: CellMetrics,
-    stateOf: WindowControlKind => WindowControlState
+    cells: CellMetrics
   ): Unit =
     if surface.addressesPixels then
       composition.paintBoxes.foreach { box =>
@@ -23,7 +22,7 @@ object WindowControlPainter:
           val y          = math.round(box.rect.y * cells.lineHeight).toInt
           val width      = math.round(box.rect.width * cells.charWidth).toInt
           val height     = math.round(box.rect.height * cells.lineHeight).toInt
-          val state      = stateOf(kind)
+          val state      = WindowControlState(hovered = box.selected)
           val background = WindowControlPaint.background(kind, palette, state)
           if background != palette.titleBackground then surface.pixels.fillPixelRect(x, y, width, height, background)
           val icon = WindowControlIcon.pixelRects(kind, width, height)

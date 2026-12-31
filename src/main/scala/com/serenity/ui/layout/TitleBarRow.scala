@@ -17,5 +17,6 @@ object TitleBarRow:
       letters = letters,
       title = WindowTitle.from(state),
       controls = Controls,
-      maximized = state.runtime.titleBar.maximized
+      maximized = state.runtime.titleBar.maximized,
+      hovered = state.runtime.titleBar.hovered
     )

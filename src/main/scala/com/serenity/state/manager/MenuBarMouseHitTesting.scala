@@ -13,8 +13,7 @@ import com.serenity.ui.layout.{
   ResolvedSurfaceComposition,
   SurfaceFocusId,
   TitleBarRow,
-  TitleBarSurfaceComposition,
-  WindowControlKind
+  TitleBarSurfaceComposition
 }
 
 /** The pointer on the in-app menu bar's row: a click on a title opens its menu under it, or closes it when it is the
@@ -48,16 +47,24 @@ private[serenity] object MenuBarMouseHitTesting:
     case WindowControlKind.Maximize | WindowControlKind.Restore => WindowCommands.toggleMaximize
     case WindowControlKind.Close                                => WindowCommands.quit
 
-  /** `true` while the pointer is over the bar, whose titles are controls. */
+  /** `true` while the pointer is over the bar, whose titles and window controls are controls. */
   def hover(col: Int, row: Int, state: AppState): Transition[Boolean] =
     val bar = state.runtime.menuBar
     barRect(state).filter(_.contains(col, row)) match
-      case None => Transition.pure(false)
+      case None => hoveredControl(None).as(false)
       case Some(rect) =>
+        val marked = hoveredControl(controlAt(state, rect, col, row))
         (bar.open, titleAt(state, rect, col, row)) match
           case (Some(open), Some(title)) if open != title =>
-            Transition.modify(MenuBarDropdown.opened(_, title)).as(true)
-          case _ => Transition.pure(true)
+            marked *> Transition.modify(MenuBarDropdown.opened(_, title)).as(true)
+          case _ => marked.as(true)
+
+  /** Changes the state only when the control under the pointer changes, so moving within one asks for no repaint. */
+  private def hoveredControl(kind: Option[WindowControlKind]): Transition[Unit] =
+    Transition.modify(state =>
+      if state.runtime.titleBar.hovered == kind then state
+      else state.copy(runtime = state.runtime.copy(titleBar = state.runtime.titleBar.copy(hovered = kind)))
+    )
 
   /** `title`'s menu open under it; every title's menu is made first if none is open. */
   def opened(state: AppState, title: Int, menuFor: MenuFor): AppState =

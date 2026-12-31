@@ -13,7 +13,8 @@ object TitleBarSurfaceComposition:
       letters: List[Option[Int]],
       title: String,
       controls: WindowControlLayout,
-      maximized: Boolean
+      maximized: Boolean,
+      hovered: Option[WindowControlKind] = None
   )
 
   val ControlCells = 4
@@ -40,7 +41,8 @@ object TitleBarSurfaceComposition:
         kind = SurfacePaintKind.WindowControl,
         rect = pixels(LayoutRect(controlsStart + index * ControlCells, rect.y, ControlCells, rect.height)),
         focusId = Some(controlFocusId(kind)),
-        semanticLabel = Some(kind.accessibleName)
+        semanticLabel = Some(kind.accessibleName),
+        selected = row.hovered.contains(kind)
       )
     }
     val menusEnd = menus.paintBoxes.map(box => box.rect.x + box.rect.width).maxOption.getOrElse(menusRect.x.toDouble)

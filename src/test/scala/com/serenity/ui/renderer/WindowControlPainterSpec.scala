@@ -29,14 +29,16 @@ class WindowControlPainterSpec extends AnyFlatSpec with Matchers:
     override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
       val _ = fills.updateAndGet(_ :+ (xPx, yPx, widthPx, heightPx, color))
 
-  private val row = TitleBarSurfaceComposition.forRow(
-    TitleBarSurfaceComposition.Row(Nil, None, Nil, "", WindowControlLayout.forOs("Linux"), maximized = false),
+  private def rowHovering(hovered: Option[WindowControlKind]) = TitleBarSurfaceComposition.forRow(
+    TitleBarSurfaceComposition.Row(Nil, None, Nil, "", WindowControlLayout.forOs("Linux"), maximized = false, hovered),
     LayoutRect(0, 0, 100, 1)
   )
 
+  private val row = rowHovering(None)
+
   "A drawn title bar's controls" should "each paint their icon in one batch, in the title's colour, where they sit" in {
     val surface = RecordingSurface(pixels = true)
-    WindowControlPainter.paint(surface, row, palette, cells, _ => WindowControlState())
+    WindowControlPainter.paint(surface, row, palette, cells)
     val width = TitleBarSurfaceComposition.ControlCells * cells.charWidth
     surface.strokes.map(_._2) shouldBe List.fill(3)(palette.titleForeground)
     surface.strokes.map(_._1(0)).zip(List(88, 92, 96).map(_ * cells.charWidth)).foreach { (x, controlX) =>
@@ -47,20 +49,14 @@ class WindowControlPainterSpec extends AnyFlatSpec with Matchers:
 
   they should "fill a control under the pointer with its hover colour, close in the error colour" in {
     val surface = RecordingSurface(pixels = true)
-    WindowControlPainter.paint(
-      surface,
-      row,
-      palette,
-      cells,
-      kind => WindowControlState(hovered = kind == WindowControlKind.Close)
-    )
+    WindowControlPainter.paint(surface, rowHovering(Some(WindowControlKind.Close)), palette, cells)
     surface.backgrounds shouldBe List((960, 0, 40, 20, palette.closeHoverBackground))
     surface.strokes.last._2 shouldBe palette.closeHoverForeground
   }
 
   they should "paint nothing on a surface of cells, which has no title bar of its own" in {
     val surface = RecordingSurface(pixels = false)
-    WindowControlPainter.paint(surface, row, palette, cells, _ => WindowControlState())
+    WindowControlPainter.paint(surface, row, palette, cells)
     surface.strokes shouldBe empty
   }
 
