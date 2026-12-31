@@ -3,6 +3,7 @@ package com.serenity.state.manager
 import com.serenity.app.AppStartup
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
@@ -48,7 +49,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     val page        = AppStartup.createStartPage(sessionExists = false, recentFiles = Nil)
     val codeMetrics = CellMetrics(charWidth = 8, lineHeight = 12, ascent = 9)
     val uiMetrics   = CellMetrics(charWidth = 11, lineHeight = 24, ascent = 18)
-    val base        = AppState.empty
+    val base        = AppState.empty(AppConfig.default.withStartPageStyle(StartPageStyle.Plain))
     val state = base.copy(runtime =
       base.runtime.copy(
         viewportSize = Some(viewport),
@@ -360,7 +361,8 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
         surfaceFrame(state, surface.id),
         state.persisted.config.effectiveCommandRunnerItemGapRows,
         SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
-        showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
+        showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
       )
       .hitRegions
       .find(region => CommandRunnerSurfaceComposition.absoluteIndexOf(region.focusId).contains(index))
@@ -373,7 +375,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     val (result, claimed) =
       run(state)(
         CommandRunnerMouseHitTesting.hover(
-          MouseMove(row.rect.x.toInt, row.rect.y.toInt),
+          MouseMove(row.rect.x.toInt, math.ceil(row.rect.y).toInt),
           state,
           AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache())
         )
@@ -389,7 +391,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     val row   = commandRunnerRow(state, 2)
     val hovered = run(state)(
       CommandRunnerMouseHitTesting.hover(
-        MouseMove(row.rect.x.toInt, row.rect.y.toInt),
+        MouseMove(row.rect.x.toInt, math.ceil(row.rect.y).toInt),
         state,
         AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache())
       )
@@ -398,7 +400,7 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
 
     val (result, claimed) = run(state)(
       CommandRunnerMouseHitTesting.click(
-        clickAt(row),
+        MouseClick(row.rect.x.toInt, math.ceil(row.rect.y).toInt),
         state,
         AuthoritativeUiScene(com.serenity.testkit.TestMeasure.wrapCache())
       )
