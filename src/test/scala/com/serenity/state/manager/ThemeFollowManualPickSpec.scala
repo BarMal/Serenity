@@ -1,10 +1,10 @@
 package com.serenity.state.manager
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.AppConfigOps.*
 import cats.effect.{IO, Ref}
 import com.serenity.TestTemp
 import com.serenity.command.{Command, CommandIntent, ThemeCommands, ThemeIntent}
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, ThemeFollowConfig}
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance

@@ -1,11 +1,11 @@
 package com.serenity
 
 import java.nio.file.Files
-import com.serenity.config.AppConfigOps.*
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.AppStartup
 import com.serenity.command.{Command, CommandCategory, CommandIntent, GeneralSettingsIntent, SettingsIntent}
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.MarkdownViewMode
 import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.lsp.config.LanguageId

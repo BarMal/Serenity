@@ -1,9 +1,9 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.AppConfigOps.*
 import com.serenity.command.CommandRunner
 import com.serenity.config.AppConfig
+import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
