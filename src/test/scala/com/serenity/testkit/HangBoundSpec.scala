@@ -67,7 +67,7 @@ class HangBoundSpec extends AnyFlatSpec with Matchers:
     raised.failed.toOption shouldBe Some(own)
   }
 
-  "The JVM's paused time" should "only ever grow" in {
+  "The JVM's paused time" should "only ever grow" taggedAs HeapMeasurementTest in {
     val before = HangBound.PausedTime.jvm.millis()
     System.gc()
     HangBound.PausedTime.jvm.millis() should be >= before

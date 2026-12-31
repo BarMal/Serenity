@@ -879,7 +879,9 @@ lazy val app = (project in file("modules/app"))
     heapMeasurementTest := (Test / testOnly)
       .toTask(
         " com.serenity.perf.FootprintBenchmarksSpec com.serenity.rope.RopeDiffAllocationSpec" +
-          " com.serenity.rope.RopeEqualityAllocationSpec com.serenity.spellcheck.AffixedWordListBuildAllocationSpec"
+          " com.serenity.rope.RopeEqualityAllocationSpec com.serenity.spellcheck.AffixedWordListBuildAllocationSpec" +
+          " com.serenity.ui.skia.SkiaAdvancesMemoSpec com.serenity.lsp.LspManagerDocumentRetentionSpec" +
+          " com.serenity.testkit.HangBoundSpec -- -n com.serenity.testkit.HeapMeasurementTest"
       )
       .value,
     headlessAwtTest := (Test / testOnly)
@@ -912,8 +914,9 @@ lazy val root = (project in file("."))
 // apply to `testOnly`.
 lazy val realBoundaryTest = taskKey[Unit]("Run the real-OS-boundary integration specs excluded from `sbt test`")
 
-// Runs the specs that read the whole JVM heap (see HeapMeasurementTest) on their own, so no other suite allocates or
-// stalls on their forced collections while they measure.
+// Runs the tests that read the whole JVM heap or force full collections (see HeapMeasurementTest) on their own, so no
+// other suite allocates or stalls on their forced collections while they run. `-n` keeps it to the tagged tests: the
+// rest of those suites already run in `sbt test`. HeapMeasurementSuitesSpec holds this list to the tagged suites.
 lazy val heapMeasurementTest = taskKey[Unit]("Run the heap-measurement specs excluded from `sbt test`")
 
 // Runs the specs that load the real libSDL3 through the FFM binding (#2380): on SDL's dummy video driver, and, for the GL
