@@ -156,6 +156,8 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "menu-bar",
         "command-runner-key-hints",
         "settings-group-previews",
+        "palette-result-count",
+        "palette-underline-matches",
         "settings-summon"
       )
     )
@@ -246,6 +248,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     "status-char-count",
     "status-reading-time",
     "status-word-goal",
+    "status-words-today",
     "status-line-ending",
     "status-indentation"
   )

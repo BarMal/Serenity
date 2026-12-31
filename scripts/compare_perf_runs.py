@@ -48,8 +48,7 @@ allocation is reported as a warning only.
 
 A row only one side measured has nothing to be compared with, so it never fails the build. It is printed as `(new)` or
 `(gone)`, in a notice, and in the job summary (`--summary`, by default `$GITHUB_STEP_SUMMARY`), so that dropping or
-renaming a row that has grown slow leaves a trace. Each side cuts its own list of rows into shards, so with a row added
-or dropped another can move to the next shard: it then reads as gone in one shard and new in the other, and is not judged.
+renaming a row that has grown slow leaves a trace.
 
 Exit codes: 0 no regression (or every flagged benchmark was forgiven), 1 a regression, a memory failure, or fewer than
 `--min-pairs` usable pairs for every benchmark, 2 timing regressions to confirm (only with `--write-flagged`).

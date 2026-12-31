@@ -34,7 +34,7 @@ object ListPickerComposition:
       picker.pending.flatMap(_.waitingLabel).getOrElse(picker.title),
       ModalSurfaceComposition.rowRect(bounds, 0)
     )
-    val queryRow       = picker.query.map(field => queryBox(field, ModalSurfaceComposition.rowRect(bounds, 1))).toList
+    val queryRow       = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure))
     val firstChoiceRow = 1 + queryRow.size
     val wrap           = ModalWrap.ofContent(content.width, measure)
     def messageRows(text: String, tone: OverlayTone) =
@@ -101,6 +101,53 @@ object ListPickerComposition:
     )
     ModalSurfaceComposition.plan(bounds, header :: queryRow ++ rows ++ messageRow ++ footerRow)
 
+  /** The query field, then -- while a counting picker's query matched something -- a muted count at the row's right
+    * end, the field stopping a cell short of it. The count is a list row's trailing part, so it keeps the same right
+    * margin as the choices' key hints below it.
+    */
+  private def queryRowBoxes(
+    picker: ListPicker,
+    field: TextField,
+    bounds: LogicalPixelRect,
+    measure: TextMeasure
+  ): List[SurfacePaintBox] =
+    val row = ModalSurfaceComposition.rowRect(bounds, 1)
+    resultCount(picker).fold(List(queryBox(field, row))) { text =>
+      val cells   = cellsOf(text, measure)
+      val count   = row.copy(x = row.right - cells, width = cells.toDouble)
+      val counted = OverlaySegment(text, tone = OverlayTone.Muted)
+      List(
+        queryBox(field, row.copy(width = math.max(0.0, row.width - cells - 1))),
+        ModalSurfaceComposition.textBox(
+          text,
+          count,
+          segments = List(counted),
+          layout = SurfacePaintLayout.List(
+            ListRowShape.OneLine,
+            ListRowParts(title = OverlaySegment(""), description = None, trailing = Some(counted))
+          ),
+          tone = OverlayTone.Muted
+        )
+      )
+    }
+
+  private def resultCount(picker: ListPicker): Option[String] =
+    picker.items.toOption
+      .map(_.items.size)
+      .filter(matched => picker.countResults && matched > 0 && picker.queryText.nonEmpty)
+      .map { matched =>
+        if picker.countIsLowerBound then s"$matched+ results"
+        else if matched == 1 then "1 result"
+        else s"$matched results"
+      }
+
+  /** Cells enough for `text` between the insets a measuring surface keeps on either side of a row's text. */
+  private def cellsOf(text: String, measure: TextMeasure): Int =
+    measure match
+      case TextMeasure.Cells => CellWrapping.cellsOf(text)
+      case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
+        math.ceil((advances.advanceOf(text, font) + 2 * insetPx) / cellPx).toInt
+
   def frameHeight(
     picker: ListPicker,
     wrap: ModalWrap,
@@ -166,7 +213,9 @@ object ListPickerComposition:
     ListRowParts(
       title = OverlaySegment(choice.label, tone = titleTone),
       description = shownDetail(choice).filter(_.nonEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted)),
-      trailing = choice.hint.filter(_ => choice.disabledReason.isEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted))
+      trailing =
+        choice.hint.filter(_ => choice.disabledReason.isEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted)),
+      titleMatches = choice.matched
     )
 
   private def rowText(choice: ListChoice): String =

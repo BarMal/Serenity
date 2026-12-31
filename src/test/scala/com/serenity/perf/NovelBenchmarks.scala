@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 
 import scala.concurrent.duration.*
 
@@ -11,8 +12,11 @@ import com.serenity.config.AppConfig
 import com.serenity.document.DocumentOutline
 import com.serenity.keystroke.events.{
   Event,
+  ModalFindNext,
   ModalInsertChar,
   ModalSubmit,
+  NewLine,
+  OpenFind,
   OpenGotoLine,
   PageDown,
   PageUp,
@@ -24,11 +28,11 @@ import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{DamageProducer, RenderCaches, ScenePrefetch, StateManager, WrapAhead}
-import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, PaneId}
+import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, Focus, Modal, PaneId, SurfaceContent, SurfaceId}
 import com.serenity.testkit.{StateManagerOwner, VariedVocabulary}
 import com.serenity.text.TextStatistics
-import com.serenity.ui.layout.WrappedLineCache
-import com.serenity.{FramePixels, setBufferForPane}
+import com.serenity.ui.layout.{PanelPosition, WrappedLineCache}
+import com.serenity.{DockedPanelFixtures, FramePixels, setBufferForPane}
 
 /** A writer's session on a novel-length manuscript ([[NovelManuscript]], #3225): opening it, typing mid-chapter,
   * paging, jumping to a far chapter or the next heading, and the outline and word count a refresh reads after an edit.
@@ -53,10 +57,11 @@ private[perf] object NovelBenchmarks:
       "novel.typing.mid_chapter",
       session(NovelManuscript.midChapterLine(TypingChapter))
     ) :: EreaderTypingBenchmarks.typingBenchmark(
-      "novel.typing_frame_2x.mid_chapter.skia_raster",
+      "novel.typing_frame_2x.mid_chapter_page.skia_raster",
       session(NovelManuscript.midChapterLine(TypingChapter))._1
     ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
-      heldPageDownFrame() :: Nil
+      heldPageDownFrame() :: firstWheelStepAsDrawn() :: jumpAfterAPause() ::
+      otherJumpsAfterAPause()
 
   private def session(
     caretLine: Int,
@@ -314,19 +319,31 @@ private[perf] object NovelBenchmarks:
 
   /** The first wheel step of a session, mid-manuscript: no line below the pane has been measured yet. */
   private def firstWheelStep()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def scrolled(fresh: (StateManager, BufferId)): AppState =
-      val (stateManager, _) = fresh
-      (stateManager.applyEvent(ScrollDown(1)) >> stateManager.getCurrentState).unsafeRunSync()
     BenchmarkRunner.Benchmark.fresh("novel.first_wheel_step", 5, 12)(
       session(NovelManuscript.midChapterLine(TypingChapter))
-    )(
-      verify = fresh =>
-        val before = shownTop(fresh._1.getCurrentState.unsafeRunSync(), fresh._2)
-        val after  = shownTop(scrolled(fresh), fresh._2)
-        assert(before.isDefined && before != after, s"the first wheel step left the view at $after")
-      ,
-      run = scrolled
+    )(verify = verifyWheelStep, run = wheelStep)
+
+  /** The same step as the app takes it: the page has been drawn, and the rows past it wrapped in the pause after. */
+  private def firstWheelStepAsDrawn()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    def drawn(): (StateManager, BufferId) =
+      val ahead                    = ObservedWrapAhead()
+      val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter), ahead.into)
+      val _                        = Drawn(stateManager, bufferId)
+      ahead.awaitLatest.unsafeRunSync()
+      stateManager -> bufferId
+    BenchmarkRunner.Benchmark.fresh("novel.first_wheel_step.as_drawn", 5, 12)(drawn())(
+      verify = verifyWheelStep,
+      run = wheelStep
     )
+
+  private def wheelStep(fresh: (StateManager, BufferId))(using IORuntime): AppState =
+    val (stateManager, _) = fresh
+    (stateManager.applyEvent(ScrollDown(1)) >> stateManager.getCurrentState).unsafeRunSync()
+
+  private def verifyWheelStep(fresh: (StateManager, BufferId))(using IORuntime): Unit =
+    val before = shownTop(fresh._1.getCurrentState.unsafeRunSync(), fresh._2)
+    val after  = shownTop(wheelStep(fresh), fresh._2)
+    assert(before.isDefined && before != after, s"the first wheel step left the view at $after")
 
   /** A session with its own frames, which has drawn the page it opened on. */
   final private class Drawn(val stateManager: StateManager, val bufferId: BufferId)(using IORuntime):
@@ -337,6 +354,11 @@ private[perf] object NovelBenchmarks:
     def state: AppState = stateManager.getCurrentState.unsafeRunSync()
 
     def apply(events: List[Event]): Unit = events.foreach(stateManager.applyEvent(_).unsafeRunSync())
+
+    def update(change: AppState => AppState): Unit = stateManager.updateState(change).unsafeRunSync()
+
+    /** Waits for what the events applied so far started, a search among them. */
+    def settle(): Unit = stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
     /** The frame of whatever was applied since the last one. */
     def frame(): FramePixels =
@@ -349,27 +371,102 @@ private[perf] object NovelBenchmarks:
         .flatMap(model => stateManager.runtimeLifecycle.framePresented(model.commits))
         .unsafeRunSync()
 
+  private lazy val farChapterLine = NovelManuscript.headingLine(FarChapter)
+
+  /** Go to Line, its number typed and Enter not yet pressed, over a page already drawn. */
+  private def askedForFarChapter(drawn: Drawn): Drawn =
+    drawn.apply(OpenGotoLine :: (farChapterLine + 1).toString.toList.map(ModalInsertChar(_)))
+    val _ = drawn.frame()
+    drawn
+
+  private def jump(drawn: Drawn, enter: Event): FramePixels =
+    drawn.apply(List(enter))
+    drawn.frame()
+
+  private def verifyJump(drawn: Drawn, enter: Event, line: Int): Unit =
+    val pixels = jump(drawn, enter)
+    val caret  = drawn.state.persisted.buffers.get(drawn.bufferId).flatMap(_.editing.cursorPositions.headOption)
+    assert(caret.exists(_.line == line), s"the jump landed on $caret, not the heading at $line")
+    assert(LaptopFrameBenchmarks.hasPixels(pixels), "the jump's frame drew nothing")
+
   /** Go to Line to a chapter this session has not shown, through to its frame: all its text is laid out and shaped. */
   private def jumpToUnseenChapter()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    lazy val far = NovelManuscript.headingLine(FarChapter)
     def asked(): Drawn =
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter))
-      val drawn                    = Drawn(stateManager, bufferId)
-      drawn.apply(OpenGotoLine :: (far + 1).toString.toList.map(ModalInsertChar(_)))
-      val _ = drawn.frame()
-      drawn
-    def jump(drawn: Drawn): FramePixels =
-      drawn.apply(List(ModalSubmit))
-      drawn.frame()
+      askedForFarChapter(Drawn(stateManager, bufferId))
     BenchmarkRunner.Benchmark.fresh("novel.jump.unseen_chapter", 5, 12)(asked())(
-      verify = drawn =>
-        val pixels = jump(drawn)
-        val caret  = drawn.state.persisted.buffers.get(drawn.bufferId).flatMap(_.editing.cursorPositions.headOption)
-        assert(caret.exists(_.line == far), s"the jump landed on $caret, not chapter $FarChapter's heading at $far")
-        assert(LaptopFrameBenchmarks.hasPixels(pixels), "the jump's frame drew nothing")
-      ,
-      run = jump
+      verify = verifyJump(_, ModalSubmit, farChapterLine),
+      run = jump(_, ModalSubmit)
     )
+
+  /** The same jump with the app's prefetch on, and a pause before Enter long enough for it to lay the chapter out. */
+  private def jumpAfterAPause()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    preparedJump("after_a_pause", ModalSubmit, farChapterLine)(askedForFarChapter(_): Unit)
+
+  /** As [[jumpAfterAPause]], from the other places that know where Enter would go. */
+  private def otherJumpsAfterAPause()(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
+    val outline = SurfaceId("outline")
+    List(
+      preparedJump("outline_after_a_pause", NewLine, farChapterLine) { drawn =>
+        drawn.update { state =>
+          val headings = state.activeBuffer.toList.flatMap(DocumentOutline.forBuffer)
+          val far      = headings.map(_.location).find(_.line == farChapterLine)
+          val content  = SurfaceContent.Outline(headings, activeLocation = far)
+          val docked   = DockedPanelFixtures.dock(state, outline, content, PanelPosition.Left, 30)
+          docked.copy(persisted = docked.persisted.copy(focus = Focus.Surface(outline)))
+        }
+      },
+      preparedJump("go_to_heading_after_a_pause", ModalSubmit, farChapterLine) { drawn =>
+        drawn.apply(RunCommand("go-to-heading") :: s"Chapter $FarChapter:".toList.map(ModalInsertChar(_)))
+      },
+      // The search itself goes to the first match after the caret, the next chapter's heading; the key goes to the one after.
+      preparedJump("find_after_a_pause", ModalFindNext, NovelManuscript.headingLine(TypingChapter + 2)) { drawn =>
+        drawn.apply(OpenFind :: "Chapter".toList.map(ModalInsertChar(_)))
+        drawn.settle()
+      }
+    )
+
+  /** A jump to `line`, unseen, that `reach` brings to its last key; `enter` is timed once its page has been laid out.
+    */
+  private def preparedJump(name: String, enter: Event, line: => Int)(reach: Drawn => Unit)(using
+    IORuntime,
+    StateManagerOwner
+  ): BenchmarkRunner.Benchmark =
+    def paused(): Drawn =
+      val warmed = LinkedBlockingQueue[AppState]()
+      val (stateManager, bufferId) = session(
+        NovelManuscript.midChapterLine(TypingChapter),
+        scenePrefetch = caches =>
+          val warm = NextPageText.warmer(caches)
+          ScenePrefetch.into(
+            caches.wrappedLines,
+            caches.authoritativeScene,
+            (page, current) =>
+              warm(page, current)
+              warmed.put(page.state)
+          )
+      )
+      val drawn = Drawn(stateManager, bufferId)
+      reach(drawn)
+      val _ = drawn.frame()
+      awaitPage(line, findQuery(drawn.state), warmed)
+      drawn
+    BenchmarkRunner.Benchmark.fresh(s"novel.jump.unseen_chapter.$name", 5, 12)(paused())(
+      verify = verifyJump(_, enter, line),
+      run = jump(_, enter)
+    )
+
+  private def findQuery(state: AppState): Option[String] =
+    state.modalSurface.map(_.content).collect { case SurfaceContent.ModalWorkflow(find: Modal.Find) => find.query.text }
+
+  /** Waits for the page with the caret on `line`. One laid out over an earlier letter of a query is not the page the
+    * key will show, though its caret may be on the same line.
+    */
+  @annotation.tailrec
+  private def awaitPage(line: Int, query: Option[String], warmed: LinkedBlockingQueue[AppState]): Unit =
+    val page   = Option(warmed.poll(30, TimeUnit.SECONDS)).getOrElse(sys.error(s"line $line was never laid out ahead"))
+    val onLine = page.activeBuffer.exists(_.editing.cursorPositions.exists(_.line == line))
+    if !onLine || findQuery(page).exists(!query.contains(_)) then awaitPage(line, query, warmed)
 
   /** How often a held key repeats. */
   private val KeyRepeat = 33.millis

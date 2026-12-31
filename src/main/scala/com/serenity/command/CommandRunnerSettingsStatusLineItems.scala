@@ -14,6 +14,7 @@ private[command] object CommandRunnerSettingsStatusLineItems:
     (StatusSegment.CharCount, "Char Count", "status-char-count"),
     (StatusSegment.ReadingTime, "Reading Time", "status-reading-time"),
     (StatusSegment.WordGoal, "Word Goal", "status-word-goal"),
+    (StatusSegment.WordsToday, "Words Today", "status-words-today"),
     (StatusSegment.LineEnding, "Line Ending", "status-line-ending"),
     (StatusSegment.Indentation, "Indentation", "status-indentation")
   )

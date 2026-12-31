@@ -90,9 +90,11 @@ class BookOutlineReaderSpec extends AnyFlatSpec with Matchers:
     BookOutlineReader.read(project, None).unsafeRunSync().sources.map(_.words) shouldBe Vector(None)
   }
 
-  it should "carry the project's goal" in {
-    val dir     = TestTemp.directory("book-outline-goal")
-    val project = ManuscriptProject(dir, List(write(dir, "01.md", "# One\n")), goal = Some(90000))
+  it should "carry the project's goals" in {
+    val dir = TestTemp.directory("book-outline-goal")
+    val project =
+      ManuscriptProject(dir, List(write(dir, "01.md", "# One\n")), goal = Some(90000), dailyGoal = Some(1500))
+    val book = BookOutlineReader.read(project, None).unsafeRunSync()
 
-    BookOutlineReader.read(project, None).unsafeRunSync().goal shouldBe Some(90000)
+    (book.goal, book.dailyGoal) shouldBe (Some(90000), Some(1500))
   }

@@ -53,7 +53,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.input.state_manager.wired.typing_burst",
       "laptop.input.state_manager.wired.typing_cadence"
     )
-    inSuite should have size 32
+    inSuite should have size 37
   }
 
   it should "flag the novel rows that drive a state manager" in {
@@ -70,8 +70,13 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "novel.jump.far_chapter",
       "novel.jump.next_heading",
       "novel.jump.unseen_chapter",
+      "novel.jump.unseen_chapter.after_a_pause",
+      "novel.jump.unseen_chapter.outline_after_a_pause",
+      "novel.jump.unseen_chapter.go_to_heading_after_a_pause",
+      "novel.jump.unseen_chapter.find_after_a_pause",
       "novel.first_page_down_cold",
-      "novel.first_wheel_step"
+      "novel.first_wheel_step",
+      "novel.first_wheel_step.as_drawn"
     )
   }
 

@@ -1,6 +1,7 @@
 package com.serenity.config
 
-/** Command-runner spacing, unhighlighted code, render cadence and wheel-scroll operations on [[AppConfig]].
+/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll and writing-day operations on
+  * [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
   * importing this object: `import com.serenity.config.AppConfigOps.*`.
@@ -9,8 +10,26 @@ object AppConfigOps:
 
   extension (appConfig: AppConfig)
 
+    /** Counts the words written today net of cuts, or only what was added (#3225). */
+    def withWordsToday(count: WordsTodayCount): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(wordsToday = count))
+
+    /** Starts a writing day at midnight, or after the configured idle gap. */
+    def withDayStart(mode: DayStartMode): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStart = mode))
+
+    /** The hours away after which a new writing day starts, when the day starts after idling. */
+    def withDayStartIdleHours(hours: Int): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStartIdleHours = hours))
+
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
+
+    def withPaletteResultCount(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteResultCount = enabled))
+
+    def withPaletteUnderlineMatches(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteUnderlineMatches = enabled))
 
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
@@ -96,6 +115,9 @@ object AppConfigOps:
 
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
+
+    def withLineNumberDivider(divider: LineNumberDivider): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(lineNumberDivider = divider))
 
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))

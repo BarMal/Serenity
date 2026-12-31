@@ -15,6 +15,9 @@ def sessionStateEncoder(config: Encoder[AppConfig]): Encoder[SessionState] =
   given Encoder[AppConfig] = config
   deriveEncoder
 
+given Encoder[SessionDayTally] = deriveEncoder
+given Decoder[SessionDayTally] = deriveDecoder
+
 given Encoder[SessionState] = sessionStateEncoder(summon[Encoder[AppConfig]])
 
 given Encoder[SessionLayout] = deriveEncoder
@@ -205,6 +208,7 @@ given Decoder[SessionState] = Decoder.instance { cursor =>
     recentFolders     <- cursor.getOrElse[List[String]]("recentFolders")(Nil)
     commandUsage      <- cursor.getOrElse[Map[String, Int]]("commandUsage")(Map.empty)
     lockedChrome      <- cursor.getOrElse[List[String]]("lockedChrome")(Nil)
+    writingDays       <- cursor.getOrElse[Map[String, Json]]("writingDays")(Map.empty)
   yield SessionState(
     buffers = buffers,
     layout = layout,
@@ -217,6 +221,8 @@ given Decoder[SessionState] = Decoder.instance { cursor =>
     recentFolders = recentFolders,
     commandUsage = commandUsage,
     lockedChrome = lockedChrome,
+    // A tally that does not read is dropped rather than refusing the session it is part of.
+    writingDays = writingDays.flatMap((key, json) => json.as[SessionDayTally].toOption.map(key -> _)),
     schemaVersion = schemaVersion
   )
 }

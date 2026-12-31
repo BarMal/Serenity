@@ -25,7 +25,8 @@ import com.serenity.state.models.{
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
-  SurfaceId
+  SurfaceId,
+  WritingDays
 }
 import com.serenity.state.reducers.{
   CommandRunnerReducer,
@@ -62,6 +63,9 @@ private[manager] enum EffectResult:
 
   /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
   case ReadoutRested(anchor: ReadoutAnchor)
+
+  /** Today's count of words is due (#3225), taken `at` this wall-clock time of the document focused when it lands. */
+  case WordsCounted(at: java.time.ZonedDateTime)
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -185,6 +189,7 @@ private[manager] object EffectResult:
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
       case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
+      case WordsCounted(at)              => WritingDays.checkpointed(state, at)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
       case SpellPreviewed(previews) => SpellPreview.published(state, previews)

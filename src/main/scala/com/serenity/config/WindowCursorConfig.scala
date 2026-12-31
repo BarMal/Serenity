@@ -7,9 +7,12 @@ import com.serenity.ui.theme.{DropCapColour, DropCapGap}
 
 final case class PreferredWindowSize(width: Int, height: Int):
   def normalized: PreferredWindowSize =
-    PreferredWindowSize(width.max(400), height.max(300))
+    PreferredWindowSize(width.max(PreferredWindowSize.MinWidth), height.max(PreferredWindowSize.MinHeight))
 
 object PreferredWindowSize:
+  val MinWidth: Int  = 400
+  val MinHeight: Int = 300
+
   /** The size of the window when the config states none. */
   val Default: PreferredWindowSize = PreferredWindowSize(1024, 768)
 
@@ -53,10 +56,14 @@ final case class EditorConfig(
 final case class DocumentConfig(
     markdownViewMode: MarkdownViewMode = MarkdownViewMode.Source,
     defaultMode: DefaultDocumentMode = DefaultDocumentMode.PlainText,
-    // A target word count for the active document; `None` means no goal is set. Progress is shown by the
-    // `StatusSegment.WordGoal` status-line segment as the document's total word count against this target -- not a
-    // daily-delta tracker, since that would need date-based session state this config has no home for yet.
+    // A target word count for the active document, or for a book that sets no goal of its own; `None` means no goal is
+    // set. Progress is shown by the `StatusSegment.WordGoal` status-line segment.
     wordGoal: Option[Int] = None,
+    // How the `StatusSegment.WordsToday` segment counts, and when its day starts (#3225). The day's tally itself lives
+    // in the session (`Persisted.writingDays`), not here.
+    wordsToday: WordsTodayCount = WordsTodayCount.Net,
+    dayStart: DayStartMode = DayStartMode.Midnight,
+    dayStartIdleHours: Int = 4,
     // Gates the multi-line drop cap paragraph role (issue: "Drop caps"). When false, a paragraph already tagged
     // ParagraphRole.DropCap keeps that role in the document (no data loss), but rendering/layout treats it as plain
     // Body -- see RichTextStyling/TextLayoutSnapshot's drop-cap gating.

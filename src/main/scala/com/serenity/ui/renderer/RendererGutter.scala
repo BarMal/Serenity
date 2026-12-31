@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.config.LineNumberDivider
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -161,24 +162,49 @@ object RendererGutter:
     // redrawing the text keeps every existing rendered string identical; only the boundary column's background changes.
     // Where rows are kept it is painted over the repainted rows and a little way into their neighbours: the ink of a
     // repainted label can spill a pixel into the band beside it, and only the divider, painted last, covers that part
-    // of it. The neighbours' markers are drawn again below, as the divider paints over them.
-    val dividerX = if dividerOnLeft then lineRect.x else lineRect.x + lineRect.width - 1
-    surface.setBackgroundColor(state.persisted.theme.panelBorder)
-    val dividerRepaints =
-      if kept.isEmpty then Nil
-      else
-        val divider = toPixels(LayoutRect(dividerX, lineRect.y, 1, lineRect.height))
-        repainted.flatMap(rect =>
-          divider.intersection(rect.copy(yPx = rect.yPx - InkSpillPx, heightPx = rect.heightPx + 2 * InkSpillPx))
-        )
+    // of it. The neighbours' markers are drawn again below, as the divider paints over them. That holds with no
+    // divider too, whose column is then filled with the counter's own background.
+    val style       = state.persisted.config.surfaceConfig.lineNumberDivider
+    val dividerX    = if dividerOnLeft then lineRect.x else lineRect.x + lineRect.width - 1
+    val dividerRect = LayoutRect(dividerX, lineRect.y, 1, lineRect.height)
+    if style == LineNumberDivider.Stripe then surface.setBackgroundColor(state.persisted.theme.panelBorder)
+    val dividerRepaints = withInkSpill(toPixels(dividerRect), repainted)
     if kept.isEmpty then surface.fillRect(dividerX, lineRect.y, 1, lineRect.height, ' ')
     else dividerRepaints.foreach(fillPixelRect(surface, _))
     surface.setBackgroundColor(background)
 
+    val hairline = style == LineNumberDivider.Hairline
+    if hairline && !surface.addressesPixels then renderCellHairline(surface, dividerRect, state)
+
     // A marker the divider did not paint over is still on a persisting surface, as the digits beside it are.
-    diagnosticRows
+    val markers = diagnosticRows
+      .filter(_.diagnostics.nonEmpty)
       .filter(marker => kept.isEmpty || dividerRepaints.exists(_.intersection(marker.bandPx).isDefined))
-      .foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
+    markers.foreach(renderDiagnosticIndicator(context, lineRect, _, state, dividerOnLeft))
+
+    // After the markers, whose cells are filled edge to edge and would leave a gap in it.
+    if hairline && surface.addressesPixels then
+      val edge  = hairlineRect(toPixels(dividerRect), dividerOnLeft)
+      val lines = if kept.isEmpty then List(edge) else withInkSpill(edge, repainted ++ markers.map(_.bandPx))
+      lines.foreach(line =>
+        surface.pixels.fillPixelRect(line.xPx, line.yPx, line.widthPx, line.heightPx, state.persisted.theme.panelBorder)
+      )
+
+  /** The parts of `column` beside `rects`, each reaching as far past its rect as a label's ink can. */
+  private def withInkSpill(column: PixelRect, rects: List[PixelRect]): List[PixelRect] =
+    rects.flatMap(rect =>
+      column.intersection(rect.copy(yPx = rect.yPx - InkSpillPx, heightPx = rect.heightPx + 2 * InkSpillPx))
+    )
+
+  /** One pixel of the divider's cell, on the side the text is. */
+  private def hairlineRect(divider: PixelRect, dividerOnLeft: Boolean): PixelRect =
+    divider.copy(xPx = if dividerOnLeft then divider.xPx else divider.rightPx - 1, widthPx = 1)
+
+  /** The hairline where a cell is the thinnest thing there is to draw one with. */
+  private def renderCellHairline(surface: RenderSurface, divider: LayoutRect, state: AppState): Unit =
+    surface.setForegroundColor(state.persisted.theme.panelBorder)
+    (divider.y until divider.bottom).foreach(row => surface.putString(divider.x, row, "│"))
+    surface.setForegroundColor(state.persisted.theme.muted)
 
   /** The pixels each of `snapshot`'s rows owns in the counter: from where its number is drawn to where the next row's
     * is, so the ink a label spills into the gap beside it stays with it. The first row owns the counter above it, the

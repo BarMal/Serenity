@@ -561,7 +561,7 @@ object AppConfig:
     radius.max(MinUiCornerRadiusPx).min(MaxUiCornerRadiusPx)
 
   def clampWheelScrollLines(lines: Int): Int =
-    lines.max(1).min(50)
+    lines.max(WheelScrollLines.Min).min(WheelScrollLines.Max)
 
   def clampCommandRunnerVisibleRows(rows: Int): Int =
     rows.max(MinCommandRunnerVisibleRows).min(MaxCommandRunnerVisibleRows)
