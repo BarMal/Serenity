@@ -65,28 +65,34 @@ final case class ChromeFrame(
 
 object ChromeFrame:
 
-  def of(state: AppState, viewport: ViewportSize): ChromeFrame =
+  def of(state: AppState, viewport: ViewportSize): ChromeFrame = withMargin(state, viewport, inset(state))
+
+  private def withMargin(state: AppState, viewport: ViewportSize, margin: Int): ChromeFrame =
     val gutterHeight =
       if LayoutEngine.usesBottomGutter(state) then
         InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity).gutterHeight
       else 0
     val tabBarHeight = if LayoutEngine.showsTabBar(state) then LayoutEngine.TabBarHeight else 0
-    val margin       = inset(state)
     val pushed       = NoticeStripLayout.pushedRows(state, viewport, margin)
     val menuBar      = if state.runtime.menuBar.shown then LayoutEngine.MenuBarHeight else 0
     ChromeFrame(margin, tabBarHeight, gutterHeight, viewport, pushed.top, pushed.bottom, menuBar)
 
   /** The window extent a docked panel's size is converted to and from a split ratio against, so a size asked for lands
     * as that many cells: the viewport less what the floating chrome's inset takes, or the viewport itself when the
-    * chrome is flush.
+    * chrome is flush. The margin counts even before the first panel is docked, since that panel brings it.
     */
   def panelViewportSize(state: AppState): Option[ViewportSize] =
-    state.runtime.viewportSize.map(viewport => of(state, viewport).panelViewport)
+    state.runtime.viewportSize.map(viewport => withMargin(state, viewport, floatingMargin(state)).panelViewport)
 
   /** The margin the chrome keeps round itself, in cells: 0 unless the docked corner style is floating on a pixel
-    * surface.
+    * surface, and 0 while there is no chrome to float, so a window of text alone keeps all of its room.
     */
-  def inset(state: AppState): Int =
+  def inset(state: AppState): Int = if hasDockedChrome(state) then floatingMargin(state) else 0
+
+  private def hasDockedChrome(state: AppState): Boolean =
+    LayoutEngine.usesBottomGutter(state) || LayoutEngine.showsTabBar(state) || state.pinnedSurfaces.nonEmpty
+
+  private def floatingMargin(state: AppState): Int =
     val floating = state.persisted.config.dockedCornerStyle == DockedCornerStyle.Floating
     if floating && !state.runtime.capabilities.isCellGrid then
       math.ceil(math.max(0.0, state.effectiveUiElementGap)).toInt

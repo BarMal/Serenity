@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.command.{CommandRegistry, CommandRunner}
-import com.serenity.config.{AppConfig, InterfaceDensity, StatusLinePlacement, TextAreaInsets}
+import com.serenity.config.{AppConfig, DockedCornerStyle, InterfaceDensity, StatusLinePlacement, TextAreaInsets}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.ActivePane
@@ -44,6 +44,7 @@ class LayoutEngineGeometrySpec extends AnyFlatSpec with Matchers:
       val configuredState = AppState.initial.copy(
         persisted = AppState.initial.persisted.copy(
           config = AppConfig.default
+            .withDockedCornerStyle(DockedCornerStyle.Flush)
             .withInterfaceDensity(density)
             .withLineNumbers(true)
             .withStatusLinePlacement(StatusLinePlacement.Pinned)
@@ -249,6 +250,7 @@ class LayoutEngineGeometrySpec extends AnyFlatSpec with Matchers:
     val configuredState = AppState.initial.copy(
       persisted = AppState.initial.persisted.copy(
         config = AppConfig.default
+          .withDockedCornerStyle(DockedCornerStyle.Flush)
           .withLineNumbers(false)
           .withoutStatusLine
           .withTextAreaInsets(TextAreaInsets.percent(left = 0.0, right = 0.0, top = 0.0, bottom = 0.0))
