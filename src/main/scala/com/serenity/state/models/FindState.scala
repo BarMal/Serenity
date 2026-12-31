@@ -32,11 +32,15 @@ object FindOptions:
 enum FindOption:
   case MatchCase, WholeWord, Regex
 
-/** What landing results do: `Seed` selects the first match at or after the caret and moves the caret there (a new
-  * query); `Refresh` re-syncs results after the document changed under an open find, leaving the caret alone.
+/** What landing results do, none of which moves the caret: `Preview` shows the one match nearest the caret while the
+  * query is still being typed; `Seed` lands every match once it settles, the one on screen current; `Refresh` re-syncs
+  * results after the document changed under an open find.
   */
 enum FindSearchPurpose:
-  case Seed, Refresh
+  case Preview, Seed, Refresh
+
+/** Where the caret and view stood when find opened, so Escape can put the view back if no match was taken. */
+final case class FindOrigin(caret: CursorPosition, viewport: Viewport)
 
 /** Immutable identity for a background find operation. `anchor` is the offset the search starts from and wraps around,
   * so a capped result window always holds the matches nearest the caret.
@@ -72,7 +76,7 @@ final case class FindResultSet private (
   def selectionSummary: String =
     selectedResult match
       case Some(result) =>
-        s"$matchCountLabel, ${currentIndex + 1}/$countText at ${result.line + 1}:${result.column + 1}"
+        s"${currentIndex + 1} of $countText · ${result.line + 1}:${result.column + 1}"
       case None =>
         matchCountLabel
 

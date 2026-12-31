@@ -47,6 +47,8 @@ Large files: a file above warn_above_chars opens with a warning; above tooling_o
 | `editor.tab_strip` | `off` | The tab strip: auto shows it once two or more files are open, off never does |
 | `editor.tab_max_width` | `28` | The widest a tab in the tab strip may be, in cells (8 to 60; a value outside the range is clamped and reported) |
 | `editor.visual_line_navigation` | `true` | Up and Down move the cursor by wrapped rows on screen rather than by lines |
+| `editor.find.live_search` | `true` | Find as you type: matches are looked for while the query is typed and the view follows the nearest; off, find searches when Enter is pressed |
+| `editor.find.settle_delay_ms` | `250` | Milliseconds typing in find must pause before every match is highlighted |
 | `editor.typewriter_scrolling` | `false` | Keep the cursor's line vertically centred (typewriter scrolling), padding past the document's end |
 | `editor.cursor.offscreen_surfaces` | `reveal-cursor` | A popup opened with the cursor scrolled out of view: reveal-cursor scrolls back to it, summon-cursor moves it to the middle of the view, clamp leaves both and pins the popup to the view's edge |
 | `notices.placement` | `bottom` | Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself |

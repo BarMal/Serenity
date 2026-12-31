@@ -18,6 +18,7 @@ import com.serenity.state.models.{
   BufferId,
   FileWorkflowState,
   FindMatches,
+  FindSearchPurpose,
   FindSearchRequest,
   ListPicker,
   OutlineScope,
@@ -184,7 +185,9 @@ private[manager] object EffectResult:
     result match
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
-        CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
+        val shown = CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
+        if request.purpose == FindSearchPurpose.Refresh || found.eq(state) then shown
+        else FindViewport.showingMatch(shown, request.bufferId, wrapCache)
       case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)

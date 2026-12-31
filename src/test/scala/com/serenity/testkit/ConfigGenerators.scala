@@ -105,10 +105,13 @@ object ConfigGenerators:
       paneWidth    <- Gen.choose(1, 200)
       tabSize      <- Gen.choose(IndentationSettings.MinTabSize, IndentationSettings.MaxTabSize)
       insertSpaces <- Gen.oneOf(true, false)
+      liveSearch   <- Gen.oneOf(true, false)
+      settleDelay  <- Gen.choose(0L, 5000L)
     yield EditorConfig(
       fontConfig = fonts,
       minimumPaneWidth = paneWidth,
-      indentation = IndentationSettings(tabSize, insertSpaces)
+      indentation = IndentationSettings(tabSize, insertSpaces),
+      find = FindConfig(liveSearch, settleDelay)
     )
 
   val genLargeFilePolicy: Gen[LargeFilePolicy] =
