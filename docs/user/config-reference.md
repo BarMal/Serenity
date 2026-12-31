@@ -81,7 +81,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.cursor.mode` | `blink` | Whether the cursor blinks or stays steady |
 | `editor.cursor.active_color` | `""` | Cursor colour in the focused pane, as #RRGGBB; empty uses the theme's |
 | `editor.cursor.inactive_color` | `""` | Cursor colour in other panes, as #RRGGBB; empty uses the theme's |
-| `editor.cursor.blink_timeout_ms` | `10000` | Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused |
+| `editor.cursor.blink_timeout_ms` | `10000` | Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused. Window only: in a terminal the terminal blinks its own cursor |
 | `editor.markdown_view` | `source` | How Markdown is shown: source, split-preview, live-preview or read |
 | `document.markdown_live_in_terminal` | `false` | In a terminal, live preview also hides Markdown markers off the cursor's line |
 | `editor.default_document_mode` | `plain-text` | Mode for new buffers: plain-text, markdown or rich-text |
@@ -97,14 +97,14 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `document.analysis_debounce_ms` | `150` | Milliseconds edits must pause before spell check analyses the document again |
 | `document.outline_debounce_ms` | `150` | Milliseconds edits must pause before the outline is parsed again |
 
-Text area insets, as percentages of the central workspace
+Text area insets from the edges of the central workspace
 
 | Key | Default | Description |
 |---|---|---|
-| `editor.text_area.left` | `2cells` | Inset from the workspace's left edge |
-| `editor.text_area.right` | `2cells` | Inset from the workspace's right edge |
-| `editor.text_area.top` | `0.0` | Inset from the workspace's top edge |
-| `editor.text_area.bottom` | `0.0` | Inset from the workspace's bottom edge |
+| `editor.text_area.left` | `2cells` | Inset from the workspace's left edge: a share of its width (N or N%), Ncells, Nch or auto |
+| `editor.text_area.right` | `2cells` | Inset from the workspace's right edge: a share of its width (N or N%), Ncells, Nch or auto |
+| `editor.text_area.top` | `0.0` | Inset from the workspace's top edge: a share of its height (N or N%) or Ncells rows |
+| `editor.text_area.bottom` | `0.0` | Inset from the workspace's bottom edge: a share of its height (N or N%) or Ncells rows |
 
 Status line. Colour and alpha overrides left empty or auto use the active theme's panel colours
 
@@ -132,7 +132,7 @@ Typography: the prose font is for documents, the code font for code, the UI font
 | `typography.ui.ligatures` | `false` | Join character pairs the UI font has ligatures for |
 | `typography.fallback.families` | `[]` | Fonts tried, in order, for characters the code, prose or UI font has no glyph for (CJK, Arabic, symbols); the system's own fonts follow. Family names, e.g. ["Noto Sans CJK JP"] |
 | `typography.scale.mode` | `auto` | How all text adapts to the display: auto or manual (uses scale.factor) |
-| `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0) |
+| `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0); under auto it is reset to 1.0 |
 
 Export and print typography, separate from the screen; auto takes the preset's value
 
@@ -234,8 +234,8 @@ Look
 | `ui.diagnostic_highlight_blend_weight` | `0.45` | How strongly a misspelled-word or diagnostic highlight's severity colour shows through (0.0-1.0) |
 | `ui.file_dialog` | `auto` | File dialogs for open and save: auto uses the system dialog unless GTK's schemas are missing (which would crash the app), then Swing's own; native always uses the system dialog; swing never does. Needs a restart |
 | `ui.element_gap` | `auto` | Space between interface elements (0-8), or auto to follow the density |
-| `ui.outline_thickness` | `2` | Thickness of outlines and borders, in pixels (1-8) |
-| `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
+| `ui.outline_thickness` | `2` | Thickness of outlines and borders, in pixels at the default UI font size (1-8); grows and shrinks with the UI font size and text scale |
+| `ui.corner_radius` | `12` | Corner radius in pixels at the default UI font size (0 to 32; 0 is square; a value outside the range is clamped and reported); grows and shrinks with the UI font size and text scale |
 | `ui.docked_corner_style` | `floating` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.panel_title_style` | `bold` | Weight of a docked panel's title: bold or plain |
