@@ -43,8 +43,12 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     choices(this.searched("line", off)).flatMap(_.section) shouldBe empty
   }
 
+  /** Weak for grouping: a command whose name and label the query matches less than a substring does, however well its
+    * description matches, since nothing shown on the row says why it is there.
+    */
   private def isWeak(choice: ListChoice, term: String): Boolean =
-    choice.action.category != CommandCategory.Settings && !CommandRunnerSearch.isStrongCommandMatch(choice.action, term)
+    choice.action.category != CommandCategory.Settings &&
+      !List(choice.action.name, choice.action.label).flatMap(CommandRunnerSearch.fuzzyScore(term, _)).exists(_ >= 700.0)
 
   "With headings on, the picker" should "keep each section's strong results together, sections in the order of their best" in {
     val grouped   = choices(searched("line")).filterNot(_.section.contains(CommandPicker.OtherMatches))
@@ -70,6 +74,24 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     strong.exists(isWeak(_, "line")) shouldBe false
     weak.forall(isWeak(_, "line")) shouldBe true
     weak.map(_.label) shouldBe choices(searched("line", off)).filter(isWeak(_, "line")).map(_.label)
+  }
+
+  it should "list a command matched only in its description under Other matches, after the ones whose names match" in {
+    def sectionOf(listed: Vector[ListChoice], label: String): Option[String] =
+      listed.find(_.label == label).flatMap(_.section)
+
+    val line = choices(searched("line"))
+    List("Cut", "Copy").foreach(label => sectionOf(line, label) shouldBe Some(CommandPicker.OtherMatches))
+    List("Change Line Ending", "Toggle Line Numbers").foreach(label =>
+      sectionOf(line, label) should not be Some(CommandPicker.OtherMatches)
+    )
+
+    val save = choices(searched("save"))
+    val describedOnly =
+      save.filter(_.action.label.toLowerCase.contains("session")).filterNot(_.action.label.toLowerCase.contains("save"))
+    describedOnly should not be empty
+    describedOnly.foreach(choice => choice.section shouldBe Some(CommandPicker.OtherMatches))
+    sectionOf(save, "Save") shouldBe Some("File")
   }
 
   it should "keep a weak match's category in its hint, as Other matches does not name it" in {
