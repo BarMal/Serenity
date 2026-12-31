@@ -72,6 +72,7 @@ object ChromeLayoutMemo:
         values = List(
           statusLineSurface,
           state.chrome,
+          runtime.menuBar.shown,
           persisted.bufferOrder.size,
           runtime.pointerGesture.cursorPeekResolvedAnchor
         ),

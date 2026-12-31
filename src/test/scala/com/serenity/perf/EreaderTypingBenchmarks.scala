@@ -4,12 +4,14 @@ import cats.effect.unsafe.IORuntime
 import com.serenity.FramePixels
 import com.serenity.config.{AppConfig, WrapColumn}
 import com.serenity.diagnostics.FrameCounter
+import com.serenity.keystroke.events.ResizeEvent
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{Damage, HeadingIdentity, NoteKey, Notes}
-import com.serenity.testkit.StateManagerOwner
+import com.serenity.testkit.{StateManagerOwner, TestMeasure}
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.ViewportSize
 
 /** A typing frame in an e-reader pane: 40-cell columns, each with its own line-number rail (#1863). The keystroke
@@ -86,6 +88,39 @@ private[perf] object EreaderTypingBenchmarks:
         LaptopFrameBenchmarks.proseStateManager(config = config)._1
       ) :: Nil
 
+  /** The cells the laptop's window holds in `config`'s code font. */
+  private[perf] def gridOf(config: AppConfig): ViewportSize =
+    val cell = TestMeasure.cellMetrics(FontLoader.previewCodeSpec(config.editorConfig.fontConfig))
+    ViewportSize(
+      LaptopFrameBenchmarks.LogicalWidthPx / cell.charWidth,
+      LaptopFrameBenchmarks.LogicalHeightPx / cell.lineHeight
+    )
+
+  /** `stateManager` told how many cells its window holds, as a window tells the app. */
+  private def inItsWindow(stateManager: StateManager)(using IORuntime): StateManager =
+    stateManager.getCurrentState
+      .flatMap(state => stateManager.applyEvent(ResizeEvent(gridOf(state.persisted.config))))
+      .unsafeRunSync()
+    stateManager
+
+  /** Frames in the fonts and on the grid `config` lays text out with. In others the paragraph typed into wraps to other
+    * rows than the view was placed by, and it can lie outside the pane: the frame then times a keystroke that draws no
+    * text.
+    */
+  private def framesFor(config: AppConfig): LaptopFrameBenchmarks.PersistingFrames =
+    val fonts = config.editorConfig.fontConfig
+    val code  = FontLoader.previewCodeSpec(fonts)
+    LaptopFrameBenchmarks.PersistingFrames(
+      code,
+      FontLoader.previewTextSpec(fonts),
+      TestMeasure.cellMetrics(code),
+      gridOf(config)
+    )
+
+  private def assertRedrawsTypedText(rowsDrawn: Long): Unit =
+    assert(rowsDrawn > 0L, "the typing frame drew no row of text: what was typed is not on screen")
+    assert(rowsDrawn <= MaxRowsDrawn, s"the typing frame redrew $rowsDrawn rows, more than the $MaxRowsDrawn allowed")
+
   /** Keystrokes typed ahead into the paragraph for [[freshTypingBenchmark]]'s ring of frames. */
   private val FreshKeystrokes = 256
 
@@ -98,9 +133,9 @@ private[perf] object EreaderTypingBenchmarks:
   private[perf] def freshTypingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime
   ): BenchmarkRunner.Benchmark =
-    lazy val states     = FreshTyping.statesOf(stateManager, FreshKeystrokes)
+    lazy val states     = FreshTyping.statesOf(inItsWindow(stateManager), FreshKeystrokes)
     lazy val steps      = FreshTyping.ring(states)
-    lazy val frames     = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val frames     = framesFor(states.head.persisted.config)
     lazy val firstFrame = frames.render(states.last, Damage.Everything)
 
     def next(): FramePixels =
@@ -121,7 +156,7 @@ private[perf] object EreaderTypingBenchmarks:
         () =>
           assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
           val drawn = rowsDrawn()
-          assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
+          assertRedrawsTypedText(drawn)
         ,
         () => next()
       )
@@ -130,10 +165,10 @@ private[perf] object EreaderTypingBenchmarks:
   private[perf] def typingBenchmark(name: String, stateManager: => StateManager)(using
     IORuntime
   ): BenchmarkRunner.Benchmark =
-    lazy val (before, after) = TypingTransition.of(stateManager)
+    lazy val (before, after) = TypingTransition.of(inItsWindow(stateManager))
     lazy val forward         = DamageProducer.forTransition(before, after)
     lazy val backward        = DamageProducer.forTransition(after, before)
-    lazy val frames          = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val frames          = framesFor(before.persisted.config)
     lazy val steps           = Iterator.continually(List(after -> forward, before -> backward)).flatten
     lazy val firstFrame      = frames.render(before, Damage.Everything)
 
@@ -156,7 +191,7 @@ private[perf] object EreaderTypingBenchmarks:
           assert(forward != Damage.Everything, "typing damaged the whole frame")
           assert(LaptopFrameBenchmarks.hasPixels(next()), "typing frame drew nothing")
           val drawn = rowsDrawn()
-          assert(drawn <= MaxRowsDrawn, s"the typing frame redrew $drawn rows, more than the $MaxRowsDrawn allowed")
+          assertRedrawsTypedText(drawn)
         ,
         () => next()
       )

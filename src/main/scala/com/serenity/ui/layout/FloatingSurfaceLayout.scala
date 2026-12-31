@@ -1,5 +1,7 @@
 package com.serenity.ui.layout
 
+import scala.annotation.tailrec
+
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, InterfaceDensityMetrics}
 import com.serenity.state.models.*
@@ -230,20 +232,26 @@ object FloatingSurfaceLayout:
       .getOrElse {
         val budget = math.min(math.floor(maxHeight * CommandSurfaceViewportShare).toInt, roomOnPreferredSide)
         (minimumRows to AppConfig.MaxCommandRunnerVisibleRows)
-          .takeWhile(commandSurfaceFrameHeight(state, _) <= budget)
+          .takeWhile(commandSurfaceBudget(state, _) <= budget)
           .lastOption
           .getOrElse(minimumRows)
       }
-    commandSurfaceFrameHeight(state, rows)
+    wholeRowsWithin(state, commandSurfaceBudget(state, rows))
 
   /** The shortest a command surface goes when it has to share the room below the caret with other surfaces. */
   private[layout] def commandSurfaceMinimumHeight(state: AppState): Int =
-    commandSurfaceFrameHeight(
+    wholeRowsWithin(
       state,
-      InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity).visibleRows
+      commandSurfaceBudget(
+        state,
+        InterfaceDensityMetrics.forDensity(state.persisted.config.interfaceDensity).visibleRows
+      )
     )
 
-  private def commandSurfaceFrameHeight(state: AppState, rows: Int): Int =
+  /** The height `rows` of the density's own target height take: what `command_runner.visible_rows` and the density
+    * minimum have always meant, whatever height the open content's rows turn out to be.
+    */
+  private def commandSurfaceBudget(state: AppState, rows: Int): Int =
     val config = state.persisted.config
     SurfaceFrameLayout.frameHeightForItemRows(
       rows,
@@ -251,7 +259,34 @@ object FloatingSurfaceLayout:
       hasFooter = true,
       borderCells = SurfaceFrameLayout.CommandSurfaceBorderCells,
       itemGapRows = config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows = SurfaceFrameLayout.minimumTargetRows(config.interfaceDensity)
+      itemTargetRows = SurfaceFrameLayout.minimumTargetRows(config.interfaceDensity),
+      headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
+    )
+
+  /** The tallest frame within `budget` that holds whole rows of the open content, key hints included, so no spare rows
+    * sit above the key hints. Its height changes only when the rows switch between one and two lines.
+    */
+  private def wholeRowsWithin(state: AppState, budget: Int): Int =
+    @tailrec def fitted(rows: Int): Int =
+      if rows < AppConfig.MaxCommandRunnerVisibleRows && commandSurfaceFrameHeight(state, rows + 1) <= budget then
+        fitted(rows + 1)
+      else rows
+    commandSurfaceFrameHeight(state, fitted(1))
+
+  private def commandSurfaceFrameHeight(state: AppState, rows: Int): Int =
+    val config  = state.persisted.config
+    val content = state.commandRunnerSurface.map(_.content)
+    SurfaceFrameLayout.frameHeightForItemRows(
+      rows,
+      hasHeader = true,
+      hasFooter = true,
+      borderCells = SurfaceFrameLayout.CommandSurfaceBorderCells,
+      itemGapRows = config.effectiveCommandRunnerItemGapRows,
+      itemTargetRows = content.fold(SurfaceFrameLayout.minimumTargetRows(config.interfaceDensity))(
+        SurfaceFrameLayout.itemTargetRowsFor(_, state)
+      ),
+      hasKeyHint = content.nonEmpty && config.surfaceConfig.commandRunnerShowKeyHints,
+      headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
     )
 
   private def surfaceAnchor(surface: UiSurface): Option[CursorPosition] =

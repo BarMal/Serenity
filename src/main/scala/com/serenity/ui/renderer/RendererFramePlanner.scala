@@ -64,8 +64,9 @@ object RendererFramePlanner:
         surface.clearViewport(state.persisted.theme.background)
         forgetPreservedContent(surface, output, caches)
         FrameCounting.planned(caches.frameCounters, None, viewportSize, cellMetrics)
-        RendererStartPage.renderStartPage(
+        RendererStartPage.renderPage(
           page,
+          state.persisted.config.interfaceConfig.startPage,
           surface,
           viewportSize,
           state.persisted.theme,
