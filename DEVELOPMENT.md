@@ -417,6 +417,14 @@ about two things at launch:
 `scripts/smoke-test-app-image.sh` fails when the packaged app prints either warning. The JetBrains Runtime 25 is not
 supported yet: it fails 194 tests and garbles some text (#2380, #2390).
 
+### AccessKit (screen readers on Linux, #2385)
+
+`libaccesskit.so` is AccessKit's own C library, built unmodified from the upstream tag pinned in `ci/accesskit/pins.env`
+(`ci/accesskit/build-accesskit.sh`, in an `ubuntu:22.04` container for the same reason as SDL3 below). Rust is needed only
+there. Nothing loads or ships the library yet. The `AccessKit Library` workflow builds it for x64 and arm64 when a file it
+is made from changes, and `scripts/accesskit_library.py` checks that it exports every function its header declares and
+what it asks of the system. To move the pin, change the tag and the commit together and let that workflow run.
+
 ### SDL3 (the window library behind native Wayland, #2380)
 
 `com.serenity.ui.sdl` binds SDL3 through the JDK's foreign-function API, with no binding library. Nothing selects it yet:

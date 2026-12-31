@@ -1,0 +1,36 @@
+name: Build libaccesskit
+description: >-
+  Builds libaccesskit.so from the upstream tag pinned in ci/accesskit/pins.env (#2385) inside ubuntu:22.04, so the library
+  asks no more of the glibc it runs on than that release does. Rust is used only there. The result is cached by the
+  architecture and everything it is built from.
+outputs:
+  directory:
+    description: Directory holding libaccesskit.so, include/accesskit.h and licenses/
+    value: ${{ steps.paths.outputs.directory }}
+
+runs:
+  using: composite
+  steps:
+    - id: paths
+      shell: bash
+      run: echo "directory=$GITHUB_WORKSPACE/accesskit-natives" >> "$GITHUB_OUTPUT"
+
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: accesskit-natives
+        key: accesskit-natives-linux-${{ runner.arch }}-${{ hashFiles('ci/accesskit/pins.env', 'ci/accesskit/build-accesskit.sh', 'scripts/accesskit_notices.py', '.github/actions/build-accesskit/action.yml') }}
+
+    - name: Build libaccesskit.so in ubuntu:22.04
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$GITHUB_WORKSPACE:/w" -w /w ubuntu:22.04 bash -c '
+          set -euo pipefail
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends ca-certificates git curl gcc libc6-dev binutils python3
+          ci/accesskit/build-accesskit.sh /w/accesskit-work /w/accesskit-natives
+          rm -rf /w/accesskit-work
+          chown -R "$(stat -c %u:%g /w)" /w/accesskit-natives
+        '

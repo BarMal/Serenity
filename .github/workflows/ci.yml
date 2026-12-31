@@ -168,6 +168,8 @@ jobs:
           python3 -m unittest \
             scripts.test_abba_compare \
             scripts.test_abba_startup \
+            scripts.test_accesskit_library \
+            scripts.test_accesskit_notices \
             scripts.test_aot_cache_scripts \
             scripts.test_aot_macos_workflow \
             scripts.test_aot_workflow \
@@ -175,6 +177,7 @@ jobs:
             scripts.test_bench_artifacts_workflow \
             scripts.test_bench_laptop \
             scripts.test_bench_scaling \
+            scripts.test_build_accesskit_action \
             scripts.test_build_deb \
             scripts.test_build_outputs \
             scripts.test_build_sdl3_action \
