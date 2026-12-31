@@ -111,7 +111,8 @@ final private[skia] class InkTally:
 private[skia] trait SkiaInkReach extends PanelOutlineDrawing:
 
   /** Where the canvas has been moved to from the frame's own pixels. */
-  protected def translationPx: (Double, Double)
+  protected def translationXPx: Double
+  protected def translationYPx: Double
 
   private val probe = AtomicReference(Option.empty[InkTally])
 
@@ -135,10 +136,10 @@ private[skia] trait SkiaInkReach extends PanelOutlineDrawing:
     // Matched rather than `foreach`ed: every fill of every frame comes here, and a closure would be allocated for each.
     probe.get match
       case Some(tally) =>
-        val shiftY = translationPx._2
+        val shiftY = translationYPx
         tally.add(topPx + shiftY, bottomPx + shiftY)
       case None => ()
 
   /** What glyphs drawn on `baseline` of the canvas tell, while a probe listens. */
   protected def glyphsOn(baseline: Float): Option[GlyphTally] =
-    probe.get.map(GlyphTally(_, baseline + translationPx._2))
+    probe.get.map(GlyphTally(_, baseline + translationYPx))

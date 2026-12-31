@@ -137,8 +137,8 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     val eight       = (1 to 8).toList.map(i => copy.copy(label = s"Copy $i", action = command(s"copy-$i")))
     val picker      = ListPicker.of("Commands", eight, "None")
     val highlighted = picker.copy(items = picker.items.map(_.select(5, ListPickerComposition.VisibleRows)))
-    // Title and choices only: 2 border rows, the title, then room for three two-line choices of 3 cells.
-    val capped = LayoutRect(0, 0, 60, 2 + 1 + 9)
+    // Title and choices only: 2 border rows, the title, the gap row, then room for three two-line choices of 3 cells.
+    val capped = LayoutRect(0, 0, 60, 2 + 1 + 1 + 9)
     val shown = choiceBoxes(
       ModalSurfaceComposition
         .forModal(Modal.ListPicker(highlighted), capped, 1, listRowShape = ListRowShape.TwoLine)
@@ -148,4 +148,19 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     shown.flatMap(_.actionId).flatMap(id => ListPickerComposition.choiceIndex(id.value)) shouldBe List(3, 4, 5)
     shown.lastOption.map(_.selected) shouldBe Some(true)
     shown.map(_.rect.height) shouldBe List(3.0, 3.0, 3.0)
+  }
+
+  "A command picker on a surface that draws in pixels" should "start its choices half a cell below the field above" in {
+    def firstChoiceY(cellGrid: Boolean) =
+      choiceBoxes(plan(List(copy, paste), ListRowShape.OneLine, cellGrid)).headOption.map(_.rect.y)
+
+    firstChoiceY(cellGrid = false) shouldBe firstChoiceY(cellGrid = true).map(_ + 0.5)
+  }
+
+  it should "grow by one whole row for the gap, its half cells above and below the choices" in {
+    val picker = ListPicker.of("Commands", List(copy, paste), "None")
+    val wrap   = ModalWrap.ofContent(58, TextMeasure.Cells)
+
+    ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine, cellGrid = false) shouldBe
+      ListPickerComposition.frameHeight(picker, wrap, ListRowShape.OneLine, cellGrid = true) + 1
   }

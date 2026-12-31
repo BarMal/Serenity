@@ -340,3 +340,21 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
     geometry.itemRects.map(_.y) shouldBe List(20.0, 50.0, 80.0)
     geometry.itemIndexAt(10, 105) shouldBe None
   }
+
+  "A header gap" should "take a whole row of the budget after the header, so items start two rows down" in {
+    def items(headerGap: Boolean) = SurfaceFrameLayout
+      .contentRowSlotsFor(
+        LayoutRect(0, 0, 40, 10),
+        itemCount = 20,
+        hasHeader = true,
+        hasFooter = false,
+        hasKeyHint = true,
+        headerGap = headerGap
+      )
+      .collect { case SurfaceContentRowSlot(SurfaceContentRowKind.Item(_), y) => y }
+
+    items(headerGap = true).headOption shouldBe Some(2)
+    items(headerGap = true).size shouldBe items(headerGap = false).size - 1
+    SurfaceFrameLayout.contentChromeRows(hasHeader = true, hasFooter = false, headerGap = true) shouldBe 2
+    SurfaceFrameLayout.contentChromeRows(hasHeader = false, hasFooter = false, headerGap = true) shouldBe 0
+  }

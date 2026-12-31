@@ -7,9 +7,12 @@ import com.serenity.ui.theme.{DropCapColour, DropCapGap}
 
 final case class PreferredWindowSize(width: Int, height: Int):
   def normalized: PreferredWindowSize =
-    PreferredWindowSize(width.max(400), height.max(300))
+    PreferredWindowSize(width.max(PreferredWindowSize.MinWidth), height.max(PreferredWindowSize.MinHeight))
 
 object PreferredWindowSize:
+  val MinWidth: Int  = 400
+  val MinHeight: Int = 300
+
   /** The size of the window when the config states none. */
   val Default: PreferredWindowSize = PreferredWindowSize(1024, 768)
 

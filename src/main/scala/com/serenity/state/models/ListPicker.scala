@@ -21,7 +21,9 @@ final case class ListChoice(
     hint: Option[String] = None,
     disabledReason: Option[String] = None,
     // Laid out in label/detail/hint columns even without a hint, as every row of the command picker is.
-    columns: Boolean = false
+    columns: Boolean = false,
+    // The indices in `label` the query matched, underlined when shown.
+    matched: Vector[Int] = Vector.empty
 )
 
 /** What a picker's choices are recomputed from each time its query changes -- see [[ListPickerSearch.refreshed]]. Data
@@ -75,7 +77,11 @@ final case class ListPicker(
     // Why the last pick was refused; cleared by the next move or edit.
     message: Option[String] = None,
     // Key hints shown under the choices; left out when nothing matched, as there is no row to act on.
-    footer: Option[String] = None
+    footer: Option[String] = None,
+    // Whether a non-empty query's row ends with how many choices it matched.
+    countResults: Boolean = false,
+    // Whether the source kept only its top matches, so the count is the least the query matched.
+    countIsLowerBound: Boolean = false
 ):
   def selectedChoice: Option[ListChoice] = items.toOption.flatMap(_.selectedItem)
 
