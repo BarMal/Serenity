@@ -43,23 +43,25 @@ object CommandRunnerSurfaceComposition:
     frameRect: LayoutRect,
     itemGapRows: Double,
     itemTargetRows: Int,
-    showKeyHints: Boolean
+    showKeyHints: Boolean,
+    headerGap: Boolean = false
   ): ResolvedSurfaceComposition =
     runner.surface match
       case _: CommandRunnerSurface.Settings =>
-        forSettingsSurface(runner, frameRect, itemGapRows, itemTargetRows, showKeyHints)
+        forSettingsSurface(runner, frameRect, itemGapRows, itemTargetRows, showKeyHints, headerGap)
       // `forPalette` is already generic over `runner.visibleItems`/`selectedIndex`/`statusMessage` -- position and
       // hit-testing don't care that a preset-diff review's header/footer text differs from the palette's, only
       // `CommandPaletteContentResolver` (the paint layer) needs its own case for that.
       case CommandRunnerSurface.Palette(_) | (_: CommandRunnerSurface.PresetDiffReview) =>
-        forPalette(runner, frameRect, itemGapRows, itemTargetRows, showKeyHints)
+        forPalette(runner, frameRect, itemGapRows, itemTargetRows, showKeyHints, headerGap)
 
   private def forPalette(
     runner: CommandRunner,
     frameRect: LayoutRect,
     itemGapRows: Double,
     itemTargetRows: Int,
-    showKeyHints: Boolean
+    showKeyHints: Boolean,
+    headerGap: Boolean
   ): ResolvedSurfaceComposition =
     val frameLayout      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.CommandPalette(runner))
     val content          = frameLayout.contentRect
@@ -82,7 +84,8 @@ object CommandRunnerSurfaceComposition:
       reservedContentRows = groupPreview.size,
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows,
-      hasKeyHint = hasKeyHint
+      hasKeyHint = hasKeyHint,
+      headerGap = headerGap
     )
     val windowItems           = itemWindow.slice(allItems)
     val adjustedSelectedIndex = itemWindow.adjustedSelectedIndex(runner.selectedIndex)
@@ -115,7 +118,8 @@ object CommandRunnerSurfaceComposition:
       itemGapRows,
       itemTargetRows,
       hasFooter,
-      hasKeyHint
+      hasKeyHint,
+      headerGap
     )
 
   private def forSettingsSurface(
@@ -123,7 +127,8 @@ object CommandRunnerSurfaceComposition:
     frameRect: LayoutRect,
     itemGapRows: Double,
     itemTargetRows: Int,
-    showKeyHints: Boolean
+    showKeyHints: Boolean,
+    headerGap: Boolean
   ): ResolvedSurfaceComposition =
     val frameLayout      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.CommandPalette(runner))
     val content          = frameLayout.contentRect
@@ -142,7 +147,8 @@ object CommandRunnerSurfaceComposition:
       reservedContentRows = groupPreview.size,
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows,
-      hasKeyHint = showKeyHints
+      hasKeyHint = showKeyHints,
+      headerGap = headerGap
     )
     val adjustedSelectedIndex = itemWindow.adjustedSelectedIndex(selectedIndex)
 
@@ -178,7 +184,8 @@ object CommandRunnerSurfaceComposition:
       itemGapRows,
       itemTargetRows,
       hasFooter = true,
-      showKeyHints
+      showKeyHints,
+      headerGap
     )
 
   private def paletteRow(runner: CommandRunner, item: CommandSurfaceItem, selected: Boolean): OverlayRow =
@@ -239,9 +246,11 @@ object CommandRunnerSurfaceComposition:
     itemGapRows: Double,
     itemTargetRows: Int,
     hasFooter: Boolean,
-    hasKeyHint: Boolean
+    hasKeyHint: Boolean,
+    headerGap: Boolean
   ): ResolvedSurfaceComposition =
     val bounds = logicalRect(content.x, content.y, content.width, content.height)
+    val lift   = if headerGap && header.isDefined then SurfaceFrameLayout.HeaderGapLiftRows else 0.0
     val slots = SurfaceFrameLayout.contentRowSlotsFor(
       content,
       entries.size,
@@ -249,7 +258,8 @@ object CommandRunnerSurfaceComposition:
       hasFooter = hasFooter,
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows,
-      hasKeyHint = hasKeyHint
+      hasKeyHint = hasKeyHint,
+      headerGap = headerGap
     )
 
     val headerBoxes = header.toList.flatMap(row =>
@@ -260,7 +270,7 @@ object CommandRunnerSurfaceComposition:
     val itemBoxes = slots.collect {
       case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) if entries.isDefinedAt(index) =>
         val (row, absoluteIndex) = entries(index)
-        toBox(row, itemRect(bounds, y - content.y, row, itemTargetRows), absoluteIndex.map(focusId))
+        toBox(row, itemRect(bounds, y - content.y - lift, row, itemTargetRows), absoluteIndex.map(focusId))
     }
     val keyHintBoxes = keyHint.toList.flatMap(row =>
       slots.collectFirst {
@@ -315,7 +325,12 @@ object CommandRunnerSurfaceComposition:
   /** A list row's paint box spans every cell of its slot, so its selection tint covers the whole row; other rows keep
     * the one-cell box their single line of text needs.
     */
-  private def itemRect(bounds: LogicalPixelRect, row: Int, content: OverlayRow, itemTargetRows: Int): LogicalPixelRect =
+  private def itemRect(
+    bounds: LogicalPixelRect,
+    row: Double,
+    content: OverlayRow,
+    itemTargetRows: Int
+  ): LogicalPixelRect =
     content.layout match
       case OverlayRowLayout.List(_, _) =>
         val height = math.max(1, itemTargetRows).toDouble
@@ -327,7 +342,7 @@ object CommandRunnerSurfaceComposition:
         )
       case _ => rowRect(bounds, row)
 
-  private def rowRect(bounds: LogicalPixelRect, row: Int): LogicalPixelRect =
+  private def rowRect(bounds: LogicalPixelRect, row: Double): LogicalPixelRect =
     LogicalPixelRect(
       bounds.x,
       bounds.y + row,

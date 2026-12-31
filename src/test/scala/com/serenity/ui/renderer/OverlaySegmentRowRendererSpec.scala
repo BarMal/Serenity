@@ -1,7 +1,7 @@
 package com.serenity.ui.renderer
 
 import com.serenity.MockRenderSurface
-import com.serenity.testkit.TestFontSpecs
+import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{OverlayRow, OverlaySegment, OverlayTone}
 import com.serenity.ui.theme.{TextStyle, Theme}
@@ -269,6 +269,91 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
 
     s.getRow(0).take(8) shouldBe "one two "
   }
+
+  // On a surface that measures text, proportional glyphs are narrower than the cells their letters count, so placing
+  // each segment a cell count after the last leaves gaps that grow with the segment before them.
+  it should "on a surface that measures text, start each segment one measured space after the one before" in {
+    val s      = surface()
+    val crumbs = List("Settings >", "Look >", "Interface Layout")
+    val starts = measuredStarts(s, crumbs, width = 60)
+    val space  = measuredAdvances.advanceOf(" ", proportional).toDouble
+    val widths = crumbs.map(crumb => measuredAdvances.advanceOf(crumb, proportional).toDouble)
+    val wanted = widths.scanLeft(0.0)((start, width) => start + width + space).init
+
+    starts.zip(wanted).foreach((start, expected) => start shouldBe expected +- 0.5)
+  }
+
+  it should "on a surface that measures text, keep the last segment's glyphs inside the row's pixels" in {
+    val s      = surface()
+    val crumbs = List("Settings >", "Look >", "Interface Layout")
+    val starts = measuredStarts(s, crumbs, width = 18)
+    val ends = s.styledPutStringCalls
+      .filter(_.s.trim.nonEmpty)
+      .zip(starts)
+      .map((call, start) => start + measuredAdvances.advanceOf(call.s, proportional))
+
+    ends.max should be <= (18 * measuredCellPx + 0.5)
+  }
+
+  // A segment's background fills as many cells as it has characters, past its narrower glyphs, so it is cut at the
+  // segment's own box: its measured glyphs with half a measured space either side, inside the row.
+  it should "on a surface that measures text, clip each segment to its glyphs and half a space either side" in {
+    val s      = surface()
+    val crumbs = List("Settings >", "Look >")
+    val starts = measuredStarts(s, crumbs, width = 60)
+    val pad    = measuredAdvances.advanceOf(" ", proportional).toDouble / 2
+
+    s.pixelClipCalls.map(clip => (clip.xPx, clip.widthPx)) shouldBe crumbs.zip(starts).map { (crumb, start) =>
+      val left  = math.max(0.0, start - pad)
+      val right = start + measuredAdvances.advanceOf(crumb, proportional).toDouble + pad
+      (math.floor(left).toInt, math.ceil(right - math.floor(left)).toInt)
+    }
+  }
+
+  it should "on a surface that measures text, fill a selected segment's whole box with the selection colour" in {
+    val s = surface()
+    OverlaySegmentRowRenderer.renderMeasuredInlineSegments(
+      s,
+      x = 0,
+      y = 0,
+      width = 60,
+      OverlayRow(plainText = "a b", segments = List(OverlaySegment("plain"), OverlaySegment("Wide", selected = true))),
+      theme,
+      fg,
+      bg,
+      proportional,
+      measuredAdvances,
+      measuredMetrics,
+      rowTopPx = 0
+    )
+    val selectedBox = s.pixelClipCalls.lastOption.getOrElse(fail("no clip for the selected segment"))
+    val fills       = s.fillPixelRectCalls.filter(_.color == withAlphaOf(theme.selection.background, bg))
+
+    fills.map(fill => (fill.xPx, fill.widthPx)) shouldBe List((selectedBox.xPx, selectedBox.widthPx))
+  }
+
+  private val proportional     = TestFontSpecs.logical("SansSerif", 12f)
+  private val measuredAdvances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
+  private val measuredMetrics  = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
+  private val measuredCellPx   = measuredMetrics.charWidth
+
+  /** Each drawn segment's left edge in pixels from the row's start, as the surface placed it. */
+  private def measuredStarts(s: MockRenderSurface, crumbs: List[String], width: Int): List[Double] =
+    OverlaySegmentRowRenderer.renderMeasuredInlineSegments(
+      s,
+      x = 0,
+      y = 0,
+      width = width,
+      OverlayRow(plainText = crumbs.mkString(" "), segments = crumbs.map(OverlaySegment(_))),
+      theme,
+      fg,
+      bg,
+      proportional,
+      measuredAdvances,
+      measuredMetrics,
+      rowTopPx = 0
+    )
+    s.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(call => call.x * measuredCellPx + call.translationXPx)
 
   "renderSegmentText" should "use the theme's highlighted colours for a selected segment, overriding tone" in {
     val s       = surface()

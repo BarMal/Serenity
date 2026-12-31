@@ -53,6 +53,9 @@ private[layout] object TextCaretMeasurement:
       // Where a measured slice that starts mid-line sits from the line's start, so its tab stops stay put as it scrolls.
       tabOriginPx: Float = 0.0f
   ):
+    def withTabSize(size: Int): LineFontResolver =
+      if size == tabSize then this else copy(tabSize = size)
+
     val hasHidden: Boolean = runs.exists(_.hidden)
 
     val hasFallback: Boolean = runs.exists(_.slot != FontSlot.Primary)
@@ -61,11 +64,13 @@ private[layout] object TextCaretMeasurement:
       * keep the first-listed-wins scan, so the answer never depends on how the runs happened to be supplied.
       */
     private val bisectable: Boolean =
-      runs.forall(run => run.startColumn <= run.endColumn) &&
-        runs.zip(runs.drop(1)).forall((earlier, later) => earlier.endColumn <= later.startColumn)
+      runs.isEmpty || (runs.forall(run => run.startColumn <= run.endColumn) &&
+        runs.zip(runs.drop(1)).forall((earlier, later) => earlier.endColumn <= later.startColumn))
 
     /** Every column a run starts or ends at, ascending: the places a line's font can change. */
-    private val boundaries: Vector[Int] = runs.flatMap(run => Vector(run.startColumn, run.endColumn)).distinct.sorted
+    private val boundaries: Vector[Int] =
+      if runs.isEmpty then Vector.empty
+      else runs.flatMap(run => Vector(run.startColumn, run.endColumn)).distinct.sorted
 
     private def runAt(column: Int): Option[ColumnFontRun] =
       if bisectable then
