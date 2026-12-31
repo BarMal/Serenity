@@ -64,6 +64,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.column_count` | `auto` | How many columns: auto fits as many as the width allows, or a number |
 | `editor.line_numbers` | `false` | Show line numbers |
 | `editor.line_number_side` | `left` | Which side line numbers go on: left, right or both |
+| `editor.line_number_divider` | `none` | What stands between line numbers and the text: none, hairline or stripe |
 | `editor.line_number_margin_left` | `auto` | Cells between the panel's left edge and the line numbers |
 | `editor.line_number_margin_right` | `0` | Cells between the panel's right edge and the line numbers |
 | `editor.line_number_padding` | `auto` | Cells between the line numbers and the text |
@@ -83,6 +84,9 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `document.markdown_live_in_terminal` | `false` | In a terminal, live preview also hides Markdown markers off the cursor's line |
 | `editor.default_document_mode` | `plain-text` | Mode for new buffers: plain-text, markdown or rich-text |
 | `document.word_goal` | `auto` | Word-count goal for the active document; auto means no goal is set |
+| `document.words_today` | `net` | How words written today are counted: net (cuts subtract) or added |
+| `document.day_start` | `midnight` | When a writing day starts: midnight, or idle (after day_start_idle_hours away) |
+| `document.day_start_idle_hours` | `4` | Hours away after which a new writing day starts, when day_start is idle |
 | `document.comment_author` | `auto` | Name new comments and replies are written under; auto uses the operating system's user name |
 | `document.drop_caps_enabled` | `true` | Render a drop-cap paragraph's first character as a large glyph several lines tall |
 | `document.drop_cap_gap` | `0.25` | Room between the ink of a drop cap's glyph and the text beside it, in em of the body font (0-2) |
@@ -274,6 +278,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.command_runner.show_key_hints` | `true` | Show each command's key binding beside it |
 | `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
 | `ui.palette.result_count` | `true` | Count the palette's results at the end of its query while you type |
+| `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

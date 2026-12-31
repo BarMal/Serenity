@@ -137,6 +137,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "command-runner-key-hints",
       "settings-group-previews",
       "palette-result-count",
+      "palette-underline-matches",
       "settings-summon",
       "setting-ui.start_page",
       "setting-ui.panel_title_style",
@@ -206,7 +207,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-editor.comments",
       "setting-editor.syntax_highlighting",
       "setting-editor.unhighlighted_code",
-      "setting-editor.clipboard.primary_selection"
+      "setting-editor.clipboard.primary_selection",
+      "setting-editor.line_number_divider"
     )
     nestedGroup("settings-text-area").label shouldBe "Text Area"
     nestedGroup("settings-text-area").children.map(_.id) shouldBe List(

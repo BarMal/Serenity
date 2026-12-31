@@ -34,6 +34,7 @@ private[command] trait CommandRunnerLifecycle:
       statusSegments = config.statusLine.segments,
       groupPreviews = config.surfaceConfig.settingsGroupPreviews,
       resultCount = config.surfaceConfig.paletteResultCount,
+      underlineMatches = config.surfaceConfig.paletteUnderlineMatches,
       listRowShape = ListRowShape.forSetting(config.listRows, config.interfaceDensity),
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode
@@ -58,6 +59,7 @@ private[command] trait CommandRunnerLifecycle:
       statusSegments = config.statusLine.segments,
       groupPreviews = config.surfaceConfig.settingsGroupPreviews,
       resultCount = config.surfaceConfig.paletteResultCount,
+      underlineMatches = config.surfaceConfig.paletteUnderlineMatches,
       listRowShape = ListRowShape.forSetting(config.listRows, config.interfaceDensity),
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode.normalizeSubmenuEditMode

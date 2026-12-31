@@ -253,6 +253,10 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("editor.column_count", "How many columns: auto fits as many as the width allows, or a number"),
     field("editor.line_numbers", "Show line numbers"),
     field("editor.line_number_side", "Which side line numbers go on: left, right or both"),
+    field(
+      "editor.line_number_divider",
+      "What stands between line numbers and the text: none, hairline or stripe"
+    ),
     field("editor.line_number_margin_left", "Cells between the panel's left edge and the line numbers"),
     field("editor.line_number_margin_right", "Cells between the panel's right edge and the line numbers"),
     field("editor.line_number_padding", "Cells between the line numbers and the text"),
@@ -288,6 +292,9 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     ),
     field("editor.default_document_mode", "Mode for new buffers: plain-text, markdown or rich-text"),
     field("document.word_goal", "Word-count goal for the active document; auto means no goal is set"),
+    field("document.words_today", "How words written today are counted: net (cuts subtract) or added"),
+    field("document.day_start", "When a writing day starts: midnight, or idle (after day_start_idle_hours away)"),
+    field("document.day_start_idle_hours", "Hours away after which a new writing day starts, when day_start is idle"),
     field(
       "document.comment_author",
       "Name new comments and replies are written under; auto uses the operating system's user name"
@@ -443,6 +450,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("ui.command_runner.show_key_hints", "Show each command's key binding beside it"),
     field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field("ui.palette.result_count", "Count the palette's results at the end of its query while you type"),
+    field("ui.palette.underline_matches", "Underline the letters of each palette result that your query matched"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"

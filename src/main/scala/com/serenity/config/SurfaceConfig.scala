@@ -30,6 +30,7 @@ final case class SurfaceConfig(
     noticeTint: NoticeTint = NoticeTint.Subtle,
     noticeAccentBar: Boolean = true,
     contextMenuDividers: Boolean = true,
+    lineNumberDivider: LineNumberDivider = LineNumberDivider.Default,
     // E-reader-style column layout (issue #1338, Phase 1): global toggle, no per-document/per-pane settings
     // infrastructure exists today. Only takes effect while `wordWrapEnabled` is also on -- otherwise a no-op, falling
     // back to ordinary vertical scrolling.
@@ -58,6 +59,8 @@ final case class SurfaceConfig(
     settingsGroupPreviews: Boolean = false,
     // The muted "N results" at the end of the palette's query row while a query narrows it.
     paletteResultCount: Boolean = true,
+    // The palette's matched label letters, underlined in the accent colour.
+    paletteUnderlineMatches: Boolean = true,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.

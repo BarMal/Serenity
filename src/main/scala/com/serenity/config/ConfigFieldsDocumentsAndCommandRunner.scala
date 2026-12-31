@@ -53,6 +53,18 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.wordGoal,
       (config, value) => config.withWordGoal(value)
     ),
+    field("document.words_today")(enumeratedValues(WordsTodayCount.values, _.configKey))(
+      _.documentConfig.wordsToday,
+      (config, value) => config.withWordsToday(value)
+    ),
+    field("document.day_start")(enumeratedValues(DayStartMode.values, _.configKey))(
+      _.documentConfig.dayStart,
+      (config, value) => config.withDayStart(value)
+    ),
+    field("document.day_start_idle_hours")(int.atLeast(1))(
+      _.documentConfig.dayStartIdleHours,
+      (config, value) => config.withDayStartIdleHours(value)
+    ),
     field("document.comment_author")(string.filtered(_.nonEmpty).orAuto)(
       _.documentConfig.commentAuthor,
       (config, value) => config.withCommentAuthor(value)
@@ -190,6 +202,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette.result.count",
       "palette_result_count"
     )(boolean)(_.surfaceConfig.paletteResultCount, (config, value) => config.withPaletteResultCount(value)),
+    field(
+      "ui.palette.underline_matches",
+      "palette.underline_matches",
+      "palette.underline.matches",
+      "palette_underline_matches"
+    )(boolean)(_.surfaceConfig.paletteUnderlineMatches, (config, value) => config.withPaletteUnderlineMatches(value)),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
