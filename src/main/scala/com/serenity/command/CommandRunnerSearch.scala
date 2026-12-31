@@ -166,6 +166,63 @@ private[command] object CommandRunnerSearch:
       else loop(needleIndex, haystackIndex + 1, 0, score, firstMatch)
     loop(0, 0, 0, 0.0, -1)
 
+  /** The characters of `label` that `term` matched, by the same tiers and the same choice between the whole query and
+    * its words as [[fuzzyScore]]; empty when `term` does not match `label` (it matched another field). Kept apart from
+    * the scorer, which ranks every command on every keystroke and should not build index lists to do it.
+    */
+  def matchedIndices(term: String, label: String): Vector[Int] =
+    val needle   = term.trim.toLowerCase(Locale.ROOT)
+    val haystack = label.toLowerCase(Locale.ROOT)
+    // A character whose lower case is longer would shift every index after it, so such a label shows no marks.
+    if needle.isEmpty || haystack.length != label.length then Vector.empty
+    else
+      val whole = singleTermMatch(needle, haystack)
+      val words = tokenAndMatch(needle, haystack)
+      (whole, words) match
+        case (Some((wholeScore, wholeIndices)), Some((wordsScore, wordsIndices))) =>
+          if wordsScore > wholeScore then wordsIndices else wholeIndices
+        case (Some((_, indices)), None) => indices
+        case (None, Some((_, indices))) => indices
+        case (None, None)               => Vector.empty
+
+  private def singleTermMatch(needle: String, haystack: String): Option[(Double, Vector[Int])] =
+    def run(from: Int) = Vector.range(from, from + needle.length)
+    if haystack == needle then Some(1000.0 -> run(0))
+    else if haystack.startsWith(needle) then Some(900.0 -> run(0))
+    else
+      val substringIndex = haystack.indexOf(needle)
+      if substringIndex >= 0 then
+        val wordBoundary = substringIndex == 0 || !haystack(substringIndex - 1).isLetterOrDigit
+        Some((700.0 + (if wordBoundary then 100.0 else 0.0) - substringIndex.toDouble) -> run(substringIndex))
+      else subsequenceMatch(needle, haystack)
+
+  private def tokenAndMatch(needle: String, haystack: String): Option[(Double, Vector[Int])] =
+    val tokens = needle.split("\\s+").filter(_.nonEmpty).toList
+    if tokens.length < 2 then None
+    else
+      val perToken = tokens.map(singleTermMatch(_, haystack))
+      Option.when(perToken.forall(_.isDefined)) {
+        val matches = perToken.flatten
+        (matches.map(_._1).sum / tokens.length) -> matches.flatMap(_._2).distinct.sorted.toVector
+      }
+
+  private def subsequenceMatch(needle: String, haystack: String): Option[(Double, Vector[Int])] =
+    @scala.annotation.tailrec
+    def loop(
+      needleIndex: Int,
+      haystackIndex: Int,
+      runLength: Int,
+      score: Double,
+      taken: Vector[Int]
+    ): Option[(Double, Vector[Int])] =
+      if needleIndex >= needle.length then taken.headOption.map(first => (200.0 + score - first.toDouble) -> taken)
+      else if haystackIndex >= haystack.length then None
+      else if needle(needleIndex) == haystack(haystackIndex) then
+        val nextRun = runLength + 1
+        loop(needleIndex + 1, haystackIndex + 1, nextRun, score + 1.0 + nextRun.toDouble, taken :+ haystackIndex)
+      else loop(needleIndex, haystackIndex + 1, 0, score, taken)
+    loop(0, 0, 0, 0.0, Vector.empty)
+
   private[command] def isStrongCommandMatch(command: Command, term: String): Boolean =
     // A "strong" match is at least a contiguous substring hit (fuzzyScore's tier 3, >= 700) -- a scattered
     // subsequence match exists but is too weak to promote a command above a settings-group breadcrumb match on its

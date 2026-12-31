@@ -52,6 +52,9 @@ object Gutter:
   /** What the accepted spellings are, for the message that names a refused value. */
   val Accepted: String = "a percentage (12.5 or 12.5%), a count of cells (12cells), a count of ch (4ch) or auto"
 
+  /** The top and bottom gutters measure rows, so neither `ch` nor `auto` means anything there. */
+  val AcceptedAboveAndBelow: String = "a percentage (12.5 or 12.5%) or a count of cells (12cells)"
+
   /** A percentage in the file, a fraction in the config. The rounding matters: reading `17.3` back as a raw division
     * gives 0.17299999999999996, which then writes out as a different number than the one that was saved.
     */
