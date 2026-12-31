@@ -1,5 +1,7 @@
 package com.serenity.ui.renderer
 
+import scala.annotation.tailrec
+
 import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment, OverlayTone}
@@ -86,21 +88,21 @@ private[renderer] object OverlayListRowRenderer:
         }
       }
 
-    // Inside the glyph pass's translations, so a rule or a redrawn letter lands where its glyph was drawn.
+    // Inside the glyph pass's translations, so a rule or a redrawn letter lands where its glyph was drawn. Every part of
+    // every row comes through here, so a part with nothing underlined must leave at once, asking nothing of the heap.
     def underlineMatches(piece: ListRowPiece, segment: OverlaySegment, column: Int, lineY: Int, bold: Boolean): Unit =
-      val cut   = piece.text != segment.text && piece.text.endsWith(ListRowLayout.Ellipsis)
-      val shown = if cut then piece.text.length - 1 else piece.text.length
-      val runs  = matchedRuns(segment.underlined.filter(_ < shown))
-      if runs.nonEmpty then
+      if segment.underlined.nonEmpty then
+        val cut    = piece.text != segment.text && piece.text.endsWith(ListRowLayout.Ellipsis)
+        val shown  = if cut then piece.text.length - 1 else piece.text.length
         val colour = matchColour(theme, rowBackground, selected)
         if measuring then
           val measureFont = if bold && theme.focusStyle.isBold then font.copy(bold = true) else font
           val startPx     = cellMetrics.toPixelX(x + column).toDouble
           val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + cellMetrics.ascent + 1
           val ruleHeight  = math.max(1, math.round(cellMetrics.lineHeight / 14.0).toInt)
-          runs.foreach { (from, until) =>
-            val left  = startPx + measured(piece.text.take(from), advances, measureFont)
-            val width = measured(piece.text.slice(from, until), advances, measureFont)
+          eachMatchedRun(segment.underlined, shown) { (from, until) =>
+            val left  = startPx + measured(piece.text.substring(0, from), advances, measureFont)
+            val width = measured(piece.text.substring(from, until), advances, measureFont)
             surface.pixels.fillPixelRect(
               math.round(left).toInt,
               ruleY,
@@ -112,8 +114,8 @@ private[renderer] object OverlayListRowRenderer:
         else
           surface.setForegroundColor(colour)
           surface.enableStyle(MatchStyle)
-          runs.foreach { (from, until) =>
-            CharacterRenderer.renderStringPlain(surface, x + column + from, lineY, piece.text.slice(from, until))
+          eachMatchedRun(segment.underlined, shown) { (from, until) =>
+            CharacterRenderer.renderStringPlain(surface, x + column + from, lineY, piece.text.substring(from, until))
           }
           surface.disableStyle(MatchStyle)
 
@@ -168,13 +170,19 @@ private[renderer] object OverlayListRowRenderer:
     if selected && Theme.contrastRatio(theme.accent, background) < MatchContrast then theme.selection.foreground
     else theme.accent
 
-  /** Sorted indices as half-open runs of neighbours: 0, 1, 5, 6 is [0, 2) and [5, 7). */
-  private def matchedRuns(indices: Vector[Int]): List[(Int, Int)] =
-    indices.sorted.foldRight(List.empty[(Int, Int)]) { (index, runs) =>
-      runs match
-        case (from, until) :: rest if from == index + 1 => (index, until) :: rest
-        case _                                          => (index, index + 1) :: runs
-    }
+  /** Each run of neighbouring indices below `shown`, as a half-open range: 0, 1, 5, 6 is [0, 2) then [5, 7). The
+    * indices are ascending, as [[com.serenity.command.CommandRunnerSearch.matchedIndices]] gives them.
+    */
+  private inline def eachMatchedRun(indices: Vector[Int], shown: Int)(inline paint: (Int, Int) => Unit): Unit =
+    @tailrec def from(start: Int): Unit =
+      if start < indices.length && indices(start) < shown then
+        @tailrec def end(at: Int): Int =
+          if at + 1 < indices.length && indices(at + 1) == indices(at) + 1 && indices(at + 1) < shown then end(at + 1)
+          else at
+        val last = end(start)
+        paint(indices(start), indices(last) + 1)
+        from(last + 1)
+    from(0)
 
   private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
     if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble
