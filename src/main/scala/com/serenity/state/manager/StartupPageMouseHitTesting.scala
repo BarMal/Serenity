@@ -5,6 +5,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
 import com.serenity.state.reducers.{AppEffect, Transition}
+import com.serenity.ui.layout.StartPageLayout
 
 /** State the event pipeline exposes for routing a primary click on the startup page's launch actions, as a capability
   * record rather than a trait -- nothing here breaks a construction-order cycle (#1389), so mockability is the only
@@ -38,8 +39,14 @@ private[manager] object StartupPageMouseHitTesting:
             pixelX       <- click.pixelX
             pixelY       <- click.pixelY
             metrics      <- click.renderMetrics
-            actionIndex  <- page.actionIndexAtPixel(pixelX, pixelY, viewportSize, metrics.code, metrics.ui)
-            action       <- page.launchActions.lift(actionIndex)
+            actionIndex <- StartPageLayout.actionAt(
+              page,
+              state.persisted.config.interfaceConfig.startPage,
+              viewportSize,
+              metrics.code,
+              metrics.ui
+            )(pixelX, pixelY)
+            action <- page.launchActions.lift(actionIndex)
           yield action
         case _ =>
           None

@@ -46,17 +46,22 @@ object ListPickerComposition:
         )
       }
     val rows = picker.items match
-      case Loadable.Loading(_)   => messageRows("Loading…", OverlayTone.Muted)
-      case Loadable.Empty(text)  => messageRows(text, OverlayTone.Muted)
-      case Loadable.Failed(text) => messageRows(text, OverlayTone.Error)
+      case Loadable.Loading(_)     => messageRows("Loading…", OverlayTone.Muted)
+      case Loadable.Empty(text)    => messageRows(text, OverlayTone.Muted)
+      case Loadable.Failed(text)   => messageRows(text, OverlayTone.Error)
       case Loadable.Ready(choices) =>
-        val room    = content.height - firstChoiceRow - (if picker.hasMore then 1 else 0) - trailingRows(picker)
+        // The gap row is split: the choices are drawn half a row early, leaving half a cell above and below them.
+        val gapRows = headerGapRows(choices.items.nonEmpty, cellGrid)
+        val lift    = if gapRows > 0 then SurfaceFrameLayout.HeaderGapLiftRows else 0.0
+        val listTop = firstChoiceRow + gapRows
+        val room    = content.height - listTop - (if picker.hasMore then 1 else 0) - trailingRows(picker)
         val visible = fitted(choices.visible(VisibleRows).toList, choices.selected, room, listRowShape, cellGrid)
         val tops =
-          visible.scanLeft(firstChoiceRow)((top, shown) => top + choiceHeight(shown._1, listRowShape, cellGrid))
+          visible.scanLeft(listTop)((top, shown) => top + choiceHeight(shown._1, listRowShape, cellGrid))
         val choiceRows = visible.zip(tops).map {
           case ((choice, index), top) =>
-            val rect      = ModalSurfaceComposition.rowRect(bounds, top, choiceHeight(choice, listRowShape, cellGrid))
+            val slot      = ModalSurfaceComposition.rowRect(bounds, top, choiceHeight(choice, listRowShape, cellGrid))
+            val rect      = slot.copy(y = slot.y - lift)
             val listParts = Option.when(choice.columns)(partsOf(choice))
             ModalSurfaceComposition.textBox(
               rowText(choice),
@@ -73,7 +78,7 @@ object ListPickerComposition:
         val moreRow = Option.when(picker.hasMore)(
           ModalSurfaceComposition.textBox(
             s"${choices.items.size} loaded, more available",
-            ModalSurfaceComposition.rowRect(bounds, tops.lastOption.getOrElse(firstChoiceRow)),
+            ModalSurfaceComposition.rowRect(bounds, tops.lastOption.getOrElse(listTop)),
             tone = OverlayTone.Muted
           )
         )
@@ -104,13 +109,18 @@ object ListPickerComposition:
   ): Int =
     val rows = picker.items match
       case Loadable.Ready(choices) =>
-        choices.visible(VisibleRows).toList.map((choice, _) => choiceHeight(choice, listRowShape, cellGrid)).sum +
+        headerGapRows(choices.items.nonEmpty, cellGrid) +
+          choices.visible(VisibleRows).toList.map((choice, _) => choiceHeight(choice, listRowShape, cellGrid)).sum +
           (if picker.hasMore then 1 else 0)
       case Loadable.Loading(_)   => 1
       case Loadable.Empty(text)  => wrap.lines(text).size
       case Loadable.Failed(text) => wrap.lines(text).size
     SurfaceFrameLayout.DefaultBorderCells * 2 + 1 + picker.query.size + rows + picker.message.size +
       shownFooter(picker).size
+
+  /** The row a list of choices gives to the half-cell gaps above and below it, on a surface that draws in pixels. */
+  private def headerGapRows(hasChoices: Boolean, cellGrid: Boolean): Int =
+    if hasChoices && SurfaceFrameLayout.headerGapFor(cellGrid) then 1 else 0
 
   private def shownFooter(picker: ListPicker): Option[String] =
     picker.footer.filter(_ => picker.items.toOption.exists(_.items.nonEmpty))

@@ -98,3 +98,19 @@ class SectionWordCountsSpec extends AnyFlatSpec with Matchers:
     SectionWordCounts.described(1) shouldBe "1 word"
     SectionWordCounts.described(1204) shouldBe "1,204 words"
   }
+
+  "The whole text's count" should "equal a count of all of it, taken from the pieces the sections are counted from" in {
+    val text =
+      "An epigraph, before any heading.\n# Part One\nIt was late.\n## The Dock\nRain, and the boats' lights.\n# Part Two\n"
+    val content  = Rope(text)
+    val headings = List(heading("Part One", 1, 1), heading("The Dock", 3, 2), heading("Part Two", 5, 1))
+
+    SectionWordCounts.attachWithTotal(content, headings) shouldBe
+      (SectionWordCounts.attach(content, headings), TextCounts.of(text).words)
+  }
+
+  it should "count a text with no headings whole" in {
+    val text = "Just a few words."
+
+    SectionWordCounts.attachWithTotal(Rope(text), Nil) shouldBe (Nil, TextCounts.of(text).words)
+  }
