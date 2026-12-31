@@ -10,6 +10,9 @@ object CommandPicker:
   val Title: String     = "Commands"
   val NoMatches: String = "No matching commands"
 
+  /** The section weak matches are listed under, after every section of strong ones. */
+  val OtherMatches: String = "Other matches"
+
   /** A picker over `runner`'s commands, which must already be activated in the context it opens from. */
   def opened(runner: CommandRunner, registry: CommandRegistry): ListPicker =
     searched(
@@ -42,15 +45,22 @@ object CommandPicker:
       if found.underlineMatches && term.trim.nonEmpty then
         listed.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
       else listed
-    if found.sectionHeadings then
-      grouped(matched.map(choice => choice.copy(section = Some(choice.action.category.label))))
-    else matched
+    if found.sectionHeadings then grouped(matched, term) else matched
 
-  /** Each section's choices together, keeping their ranked order, sections in the order of their best choice: the top
-    * choice stays first.
+  /** The strong choices under their sections, each section's in ranked order, sections in the order of their best: the
+    * top choice stays first. The weak ones follow under [[OtherMatches]], in ranked order, so no weak choice is listed
+    * ahead of a strong one.
     */
-  private def grouped(choices: Vector[ListChoice]): Vector[ListChoice] =
-    choices.map(_.section).distinct.flatMap(section => choices.filter(_.section == section))
+  private def grouped(choices: Vector[ListChoice], term: String): Vector[ListChoice] =
+    val (strong, weak) = choices.partition(choice => isStrong(choice.action, term))
+    val sectioned      = strong.map(choice => choice.copy(section = Some(choice.action.category.label)))
+    sectioned.map(_.section).distinct.flatMap(section => sectioned.filter(_.section == section)) ++
+      weak.map(_.copy(section = Some(OtherMatches)))
+
+  /** A settings hit, any choice before anything is typed, or a command the query matches at least as a substring. */
+  private def isStrong(action: Command, term: String): Boolean =
+    term.trim.isEmpty || action.category == CommandCategory.Settings ||
+      CommandRunnerSearch.isStrongCommandMatch(action, term)
 
   /** Whether the palette kept only its top commands or its top settings hits, so there may be more than it lists. */
   private def reachedCap(found: CommandRunner): Boolean =
@@ -94,10 +104,11 @@ object CommandPicker:
         None
 
   /** While searching, a command names its category ahead of its key, since results from every category are mixed --
-    * unless they are listed under section headings, which name it.
+    * unless it is listed under its section's heading, which names it.
     */
   private def searchedKey(runner: CommandRunner, term: String, command: Command): String =
-    (Option.when(term.nonEmpty && !runner.sectionHeadings)(command.category.label).toList ++ runner.bindingFor(command))
+    val underItsHeading = runner.sectionHeadings && isStrong(command, term)
+    (Option.when(term.nonEmpty && !underItsHeading)(command.category.label).toList ++ runner.bindingFor(command))
       .mkString("  ")
 
   /** Picking a settings hit opens the settings view drilled to it, as the palette's Enter on that hit does. Its command
