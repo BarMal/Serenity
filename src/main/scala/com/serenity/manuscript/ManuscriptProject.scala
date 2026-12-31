@@ -3,9 +3,9 @@ package com.serenity.manuscript
 import java.nio.file.Path
 
 /** A book the editor treats as one project (#3225): the sources a `manuscript.conf` includes, in its order, resolved
-  * beside it -- the same files export compiles.
+  * beside it -- the same files export compiles -- and the word goal it sets for the whole book.
   */
-final case class ManuscriptProject(dir: Path, sources: List[Path])
+final case class ManuscriptProject(dir: Path, sources: List[Path], goal: Option[Int] = None)
 
 object ManuscriptProject:
 
@@ -13,10 +13,9 @@ object ManuscriptProject:
 
   /** The project `confText` describes, or `None` when it includes no source. */
   def fromConf(dir: Path, confText: String): Either[CompileError, Option[ManuscriptProject]] =
-    ManuscriptConf
-      .decode(confText, CompileSpec.forTitle(""))
-      .map(_.includedSourcePaths.map(dir.resolve(_).normalize))
-      .map {
-        case Nil     => None
-        case sources => Some(ManuscriptProject(dir, sources))
-      }
+    for
+      spec <- ManuscriptConf.decode(confText, CompileSpec.forTitle(""))
+      goal <- ManuscriptConf.goal(confText)
+    yield spec.includedSourcePaths.map(dir.resolve(_).normalize) match
+      case Nil     => None
+      case sources => Some(ManuscriptProject(dir, sources, goal))
