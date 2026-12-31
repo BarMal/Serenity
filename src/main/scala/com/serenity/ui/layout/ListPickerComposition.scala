@@ -56,14 +56,26 @@ object ListPickerComposition:
         val listTop = firstChoiceRow + gapRows
         val room    = content.height - listTop - (if picker.hasMore then 1 else 0) - trailingRows(picker)
         val visible = fitted(choices.visible(VisibleRows).toList, choices.selected, room, listRowShape, cellGrid)
-        val tops =
-          visible.scanLeft(listTop)((top, shown) => top + choiceHeight(shown._1, listRowShape, cellGrid))
-        val choiceRows = visible.zip(tops).map {
-          case ((choice, index), top) =>
-            val slot      = ModalSurfaceComposition.rowRect(bounds, top, choiceHeight(choice, listRowShape, cellGrid))
-            val rect      = slot.copy(y = slot.y - lift)
+        val headed  = visible.zip(headingFlags(visible))
+        val tops = headed.scanLeft(listTop) {
+          case (top, ((choice, _), heading)) =>
+            top + headingRows(heading) + choiceHeight(choice, listRowShape, cellGrid)
+        }
+        val choiceRows = headed.zip(tops).flatMap {
+          case (((choice, index), heading), top) =>
+            val choiceTop = top + headingRows(heading)
+            val slot = ModalSurfaceComposition.rowRect(bounds, choiceTop, choiceHeight(choice, listRowShape, cellGrid))
+            val rect = slot.copy(y = slot.y - lift)
             val listParts = Option.when(choice.columns)(partsOf(choice))
-            ModalSurfaceComposition.textBox(
+            val headingBox = choice.section.filter(_ => heading).map { section =>
+              val headingSlot = ModalSurfaceComposition.rowRect(bounds, top)
+              ModalSurfaceComposition.textBox(
+                section,
+                headingSlot.copy(y = headingSlot.y - lift),
+                tone = OverlayTone.Muted
+              )
+            }
+            headingBox.toList :+ ModalSurfaceComposition.textBox(
               rowText(choice),
               rect,
               selected = choices.selected.contains(index),
@@ -157,7 +169,7 @@ object ListPickerComposition:
     val rows = picker.items match
       case Loadable.Ready(choices) =>
         headerGapRows(choices.items.nonEmpty, cellGrid) +
-          choices.visible(VisibleRows).toList.map((choice, _) => choiceHeight(choice, listRowShape, cellGrid)).sum +
+          listedRows(choices.visible(VisibleRows).toList, listRowShape, cellGrid) +
           (if picker.hasMore then 1 else 0)
       case Loadable.Loading(_)   => 1
       case Loadable.Empty(text)  => wrap.lines(text).size
@@ -195,12 +207,28 @@ object ListPickerComposition:
     shape: ListRowShape,
     cellGrid: Boolean
   ): List[(ListChoice, Int)] =
-    def height(shown: List[(ListChoice, Int)]) = shown.map((choice, _) => choiceHeight(choice, shape, cellGrid)).sum
+    def height(shown: List[(ListChoice, Int)]) = listedRows(shown, shape, cellGrid)
     def trim(shown: List[(ListChoice, Int)]): List[(ListChoice, Int)] =
       if shown.size <= 1 || height(shown) <= room then shown
       else if selected.exists(index => shown.lastOption.exists(_._2 == index)) then trim(shown.drop(1))
       else trim(shown.dropRight(1))
     trim(window)
+
+  /** The rows `shown` choices take, a heading above each section's first among them included. */
+  private def listedRows(shown: List[(ListChoice, Int)], shape: ListRowShape, cellGrid: Boolean): Int =
+    shown.map((choice, _) => choiceHeight(choice, shape, cellGrid)).sum + headingFlags(shown).count(identity)
+
+  /** Whether each of `shown` opens its section, and so has its section's heading above it. */
+  private def headingFlags(shown: List[(ListChoice, Int)]): List[Boolean] =
+    shown
+      .scanLeft((Option.empty[String], false)) {
+        case ((previous, _), (choice, _)) =>
+          (choice.section, choice.section.isDefined && choice.section != previous)
+      }
+      .drop(1)
+      .map(_._2)
+
+  private def headingRows(heading: Boolean): Int = if heading then 1 else 0
 
   /** A command picker choice is a list row, as tall as a two-line row is on this surface when two-line; every other
     * choice keeps one row.

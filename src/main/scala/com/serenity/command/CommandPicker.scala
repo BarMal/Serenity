@@ -37,10 +37,20 @@ object CommandPicker:
     choicesFrom(runner.updateSearchTerm(term)(using registry), term)
 
   private def choicesFrom(found: CommandRunner, term: String): Vector[ListChoice] =
-    val choices = found.visibleItems.toVector.flatMap(choiceFor(found, term))
-    if found.underlineMatches && term.trim.nonEmpty then
-      choices.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
-    else choices
+    val listed = found.visibleItems.toVector.flatMap(choiceFor(found, term))
+    val matched =
+      if found.underlineMatches && term.trim.nonEmpty then
+        listed.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
+      else listed
+    if found.sectionHeadings then
+      grouped(matched.map(choice => choice.copy(section = Some(choice.action.category.label))))
+    else matched
+
+  /** Each section's choices together, keeping their ranked order, sections in the order of their best choice: the top
+    * choice stays first.
+    */
+  private def grouped(choices: Vector[ListChoice]): Vector[ListChoice] =
+    choices.map(_.section).distinct.flatMap(section => choices.filter(_.section == section))
 
   /** Whether the palette kept only its top commands or its top settings hits, so there may be more than it lists. */
   private def reachedCap(found: CommandRunner): Boolean =
@@ -83,9 +93,11 @@ object CommandPicker:
       case _: CommandSurfaceItem.OptionItem | _: CommandSurfaceItem.ToggleItem | _: CommandSurfaceItem.InputItem =>
         None
 
-  /** While searching, a command names its category ahead of its key, since results from every category are mixed. */
+  /** While searching, a command names its category ahead of its key, since results from every category are mixed --
+    * unless they are listed under section headings, which name it.
+    */
   private def searchedKey(runner: CommandRunner, term: String, command: Command): String =
-    (Option.when(term.nonEmpty)(command.category.label).toList ++ runner.bindingFor(command))
+    (Option.when(term.nonEmpty && !runner.sectionHeadings)(command.category.label).toList ++ runner.bindingFor(command))
       .mkString("  ")
 
   /** Picking a settings hit opens the settings view drilled to it, as the palette's Enter on that hit does. Its command

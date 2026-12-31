@@ -197,6 +197,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette_underline_matches"
     )(boolean)(_.surfaceConfig.paletteUnderlineMatches, (config, value) => config.withPaletteUnderlineMatches(value)),
     field(
+      "ui.palette.section_headings",
+      "palette.section_headings",
+      "palette.section.headings",
+      "palette_section_headings"
+    )(boolean)(_.surfaceConfig.paletteSectionHeadings, (config, value) => config.withPaletteSectionHeadings(value)),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
       "command.runner.cursor.peek.enabled",

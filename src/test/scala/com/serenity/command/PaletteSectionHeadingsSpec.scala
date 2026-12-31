@@ -11,8 +11,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** With `ui.palette.section_headings` on (the default), the command picker groups its results under a heading per
-  * section -- File, Edit, View, Project, Settings -- in the order of each section's best result, so the top result stays
-  * first. Off, it lists them exactly as today.
+  * section -- File, Edit, View, Project, Settings -- in the order of each section's best result, so the top result
+  * stays first. Off, it lists them exactly as today.
   */
 class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
 
@@ -31,15 +31,20 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   private val off = AppConfig.conventional.withPaletteSectionHeadings(false)
 
   "With headings off, the picker" should "list its results exactly as the palette ranks them" in {
-    val ranked = runner(off).updateSearchTerm("line").visibleItems.map(CommandRunnerSearch.itemLabel)
+    val searched = runner(off).updateSearchTerm("line")
+    val ranked = searched.visibleItems.collect {
+      case CommandSurfaceItem.CommandItem(command, _)    => command.label
+      case setting: CommandSurfaceItem.SettingSearchItem => setting.label
+      case group: CommandSurfaceItem.GroupItem => searched.settingsGroupBreadcrumbLabels(group.id).mkString(" > ")
+    }
 
-    choices(searched("line", off)).map(_.label) shouldBe ranked.toVector
-    choices(searched("line", off)).flatMap(_.section) shouldBe empty
+    choices(this.searched("line", off)).map(_.label) shouldBe ranked.toVector
+    choices(this.searched("line", off)).flatMap(_.section) shouldBe empty
   }
 
   "With headings on, the picker" should "keep each section's results together, sections in the order of their best" in {
-    val grouped  = choices(searched("line"))
-    val sections = grouped.map(_.section.getOrElse(fail("every choice has a section")))
+    val grouped   = choices(searched("line"))
+    val sections  = grouped.map(_.section.getOrElse(fail("every choice has a section")))
     val firstSeen = sections.distinct
 
     sections shouldBe firstSeen.flatMap(section => sections.filter(_ == section))
@@ -132,7 +137,9 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     val field  = ConfigRegistry.fields.find(_.key == "ui.palette.section_headings").getOrElse(fail("not registered"))
     val parsed = ConfigFactory.parseString(ConfigFileFormat.render(off))
 
-    field.readValue(AppConfig.conventional, parsed.getValue(field.key)).map(_.surfaceConfig.paletteSectionHeadings) shouldBe
+    field
+      .readValue(AppConfig.conventional, parsed.getValue(field.key))
+      .map(_.surfaceConfig.paletteSectionHeadings) shouldBe
       Some(false)
   }
 
@@ -147,7 +154,11 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   }
 
   private def cmd(name: String): Command =
-    Command.typed(name, name, CommandIntent.Session(SessionIntent.OpenNamedSession(com.serenity.session.SessionId(name))))
+    Command.typed(
+      name,
+      name,
+      CommandIntent.Session(SessionIntent.OpenNamedSession(com.serenity.session.SessionId(name)))
+    )
 
   private def choice(label: String, section: String): ListChoice =
     ListChoice(label, None, cmd(label), columns = true, section = Some(section))

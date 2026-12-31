@@ -444,6 +444,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("ui.settings.group_previews", "Preview a selected settings group's contents beneath it, dimmed"),
     field("ui.palette.result_count", "Count the palette's results at the end of its query while you type"),
     field("ui.palette.underline_matches", "Underline the letters of each palette result that your query matched"),
+    field("ui.palette.section_headings", "Group the palette's results under a heading for each section"),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "Hold or double-tap a bare modifier to peek the command runner near the cursor"
