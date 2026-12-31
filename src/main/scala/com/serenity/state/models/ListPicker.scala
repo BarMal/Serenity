@@ -75,7 +75,9 @@ final case class ListPicker(
     // Why the last pick was refused; cleared by the next move or edit.
     message: Option[String] = None,
     // Key hints shown under the choices; left out when nothing matched, as there is no row to act on.
-    footer: Option[String] = None
+    footer: Option[String] = None,
+    // Whether a non-empty query's row ends with how many choices it matched.
+    countResults: Boolean = false
 ):
   def selectedChoice: Option[ListChoice] = items.toOption.flatMap(_.selectedItem)
 

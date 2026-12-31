@@ -16,7 +16,8 @@ object CommandPicker:
       Title,
       com.serenity.ui.widget.Loadable.Loading(),
       query = Some(TextField()),
-      footer = Some(KeyHintVocabulary.browse("run", "close"))
+      footer = Some(KeyHintVocabulary.browse("run", "close")),
+      countResults = runner.resultCount
     )
       .withChoices(choices(runner, registry, ""), NoMatches)
       .copy(source = Some(PickerSource.Commands(runner, registry)))

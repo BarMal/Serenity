@@ -1,6 +1,7 @@
 package com.serenity
 
 import com.serenity.command.{Command, CommandIntent, CommandPicker, CommandRegistry, CommandRunner, SessionIntent}
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, ConfigFileFormat, ConfigRegistry}
 import com.serenity.session.SessionId
 import com.serenity.state.models.*
@@ -10,8 +11,8 @@ import com.typesafe.config.ConfigFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** While a query narrows a counting picker, the right end of its query row says how many results it matched, muted,
-  * and the query field stops short of it (`ui.palette.result_count`, on unless turned off).
+/** While a query narrows a counting picker, the right end of its query row says how many results it matched, muted, and
+  * the query field stops short of it (`ui.palette.result_count`, on unless turned off).
   */
 class PickerResultCountSpec extends AnyFlatSpec with Matchers:
 
