@@ -1,5 +1,7 @@
 package com.serenity.ui.sdl
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import com.serenity.input.PendingInput
 import com.serenity.keystroke.events.{
   MouseButton,
@@ -27,7 +29,7 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
 
   private val metrics   = CellMetrics(8, 16, 13)
   private val uiMetrics = CellMetrics(10, 20, 15)
-  private val settings  = SdlInputTranslation.Settings(() => metrics, () => uiMetrics, wheelScrollLines = 3)
+  private val settings  = SdlInputTranslation.Settings(() => metrics, () => uiMetrics, wheelScrollLines = () => 3)
 
   private def run(events: SdlEvent*): List[PendingInput] =
     events
@@ -126,6 +128,15 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
   it should "scroll a vertical wheel notch by the configured lines, up as negative lines" in {
     run(wheel(0f, 1f)) shouldBe ready(PendingInput.Ready(MouseWheel(2, 2, -3, Some(16), Some(32))))
     run(wheel(0f, -1f)) shouldBe ready(PendingInput.Ready(MouseWheel(2, 2, 3, Some(16), Some(32))))
+  }
+
+  it should "scroll by the wheel setting in force when the notch arrives, not when the translation was set up" in {
+    val lines = new AtomicInteger(3)
+    val live  = settings.copy(wheelScrollLines = () => lines.get())
+    lines.set(7)
+    val produced = SdlInputTranslation.step(SdlInputTranslation.State.initial, wheel(0f, -1f), live)._2
+
+    produced shouldBe ready(PendingInput.Ready(MouseWheel(2, 2, 7, Some(16), Some(32))))
   }
 
   it should "sum the fractions of a notch a trackpad reports until they make one" in {

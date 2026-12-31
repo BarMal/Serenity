@@ -419,6 +419,7 @@ object ConfigGenerators:
       groupPreviews <- Gen.oneOf(true, false)
       resultCount   <- Gen.oneOf(true, false)
       underline     <- Gen.oneOf(true, false)
+      headings      <- Gen.oneOf(true, false)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
@@ -482,6 +483,7 @@ object ConfigGenerators:
       settingsGroupPreviews = groupPreviews,
       paletteResultCount = resultCount,
       paletteUnderlineMatches = underline,
+      paletteSectionHeadings = headings,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

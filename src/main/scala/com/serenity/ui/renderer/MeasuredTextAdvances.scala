@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 
-import com.serenity.ui.layout.{BoundedRefCache, LayoutMemos, TextLayoutSnapshot}
+import com.serenity.ui.layout.{BoundedRefCache, LayoutMemos, TextLayoutSnapshot, UiRows}
 
 /** How far a string advances in a font, measured once and remembered.
   *
@@ -28,6 +28,9 @@ final class MeasuredTextAdvances private[serenity] (capacity: Int, memos: Layout
       cache.put(key, advance)
       advance
     }
+
+  /** The rows these advances are laid out in, measured by the same measurer. */
+  val rows: UiRows = UiRows(memos)
 
 object MeasuredTextAdvances:
 
