@@ -138,7 +138,7 @@ class PaneSizeFollowsLayoutSpec extends AnyFlatSpec with Matchers with ReleasesS
   "A pane" should "record its size for a document that has just been opened in it" in
     changing(Editor())(_.send(NewTab))
 
-  it should "record the row the tab strip gives back with one document left, and takes for a second" in {
+  it should "record the room the tab strip gives back with one document left, and takes for a second" in {
     val editor = Editor(AppConfig.default.withTabStrip(TabStripMode.Auto))
     editor.state.showsTabStrip shouldBe true
     val beside = editor.recorded.values.toList
@@ -152,9 +152,12 @@ class PaneSizeFollowsLayoutSpec extends AnyFlatSpec with Matchers with ReleasesS
       )
     )
     editor.state.showsTabStrip shouldBe false
-    editor.recorded.values.toList shouldBe beside.map((rows, columns) => (rows + 1, columns))
+    // The strip's own row and the gap below it, and the margin a window keeps only round docked chrome (#3343).
+    editor.recorded.values.toList shouldBe beside.map((rows, columns) => (rows + 4, columns + 2))
+    editor.recorded shouldBe editor.laidOut
     editor.send(NewTab)
     editor.recorded.values.toList shouldBe beside
+    editor.recorded shouldBe editor.laidOut
   }
 
   it should "record the prose column its document takes on becoming prose" in
