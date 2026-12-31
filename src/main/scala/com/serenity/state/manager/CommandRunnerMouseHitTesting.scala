@@ -89,7 +89,7 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner,
               node.frameRect,
               state.persisted.config.effectiveCommandRunnerItemGapRows,
-              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
+              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state),
               showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
             )
             .hitAt(col, row)
