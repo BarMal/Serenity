@@ -129,15 +129,21 @@ class SdlWindowChromeNativeSpec extends AnyFlatSpec with Matchers:
     refused.map(_.describe).mkString should include("SetWindowHitTest")
   }
 
-  "A window on a Wayland compositor" should "give its display, surface and toplevel, which an X server's does not" taggedAs SdlNativeTest in {
+  "A window on a Wayland compositor" should "give its display, surface and toplevel" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to open a window on")
     onWindow("wayland")((sdl, window) => sdl.waylandWindow(window)) should matchPattern {
       case Some(SdlChromeCalls.WaylandWindow(display, surface, toplevel))
           if display != 0L && surface != 0L && toplevel != 0L =>
     }
+  }
+
+  "A window on an X server" should "give no Wayland objects" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
     onWindow("x11")((sdl, window) => sdl.waylandWindow(window)) shouldBe None
   }
 
-  it should "find the libwayland-client SDL loaded, with the interfaces a seat of its own needs" taggedAs SdlNativeTest in {
+  "A window on a Wayland compositor" should "find the libwayland-client SDL loaded, with the interfaces a seat of its own needs" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to open a window on")
     onWindow("wayland")((_, _) =>
       SdlWayland.open(java.lang.foreign.Arena.global()).map(_.interfaceNames)
     ) shouldBe Right(List("wl_registry", "wl_seat", "wl_pointer"))
@@ -159,6 +165,11 @@ class SdlWindowChromeNativeSpec extends AnyFlatSpec with Matchers:
       .unsafeRunSync()
 
   it should "bind the compositor's seat beside SDL's, and let it go before the window; headless it has no pointer" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to open a window on")
     seatsOn("wayland") shouldBe Right(Some((1, false)))
+  }
+
+  "A borderless window on an X server" should "bind no seats of its own, as SDL moves it" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
     seatsOn("x11") shouldBe Right(None)
   }
