@@ -61,7 +61,7 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.dayStart,
       (config, value) => config.withDayStart(value)
     ),
-    field("document.day_start_idle_hours")(int.filtered(_ > 0))(
+    field("document.day_start_idle_hours")(int.atLeast(1))(
       _.documentConfig.dayStartIdleHours,
       (config, value) => config.withDayStartIdleHours(value)
     ),
