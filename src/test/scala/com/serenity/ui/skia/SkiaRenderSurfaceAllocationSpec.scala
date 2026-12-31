@@ -1,5 +1,7 @@
 package com.serenity.ui.skia
 
+import java.util.concurrent.atomic.AtomicReference
+
 import com.serenity.testkit.TestFontSpecs
 import com.serenity.text.AllocationProbe
 import com.serenity.ui.layout.CellMetrics
@@ -35,12 +37,12 @@ class SkiaRenderSurfaceAllocationSpec extends AnyFlatSpec with Matchers:
 
   "A run of narrow text drawn in the font's own spacing" should "ask no more of the heap than one drawn on the grid" in {
     val s = surface()
-    // Both draws go through the one wrapper, which hands the same closure on, so it counts the same on either side.
-    def through(spaced: Boolean)(draw: => Unit): Unit = if spaced then s.text.withFontSpacing(draw) else draw
-    def drawn(spaced: Boolean): Option[Long] =
-      AllocationProbe.allocatedBytes(through(spaced)(s.putString(1, 2, "hello world")))
-    val onGrid  = drawn(spaced = false)
-    val spacing = drawn(spaced = true)
+    // Spacing is switched on outside the probe, so both sides measure the one draw and nothing else: a wrapper counted
+    // on one side only differs by whether the JIT has removed its closure yet, which made this flaky (#3370).
+    def drawn(): Option[Long] = AllocationProbe.allocatedBytes(s.putString(1, 2, "hello world"))
+    val onGrid                = drawn()
+    val spacing               = AtomicReference(Option.empty[Long])
+    s.text.withFontSpacing(spacing.set(drawn()))
 
-    onGrid.zip(spacing).foreach((grid, spaced) => spaced should be <= grid)
+    onGrid.zip(spacing.get()).foreach((grid, spaced) => spaced should be <= grid)
   }
