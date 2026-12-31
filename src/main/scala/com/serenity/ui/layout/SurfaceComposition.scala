@@ -73,7 +73,9 @@ final case class SurfacePaintBox(
     action: Option[SurfaceAction] = None,
     // Set for a frame only, on the box whose text holds what an input method is composing (#2349).
     preedit: Option[ShownPreedit] = None,
-    dividerAbove: Boolean = false
+    dividerAbove: Boolean = false,
+    // Drawn in bold, as a list's section heading is, so it reads as a heading rather than a line of the row above.
+    bold: Boolean = false
 )
 
 /** One semantic pointer target emitted from the same box used for painting. */

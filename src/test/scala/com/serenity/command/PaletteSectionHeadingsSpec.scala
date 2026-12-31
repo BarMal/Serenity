@@ -99,6 +99,29 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     choices(searched("save", off)).find(_.label == "Save").flatMap(_.hint) shouldBe Some("File  ctrl+s")
   }
 
+  "Before anything is typed, the picker" should "list its sections in the menu bar's order, Settings last" in {
+    val sections = choices(searched("")).flatMap(_.section).distinct
+    val order    = List("File", "Edit", "View", "Project", "Settings")
+
+    sections shouldBe order.filter(sections.contains)
+    sections.lastOption shouldBe Some("Settings")
+  }
+
+  it should "lead with up to five recent commands under Recent, most recent first, listed once" in {
+    val used = registry.getAllCommands.filter(_.category != CommandCategory.Settings).take(6)
+    val usage = used.zipWithIndex.map((command, generation) => CommandId(command.name) -> (generation + 1)).toMap
+    val opened = CommandPicker.opened(runner(AppConfig.conventional).copy(commandUsage = usage), registry)
+    val listed = choices(opened)
+    val recent = listed.takeWhile(_.section.contains(CommandPicker.Recent))
+
+    recent.map(_.action.name) shouldBe used.reverse.take(5).map(_.name).toVector
+    listed.drop(recent.size).map(_.action.name) should contain noElementsOf recent.map(_.action.name)
+  }
+
+  it should "have no Recent section without history" in {
+    choices(searched("")).flatMap(_.section) should not contain CommandPicker.Recent
+  }
+
   "The picker's composition" should "put a muted, unselectable heading above each section's first shown result" in {
     val picker = ListPicker
       .of(

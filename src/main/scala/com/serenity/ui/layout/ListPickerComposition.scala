@@ -67,7 +67,9 @@ object ListPickerComposition:
             val listParts = Option.when(choice.columns)(partsOf(choice))
             // A heading sits on the row just above its choice; any further room above it is air.
             val headingBox = choice.section.filter(_ => above > 0).map { section =>
-              ModalSurfaceComposition.textBox(section, rowAt(bounds, choiceTop - 1 - lift), tone = OverlayTone.Muted)
+              ModalSurfaceComposition
+                .textBox(section, rowAt(bounds, choiceTop - 1 - lift), tone = OverlayTone.Muted)
+                .copy(kind = SurfacePaintKind.Heading, bold = true)
             }
             headingBox.toList :+ ModalSurfaceComposition.textBox(
               rowText(choice),

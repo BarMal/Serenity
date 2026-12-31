@@ -1,7 +1,7 @@
 package com.serenity.ui.tui
 
 import com.serenity.CommandPaletteProbe
-import com.serenity.command.CommandPicker
+import com.serenity.command.{CommandCategory, CommandPicker}
 
 import TuiScenarios.*
 
@@ -53,9 +53,13 @@ class TuiCommandPaletteSpec extends TuiSpec:
         screen.containsText("Toggle Line") shouldBe true
       }
     yield
-      // Filtering must actually reduce what is offered, not merely reorder it.
-      val listedBefore = all.rowsContaining("•").size + all.paintedRows.size
-      some.paintedRows.size should be <= listedBefore
+      // Filtering must actually reduce what is offered, not merely reorder it. Section headings are not offered, and
+      // a query can open more sections than the full list's first page does, so their rows are left out of both counts.
+      // The terminal frame carries only text, so a heading row is one whose text, inside the frame's border, is exactly
+      // a section name.
+      def offeredRows(screen: TuiScreen): Int = screen.paintedRows.count((_, line) => !isSectionHeading(line))
+      val listedBefore = all.rowsContaining("•").size + offeredRows(all)
+      offeredRows(some) should be <= listedBefore
   }
 
   it should "leave the document underneath untouched while it filters" in
@@ -161,3 +165,9 @@ class TuiCommandPaletteSpec extends TuiSpec:
     yield ()
   }
 end TuiCommandPaletteSpec
+
+  private val SectionNames: Set[String] =
+    CommandCategory.values.map(_.label).toSet + CommandPicker.OtherMatches
+
+  private def isSectionHeading(line: String): Boolean =
+    SectionNames.contains(line.filterNot("│┃║|".contains(_)).trim)
