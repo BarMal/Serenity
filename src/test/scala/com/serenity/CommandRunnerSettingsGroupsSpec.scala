@@ -330,7 +330,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-editor.comments"                    -> "Floating",
       "setting-editor.syntax_highlighting"         -> "Off",
       "setting-editor.unhighlighted_code"          -> "Plain",
-      "setting-editor.clipboard.primary_selection" -> "On"
+      "setting-editor.clipboard.primary_selection" -> "On",
+      "setting-editor.line_number_divider"         -> "None"
     )
     options.flatMap(_.selectedIntent) shouldBe List(
       CommandIntent.Settings(SettingsIntent.TextDisplay(TextDisplayIntent.SetLineNumbers(false))),
@@ -350,7 +351,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       CommandIntent.Settings(SettingsIntent.Registered("editor.comments", "floating")),
       CommandIntent.Settings(SettingsIntent.Registered("editor.syntax_highlighting", "false")),
       CommandIntent.Settings(SettingsIntent.Registered("editor.unhighlighted_code", "plain")),
-      CommandIntent.Settings(SettingsIntent.Registered("editor.clipboard.primary_selection", "true"))
+      CommandIntent.Settings(SettingsIntent.Registered("editor.clipboard.primary_selection", "true")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.line_number_divider", "none"))
     )
   }
 

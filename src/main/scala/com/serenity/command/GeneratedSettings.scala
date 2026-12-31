@@ -51,13 +51,17 @@ private[command] object GeneratedSettings:
       setting("editor.comments", "Document Comments"),
       setting("editor.syntax_highlighting", "Syntax Highlighting"),
       setting("editor.unhighlighted_code", "Code Without Highlighting"),
-      setting("editor.clipboard.primary_selection", "Middle-Click Paste")
+      setting("editor.clipboard.primary_selection", "Middle-Click Paste"),
+      setting("editor.line_number_divider", "Line Number Divider")
     ),
     "settings-document-defaults" -> List(
       setting("editor.smart_punctuation", "Smart Punctuation"),
       setting("document.drop_cap_gap", "Drop Cap Gap"),
       setting("document.drop_cap_colour", "Drop Cap Colour"),
-      setting("document.chapter_ghosts", "Chapter Ghosts")
+      setting("document.chapter_ghosts", "Chapter Ghosts"),
+      setting("document.words_today", "Words Today Count"),
+      setting("document.day_start", "Writing Day Starts"),
+      setting("document.day_start_idle_hours", "Hours Away Before a New Day")
     ),
     "settings-navigation" -> List(setting("document.comment_author", "Comment Author")),
     "settings-status-line" -> List(

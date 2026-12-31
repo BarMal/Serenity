@@ -241,7 +241,8 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "setting-editor.comments",
         "setting-editor.syntax_highlighting",
         "setting-editor.unhighlighted_code",
-        "setting-editor.clipboard.primary_selection"
+        "setting-editor.clipboard.primary_selection",
+        "setting-editor.line_number_divider"
       )
     )
   }
