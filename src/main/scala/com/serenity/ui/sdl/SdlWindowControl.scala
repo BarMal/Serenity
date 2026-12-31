@@ -133,6 +133,11 @@ final class SdlWindowControl private[sdl] (
 
   def isMaximized: Boolean = maximized.get()
 
+  override def minimizeWindow(): Unit = commands.minimize()
+
+  // As SDL last said: a request it has not answered yet is asked again rather than undone.
+  override def toggleMaximizedWindow(): Unit = if isMaximized then commands.restore() else commands.maximize()
+
   override def requestFullScreen(request: FullScreenRequest): Unit =
     val now = fullScreen.get()
     if request.wantsFullScreen(now) != now then commands.setFullScreen(!now)

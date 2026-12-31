@@ -143,6 +143,9 @@ enum ViewIntent:
   /** Puts the window into borderless full screen, or takes it out (#1999). */
   case ToggleFullScreen
 
+  /** Minimises the window, or maximises or restores it, as its title bar's controls do (#2380). */
+  case MinimizeWindow, ToggleMaximizeWindow
+
   /** Shows the note for the chapter the cursor is in beside the manuscript, creating it the first time. */
   case OpenChapterNote, OpenKeywordNote
 

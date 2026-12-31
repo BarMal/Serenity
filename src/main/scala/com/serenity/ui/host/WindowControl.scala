@@ -53,6 +53,12 @@ trait WindowControl:
   /** Whether the window fills its display in full screen now, however it got there. */
   def isFullScreen: Boolean = false
 
+  /** Minimises the window; a window without the means ignores it. */
+  def minimizeWindow(): Unit = ()
+
+  /** Maximises the window, or restores it if it is maximised; a window without the means ignores it. */
+  def toggleMaximizedWindow(): Unit = ()
+
   def currentPreferredWindowSize: PreferredWindowSize
   def resizeToPreferred(size: PreferredWindowSize): Unit
 

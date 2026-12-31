@@ -395,6 +395,15 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.commands.asked shouldBe empty
   }
 
+  it should "be minimised through SDL, and maximised or restored as it is now" in {
+    val window = harness
+    window.control.minimizeWindow()
+    window.control.toggleMaximizedWindow()
+    settled(window.report(SdlEvent.WindowKind.Maximized, 0, 0))
+    window.control.toggleMaximizedWindow()
+    window.commands.asked shouldBe Vector(Asked.Minimize, Asked.Maximize, Asked.Restore)
+  }
+
   "An SDL window's full screen" should "be asked of SDL from a windowed window, on Enter or on Toggle" in
     List(FullScreenRequest.Enter, FullScreenRequest.Toggle).foreach { request =>
       val window = harness

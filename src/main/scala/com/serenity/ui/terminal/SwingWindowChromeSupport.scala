@@ -25,6 +25,8 @@ import com.serenity.ui.theme.Theme
   */
 private[terminal] trait SwingWindowChromeSupport:
 
+  private[serenity] val WindowTitle: String = "Serenity"
+
   final case class ChromeMetrics(
       titleBarHeight: Int,
       buttonWidth: Int,

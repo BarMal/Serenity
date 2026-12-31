@@ -36,7 +36,8 @@ final private[manager] class StateManagerPanelEffects(
     switchToPinnedPanel: PanelTarget => IO[Unit],
     resizePinnedPanel: (PanelTarget, Int) => IO[Unit],
     showModal: Modal => IO[Unit],
-    requestFullScreen: FullScreenRequest => IO[Unit]
+    requestFullScreen: FullScreenRequest => IO[Unit],
+    windowFrame: WindowFrame = WindowFrame.none
 )(using com.serenity.rope.Balance):
 
   /** Floor for command/keyboard panel resize (issue #1310) -- prevents a panel from shrinking to zero or negative
@@ -83,6 +84,8 @@ final private[manager] class StateManagerPanelEffects(
         toggleMaximisePanel(state)
       case ViewIntent.ToggleFullScreen =>
         requestFullScreen(FullScreenRequest.Toggle)
+      case ViewIntent.MinimizeWindow       => windowFrame.minimize
+      case ViewIntent.ToggleMaximizeWindow => windowFrame.toggleMaximize
       case ViewIntent.FocusInDirection(direction) =>
         commitApp(DirectionalFocus.moved(_, direction))
       case ViewIntent.OpenMarkdownPreview =>

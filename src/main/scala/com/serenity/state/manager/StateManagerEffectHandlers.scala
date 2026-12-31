@@ -132,7 +132,8 @@ final private[manager] class StateManagerEffectHandlers(
     switchToPinnedPanel,
     resizePinnedPanel,
     showModal,
-    windowFullScreen.request
+    windowFullScreen.request,
+    windowFrame
   )
 
   private val externalChangeEffects = new StateManagerExternalChangeEffects(

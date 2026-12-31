@@ -266,6 +266,7 @@ object StateManager:
     sessionDecodes: SessionDecodes = SessionDecodes(),
     urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
     fullScreen: WindowFullScreen = WindowFullScreen.none,
+    frame: WindowFrame = WindowFrame.none,
     // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
     // When each typed key is stamped, for undo grouping and the typing quiet window; a spec can drive it by hand.
@@ -325,6 +326,7 @@ object StateManager:
         sessionDecodes = sessionDecodes,
         urlOpener = urlOpener,
         windowFullScreen = fullScreen,
+        windowFrame = frame,
         versionKeeper = versionKeeper,
         delayClock = delayClock,
         keyClock = keyClock
@@ -448,6 +450,7 @@ object StateManager:
       runtime.configOnDisk,
       runtime.urlOpener,
       runtime.windowFullScreen,
+      runtime.windowFrame,
       runtime.versionKeeper,
       runtime.keyClock
     )

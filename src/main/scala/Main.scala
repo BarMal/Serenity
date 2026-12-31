@@ -29,7 +29,7 @@ import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
-import com.serenity.state.manager.WindowFullScreen
+import com.serenity.state.manager.{WindowFrame, WindowFullScreen}
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
@@ -574,7 +574,8 @@ object Main extends IOApp:
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
                       sessionDecodes = sessionDecodes,
-                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen)
+                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen),
+                      frame = WindowFrame.of(host.control.minimizeWindow, host.control.toggleMaximizedWindow)
                     )
                   ),
                   awaitExternalQuit =
