@@ -1,0 +1,234 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../skiko/0.158.0-dngfree.1/skiko-0.158.0-dngfree.1.module",
+    "group": "io.github.barmal",
+    "module": "skiko",
+    "version": "0.158.0-dngfree.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.5.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "awtApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencyConstraints": [
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-macos-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-macos-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-linux-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-linux-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-windows-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-windows-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "skiko-awt-0.158.0-dngfree.1.jar",
+          "url": "skiko-awt-0.158.0-dngfree.1.jar",
+          "size": 919429,
+          "sha512": "8f276c680de1191fa461f1081312eecd6bb7c91fe2f09e0435807a545001532e307ec22ea35841eb14feb8a96f5dfe31a95685a6c9c75c1c13fb885e1b359595",
+          "sha256": "a6e567651cdb24aa8b9b00bce8261514f6ab65b916d247e8657d92c222ee7f49",
+          "sha1": "5972a8ecbc58c74257021576720c1ab6c721eefc",
+          "md5": "d9e4e52e4e1dcf1542b4ef7554aff10d"
+        }
+      ]
+    },
+    {
+      "name": "awtRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.runtime",
+          "module": "jbr-api",
+          "version": {
+            "requires": "1.5.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib"
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core-jvm",
+          "version": {
+            "requires": "1.8.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.8.0"
+          }
+        }
+      ],
+      "dependencyConstraints": [
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-macos-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-macos-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-linux-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-linux-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-windows-x64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "io.github.barmal",
+          "module": "skiko-awt-runtime-windows-arm64",
+          "version": {
+            "strictly": "0.158.0-dngfree.1",
+            "requires": "0.158.0-dngfree.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "skiko-awt-0.158.0-dngfree.1.jar",
+          "url": "skiko-awt-0.158.0-dngfree.1.jar",
+          "size": 919429,
+          "sha512": "8f276c680de1191fa461f1081312eecd6bb7c91fe2f09e0435807a545001532e307ec22ea35841eb14feb8a96f5dfe31a95685a6c9c75c1c13fb885e1b359595",
+          "sha256": "a6e567651cdb24aa8b9b00bce8261514f6ab65b916d247e8657d92c222ee7f49",
+          "sha1": "5972a8ecbc58c74257021576720c1ab6c721eefc",
+          "md5": "d9e4e52e4e1dcf1542b4ef7554aff10d"
+        }
+      ]
+    },
+    {
+      "name": "awtSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "skiko-awt-0.158.0-dngfree.1-sources.jar",
+          "url": "skiko-awt-0.158.0-dngfree.1-sources.jar",
+          "size": 287764,
+          "sha512": "a1d415a79a11a6acd491fc2a1da4d080029d2cb88cff3c9b182110defb7d58f645ee67a8b2b7b9e6a0dcf2ab9225d0d3cb1ccb62d283a615d3ef7ac431988322",
+          "sha256": "321ea9c895a1c378c244f95bd86901c7f599bab39c9e17950a3da0be615ad5cf",
+          "sha1": "62f3da2003522efbbc235bee8bcb8f6bc5885950",
+          "md5": "db43956676eba070d642620c6dba4ba7"
+        }
+      ]
+    }
+  ]
+}
