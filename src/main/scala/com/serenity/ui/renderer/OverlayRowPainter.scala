@@ -182,10 +182,11 @@ private[renderer] object OverlayRowPainter:
                 font
               )
           else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
+            val yPx = pixelY.getOrElse(cellMetrics.toPixelY(y))
             renderMeasuredPlainRow(
               surface,
               indentedX,
-              pixelY.getOrElse(cellMetrics.toPixelY(y)),
+              yPx,
               indentedWidth,
               glyphs.plainText,
               font,
@@ -193,7 +194,31 @@ private[renderer] object OverlayRowPainter:
               advances,
               rowRightXPx
             )
-          else CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
+            glyphs.ghost.foreach { rest =>
+              val startPx = cellMetrics.toPixelX(indentedX) + advances.advanceOf(glyphs.plainText, font)
+              val shown   = ListRowLayout.fit(rest, rowRightXPx - startPx, advances.advanceOf(_, font).toDouble)
+              if shown.nonEmpty then
+                surface.setForegroundColor(theme.muted)
+                surface.text.drawRunPx(
+                  startPx.toFloat,
+                  yPx,
+                  advances.advanceOf(shown, font),
+                  cellMetrics.lineHeight,
+                  cellMetrics.ascent,
+                  shown
+                )
+                surface.setForegroundColor(rowForeground)
+            }
+          else
+            CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
+            glyphs.ghost.foreach { rest =>
+              val typed = CellWrapping.cellsOf(glyphs.plainText)
+              val shown = ListRowLayout.fit(rest, (indentedWidth - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
+              if shown.nonEmpty then
+                surface.setForegroundColor(theme.muted)
+                CharacterRenderer.renderStringPlain(surface, indentedX + typed, y, shown)
+                surface.setForegroundColor(rowForeground)
+            }
         case OverlayRowLayout.Distributed =>
           OverlaySegmentRowRenderer.renderDistributedRow(
             surface,
@@ -437,6 +462,7 @@ private[renderer] object OverlayRowPainter:
           plainText = visibleText,
           cursorColumn = row.cursorColumn.map(_ - scrollOffset).filter(_ >= 0),
           preedit = row.preedit.map(_.shifted(-scrollOffset)),
+          ghost = None,
           segments = Nil,
           layout = OverlayRowLayout.Plain
         ),

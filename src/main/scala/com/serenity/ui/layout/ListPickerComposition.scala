@@ -120,12 +120,13 @@ object ListPickerComposition:
     measure: TextMeasure
   ): List[SurfacePaintBox] =
     val row = ModalSurfaceComposition.rowRect(bounds, 1)
-    resultCount(picker).fold(queryBox(field, row) :: completionBox(picker, field, row).toList) { text =>
+    resultCount(picker).fold(List(queryBox(picker, field, row))) { text =>
       val cells     = cellsOf(text, measure)
       val count     = row.copy(x = row.right - cells, width = cells.toDouble)
       val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
       val fieldRect = row.copy(width = math.max(0.0, row.width - cells - 1))
-      List(queryBox(field, fieldRect)) ++ completionBox(picker, field, fieldRect) ++ List(
+      List(
+        queryBox(picker, field, fieldRect),
         ModalSurfaceComposition.textBox(
           text,
           count,
@@ -138,20 +139,6 @@ object ListPickerComposition:
         )
       )
     }
-
-  /** The completion's untyped rest, muted, over the query field: the painter starts it where the typed text ends, as
-    * only it measures that text in the face it is drawn in.
-    */
-  private def completionBox(
-    picker: ListPicker,
-    field: TextField,
-    fieldRect: LogicalPixelRect
-  ): Option[SurfacePaintBox] =
-    picker.completion.map(label =>
-      ModalSurfaceComposition
-        .textBox(label.drop(field.text.length), fieldRect, tone = OverlayTone.Muted)
-        .copy(ghostAfter = Some(field.text))
-    )
 
   private def resultCount(picker: ListPicker): Option[String] =
     picker.items.toOption
@@ -195,13 +182,14 @@ object ListPickerComposition:
     picker.footer.filter(_ => picker.items.toOption.exists(_.items.nonEmpty))
 
   /** Label-less, and outside the hit regions: a click anywhere in the picker already leaves typing going here. */
-  private def queryBox(field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
+  private def queryBox(picker: ListPicker, field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(
       SurfacePaintKind.TextInput,
       rect,
       text = Some(field.text),
       semanticLabel = Some(field.text),
-      cursorOffset = Some(field.caret)
+      cursorOffset = Some(field.caret),
+      completion = picker.completion.map(_.drop(field.text.length))
     )
 
   /** The rows under the choices: a refusal reason, then the key hints. */

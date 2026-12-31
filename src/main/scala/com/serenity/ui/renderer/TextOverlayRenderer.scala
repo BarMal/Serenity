@@ -250,77 +250,47 @@ object TextOverlayRenderer:
     // The new-tab box paints last: a tab's close box is shifted right by the text inset, and its background reaches
     // over the cells beside it, which would wipe out half of the glyph.
     val (newTabBoxes, otherBoxes) = composition.paintBoxes.partition(isNewTab)
-    (otherBoxes ++ newTabBoxes).flatMap(placedGhost(_, surface, font, cellMetrics, advances, textInsetPx)).foreach {
-      (box, boxInsetPx) =>
-        box.text.foreach { text =>
-          val rect  = box.rect
-          val x     = math.round(rect.x).toInt
-          val y     = math.round(rect.y).toInt
-          val width = math.round(rect.width).toInt
-          val row   = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
-          def paint(): Unit = OverlayRowPainter.renderRow(
-            surface,
-            x,
-            y,
-            width,
-            row,
-            theme,
-            cursorVisible,
-            defaultForeground = Some(fg),
-            defaultBackground = Some(bg),
-            font = font,
-            cellMetrics = cellMetrics,
-            advances = advances,
-            // Shifted right by the inset, the new-tab glyph at the strip's last cell would run off the strip, and an
-            // inactive tab's `x`, which takes that tab's last padding cell, would run past the tab into the gap.
-            textInsetPx = if isNewTab(box) || isPaddingCellClose(box) then 0.0 else boxInsetPx,
-            // `rect.y` may carry a fractional row offset (a sub-row `itemGapRows` gap) that `y` above already rounded
-            // away -- pixel positioning must come from the box's own exact offset, not from that rounded cell row, or a
-            // fractional gap renders as no gap at all.
-            pixelY = Some(math.round(rect.y * cellMetrics.lineHeight).toInt),
-            pixelHeight = Some(math.max(1, math.round(rect.height).toInt) * cellMetrics.lineHeight)
-          )
-          if box.bold then surface.enableStyle(TextStyle.bold)
-          if box.selected && highlightRadiusPx > 0 && isCloseBox(box) then
-            // The active tab's close box fills a square, which would poke out past the pill's rounded right corners.
-            val tabEnd = RoundedCorners(topLeft = false, topRight = true, bottomRight = true, bottomLeft = false)
-            surface.panelOutlines.fold(paint())(
-              _.withRoundRectClip(x, y, width + TabBarSurfaceComposition.PaddingCells, 1, tabEnd, highlightRadiusPx)(
-                paint()
-              )
-            )
-          else paint()
-          if box.bold then surface.disableStyle(TextStyle.bold)
-        }
-    }
-
-  /** `box` and the inset its text is drawn at. An inline completion's rest starts where the typed text it follows ends
-    * -- measured on a surface that measures text, in whole cells on one that does not -- and is cut with an ellipsis at
-    * the box's edge; None when no room is left for it.
-    */
-  private def placedGhost(
-    box: SurfacePaintBox,
-    surface: RenderSurface,
-    font: FontSpec,
-    cellMetrics: CellMetrics,
-    advances: MeasuredTextAdvances,
-    textInsetPx: Double
-  ): Option[(SurfacePaintBox, Double)] =
-    box.ghostAfter.fold(Some(box -> textInsetPx)) { typed =>
-      val rest = box.text.getOrElse("")
-      if surface.text.measuresText then
-        val measure = (text: String) => advances.advanceOf(text, font).toDouble
-        val insetPx = textInsetPx + measure(typed)
-        val roomPx  = box.rect.width * cellMetrics.charWidth - insetPx - textInsetPx
-        val fitted  = ListRowLayout.fit(rest, roomPx, measure)
-        Option.when(fitted.nonEmpty)(box.copy(text = Some(fitted)) -> insetPx)
-      else
-        val typedCells = CellWrapping.cellsOf(typed).toDouble
-        val room       = box.rect.width - typedCells
-        val fitted     = ListRowLayout.fit(rest, room, CellWrapping.cellsOf(_).toDouble)
-        Option.when(fitted.nonEmpty)(
-          box.copy(text = Some(fitted), rect = box.rect.copy(x = box.rect.x + typedCells, width = room)) -> textInsetPx
+    (otherBoxes ++ newTabBoxes).foreach { box =>
+      box.text.foreach { text =>
+        val rect  = box.rect
+        val x     = math.round(rect.x).toInt
+        val y     = math.round(rect.y).toInt
+        val width = math.round(rect.width).toInt
+        val row   = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+        def paint(): Unit = OverlayRowPainter.renderRow(
+          surface,
+          x,
+          y,
+          width,
+          row,
+          theme,
+          cursorVisible,
+          defaultForeground = Some(fg),
+          defaultBackground = Some(bg),
+          font = font,
+          cellMetrics = cellMetrics,
+          advances = advances,
+          // Shifted right by the inset, the new-tab glyph at the strip's last cell would run off the strip, and an
+          // inactive tab's `x`, which takes that tab's last padding cell, would run past the tab into the gap.
+          textInsetPx = if isNewTab(box) || isPaddingCellClose(box) then 0.0 else textInsetPx,
+          // `rect.y` may carry a fractional row offset (a sub-row `itemGapRows` gap) that `y` above already rounded
+          // away -- pixel positioning must come from the box's own exact offset, not from that rounded cell row, or a
+          // fractional gap renders as no gap at all.
+          pixelY = Some(math.round(rect.y * cellMetrics.lineHeight).toInt),
+          pixelHeight = Some(math.max(1, math.round(rect.height).toInt) * cellMetrics.lineHeight)
         )
+        if box.bold then surface.enableStyle(TextStyle.bold)
+        if box.selected && highlightRadiusPx > 0 && isCloseBox(box) then
+          // The active tab's close box fills a square, which would poke out past the pill's rounded right corners.
+          val tabEnd = RoundedCorners(topLeft = false, topRight = true, bottomRight = true, bottomLeft = false)
+          surface.panelOutlines.fold(paint())(
+            _.withRoundRectClip(x, y, width + TabBarSurfaceComposition.PaddingCells, 1, tabEnd, highlightRadiusPx)(
+              paint()
+            )
+          )
+        else paint()
+        if box.bold then surface.disableStyle(TextStyle.bold)
+      }
     }
 
   private def isCloseBox(box: SurfacePaintBox): Boolean =
@@ -351,6 +321,7 @@ object TextOverlayRenderer:
       selected = box.selected,
       cursorColumn = box.cursorOffset,
       preedit = box.preedit,
+      ghost = box.completion,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
       layout =

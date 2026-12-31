@@ -76,12 +76,11 @@ final case class SurfacePaintBox(
     dividerAbove: Boolean = false,
     // Drawn in bold, as a list's section heading is, so it reads as a heading rather than a line of the row above.
     bold: Boolean = false,
-    // The typed text an inline completion's untyped rest follows: the painter starts the rest where that text ends,
-    // measured in the face it is drawn in, and cuts it with an ellipsis at the box's edge. Not part of the field's
-    // text, so it is left out of what the field says it holds and gives way to input-method text being composed.
-    ghostAfter: Option[String] = None
-):
-  def ghost: Boolean = ghostAfter.isDefined
+    // An inline completion's untyped rest, which the painter draws muted right after this box's text and cuts with an
+    // ellipsis at its edge. Not part of the field's text, so it is left out of what the field says it holds, and it
+    // gives way to input-method text being composed.
+    completion: Option[String] = None
+)
 
 /** One semantic pointer target emitted from the same box used for painting. */
 final case class SurfaceHitRegion(
