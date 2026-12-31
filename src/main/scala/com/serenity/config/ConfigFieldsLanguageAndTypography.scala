@@ -18,7 +18,9 @@ private[config] object ConfigFieldsLanguageAndTypography:
       _.languageToolsConfig.syntaxHighlightingEnabled,
       (config, value) => config.withSyntaxHighlighting(value)
     ),
-    field("editor.unhighlighted_code")(enumerated(UnhighlightedCode.fromConfigKey, _.configKey))(
+    field("editor.unhighlighted_code")(
+      enumerated(UnhighlightedCode.values, UnhighlightedCode.fromConfigKey, _.configKey)
+    )(
       _.languageToolsConfig.unhighlightedCode,
       (config, value) => config.withUnhighlightedCode(value)
     ),
@@ -30,16 +32,16 @@ private[config] object ConfigFieldsLanguageAndTypography:
       _.largeFiles.optimizations,
       (config, value) => config.withLargeFilePolicy(config.largeFiles.copy(optimizations = value))
     ),
-    field("editor.large_file.warn_above_chars")(int.filtered(_ >= 1))(
+    field("editor.large_file.warn_above_chars")(int.atLeast(1))(
       _.largeFiles.warnAboveChars,
       (config, value) => config.withLargeFilePolicy(config.largeFiles.copy(warnAboveChars = value))
     ),
-    field("editor.large_file.tooling_off_above_chars")(int.filtered(_ >= 1))(
+    field("editor.large_file.tooling_off_above_chars")(int.atLeast(1))(
       _.largeFiles.toolingOffAboveChars,
       (config, value) => config.withLargeFilePolicy(config.largeFiles.copy(toolingOffAboveChars = value))
     ),
     field("editor.tab_size")(
-      int.filtered(size => size >= IndentationSettings.MinTabSize && size <= IndentationSettings.MaxTabSize)
+      int.between(IndentationSettings.MinTabSize, IndentationSettings.MaxTabSize)
     )(
       _.indentation.tabSize,
       (config, value) => config.withIndentation(config.indentation.copy(tabSize = value))
@@ -106,9 +108,7 @@ private[config] object ConfigFieldsLanguageAndTypography:
       (config, value) => config.withFontConfig(config.editorConfig.fontConfig.copy(textScaleMode = value))
     ),
     field("typography.scale.factor", "font.text_scale", "font.text.scale", "font_text_scale")(
-      double.filtered(scale =>
-        scale >= FontLoader.FontConfig.MinTextScale && scale <= FontLoader.FontConfig.MaxTextScale
-      )
+      double.between(FontLoader.FontConfig.MinTextScale, FontLoader.FontConfig.MaxTextScale)
     )(
       _.editorConfig.fontConfig.textScaleMultiplier,
       (config, value) => config.withFontConfig(config.editorConfig.fontConfig.copy(textScaleMultiplier = value))

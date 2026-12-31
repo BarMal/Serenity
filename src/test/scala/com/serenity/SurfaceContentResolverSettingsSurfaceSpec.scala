@@ -87,7 +87,8 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
     val header = resolved.header.getOrElse(fail("Expected breadcrumb header"))
     header.plainText shouldBe "Settings > UI Presets > Edit Preset: Writing"
     header.segments.map(_.text) shouldBe List("Settings >", "UI Presets >", "Edit Preset: Writing")
-    header.segments.map(_.selected) shouldBe List(true, true, false)
+    header.segments.map(_.selected) shouldBe List(false, false, false)
+    header.segments.map(_.tone) shouldBe List(OverlayTone.Muted, OverlayTone.Muted, OverlayTone.Normal)
   }
 
   /** Bug: selecting a settings-root group whose expand-in-place preview (`groupPreviewRows`, capped at

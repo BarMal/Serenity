@@ -36,7 +36,7 @@ private[config] object ConfigFieldSyntax:
     given io.circe.Encoder[RenderColor] = io.circe.Encoder.encodeString.contramap(colorToHex)
     given io.circe.Decoder[RenderColor] =
       io.circe.Decoder.decodeString.emap(text => colorFromHex(text).toRight(s"Not a colour: $text"))
-    FieldCodec.of(colorFromHex, value => HoconValue.string(colorToHex(value)))
+    FieldCodec.of(SettingKind.Colour(), colorFromHex, value => HoconValue.string(colorToHex(value)))
 
   /** The segment list, which also accepts the older single-word presets (`minimal`, `detailed`) it replaced. */
   private[config] val statusSegments: FieldCodec[List[StatusSegment]] =
@@ -51,10 +51,14 @@ private[config] object ConfigFieldSyntax:
             .toRight(s"Unknown status segment: $key")
         )
       )
-    FieldCodec.of(StatusSegment.parseList, segments => HoconValue.string(StatusSegment.renderList(segments)))
+    FieldCodec.of(
+      SettingKind.Several(StatusSegment.values.toList.map(_.configKey)),
+      StatusSegment.parseList,
+      segments => HoconValue.string(StatusSegment.renderList(segments))
+    )
 
   private[config] val fontSize: FieldCodec[Float] =
-    FieldCodec.of(text => text.trim.toFloatOption.map(size => size.max(8.0f).min(48.0f)), HoconValue.number)
+    float.mapped(FontSizes.clamp, size => size).bounded(FontSizes.Min, FontSizes.Max)
 
   /** The sizes the last size change replaced, as `prose, code, ui`; `off` when there is nothing to undo. */
   private[config] val previousFontSizes: FieldCodec[Option[FontSizes]] =
@@ -66,6 +70,7 @@ private[config] object ConfigFieldSyntax:
       )
     FieldCodec
       .of(
+        SettingKind.Text(Some("three sizes, as prose, code, ui, or off")),
         text => if parseBoolean(text).contains(false) then Some(None) else FontSizes.parse(text).map(Some.apply),
         sizes => HoconValue.string(sizes.fold("off")(FontSizes.render))
       )
@@ -73,6 +78,7 @@ private[config] object ConfigFieldSyntax:
 
   private[config] val textScaleMode: FieldCodec[TextScaleMode] =
     enumerated(
+      TextScaleMode.values,
       text =>
         text.toLowerCase(Locale.ROOT) match
           case "auto" | "off" | "none" | "disabled" => Some(TextScaleMode.Auto)
@@ -87,6 +93,7 @@ private[config] object ConfigFieldSyntax:
     given io.circe.Encoder[Gutter] = Gutter.fieldEncoder
     given io.circe.Decoder[Gutter] = Gutter.fieldDecoder(allowAuto, allowCh)
     FieldCodec.of(
+      SettingKind.Text(Some(if allowCh then Gutter.Accepted else Gutter.AcceptedAboveAndBelow)),
       text => Gutter.parse(text, allowAuto, allowCh),
       {
         case Gutter.Percent(share) => HoconValue.number(Gutter.percentOf(share))
@@ -97,6 +104,7 @@ private[config] object ConfigFieldSyntax:
   /** Where a line wraps: `edge`, a count of cells, or `Nch`. */
   private[config] val wrapColumn: FieldCodec[WrapColumn] =
     FieldCodec.of(
+      SettingKind.Text(Some(WrapColumn.Accepted)),
       WrapColumn.parse,
       {
         case WrapColumn.Cells(count) => HoconValue.number(count)
@@ -106,6 +114,7 @@ private[config] object ConfigFieldSyntax:
 
   private[config] def lowercased[A](values: Array[A]): FieldCodec[A] =
     enumerated(
+      values,
       text => values.find(_.toString.equalsIgnoreCase(text.replace("-", ""))),
       value => value.toString.toLowerCase(Locale.ROOT)
     )
