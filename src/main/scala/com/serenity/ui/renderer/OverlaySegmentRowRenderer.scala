@@ -281,7 +281,7 @@ object OverlaySegmentRowRenderer:
     font: FontSpec,
     measured: Option[InlineMeasure] = None
   ): Unit =
-    measured.filter(measure => surface.text.measuresText && measure.cellWidthPx > 0) match
+    measured.filter(measure => surface.text.measuresText && measure.cellMetrics.charWidth > 0) match
       case Some(measure) =>
         renderMeasuredInlineSegments(
           surface,
@@ -330,8 +330,8 @@ object OverlaySegmentRowRenderer:
     }
 
   /** Each segment one measured space after the measured end of the one before, the spacing the row's own text and its
-    * measured caret have, cut by pixels at the row's right edge. A segment's background still fills whole cells, so it
-    * is clipped to the row.
+    * measured caret have, cut by pixels at the row's right edge. A segment's background fills as many cells as it has
+    * characters, past its narrower glyphs, so each segment is clipped to its own measured width.
     */
   private def renderMeasuredInlineSegments(
     surface: RenderSurface,
@@ -345,15 +345,25 @@ object OverlaySegmentRowRenderer:
     font: FontSpec,
     measure: InlineMeasure
   ): Unit =
-    val cellPx                        = measure.cellWidthPx.toDouble
-    val rightPx                       = width * cellPx
-    val spacePx                       = measure.advances.advanceOf(" ", font).toDouble
-    def clipped(paint: => Unit): Unit = surface.panelOutlines.fold(paint)(_.withRectClip(x, y, width, 1)(paint))
+    val cellPx  = measure.cellMetrics.charWidth.toDouble
+    val rightPx = width * cellPx
+    val leftPx  = measure.cellMetrics.toPixelX(x)
+    val spacePx = measure.advances.advanceOf(" ", font).toDouble
+    def clippedTo(offsetPx: Double, widthPx: Double)(paint: => Unit): Unit =
+      surface.panelOutlines.fold(paint)(
+        _.withPixelClip(
+          leftPx + math.floor(offsetPx).toInt,
+          measure.rowTopPx,
+          math.ceil(widthPx).toInt,
+          measure.cellMetrics.lineHeight
+        )(paint)
+      )
     val _ = row.segments.foldLeft(0.0) { (offsetPx, segment) =>
-      val text = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)
+      val text    = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)
+      val textPx  = measure.advances.advanceOf(text, font).toDouble
       if text.nonEmpty then
         val column = math.floor(offsetPx / cellPx).toInt
-        clipped {
+        clippedTo(offsetPx, textPx) {
           surface.pixels.withPixelTranslation(offsetPx - column * cellPx, 0.0) {
             renderSegmentText(
               surface,
@@ -369,7 +379,7 @@ object OverlaySegmentRowRenderer:
             )
           }
         }
-      offsetPx + measure.advances.advanceOf(text, font) + spacePx
+      offsetPx + textPx + spacePx
     }
 
   /** The longest start of `text` whose measured width fits `roomPx`. */
@@ -502,5 +512,7 @@ object OverlaySegmentRowRenderer:
       }
       if textFont ne font then surface.text.setFont(font)
 
-/** How a surface that measures text spends a row's pixels: the font's own advances, and the cell width a column is. */
-final case class InlineMeasure(advances: MeasuredTextAdvances, cellWidthPx: Int)
+/** How a surface that measures text spends a row's pixels: the font's own advances, the cells a column is counted in,
+  * and the pixel row the row is drawn at.
+  */
+final case class InlineMeasure(advances: MeasuredTextAdvances, cellMetrics: CellMetrics, rowTopPx: Int)

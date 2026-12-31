@@ -295,9 +295,21 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
     ends.max should be <= (18 * measuredCellPx + 0.5)
   }
 
+  // A segment's background fills as many cells as it has characters; its glyphs are narrower, so the fill is cut there.
+  it should "on a surface that measures text, clip each segment to its own measured width" in {
+    val s      = surface()
+    val crumbs = List("Settings >", "Look >")
+    val starts = measuredStarts(s, crumbs, width = 60)
+
+    s.pixelClipCalls.map(clip => (clip.xPx, clip.widthPx)) shouldBe crumbs.zip(starts).map { (crumb, start) =>
+      (math.floor(start).toInt, math.ceil(measuredAdvances.advanceOf(crumb, proportional).toDouble).toInt)
+    }
+  }
+
   private val proportional     = TestFontSpecs.logical("SansSerif", 12f)
   private val measuredAdvances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
-  private val measuredCellPx   = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f)).charWidth
+  private val measuredMetrics  = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 12f))
+  private val measuredCellPx   = measuredMetrics.charWidth
 
   /** Each drawn segment's left edge in pixels from the row's start, as the surface placed it. */
   private def measuredStarts(s: MockRenderSurface, crumbs: List[String], width: Int): List[Double] =
@@ -311,7 +323,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       fg,
       bg,
       proportional,
-      measured = Some(InlineMeasure(measuredAdvances, measuredCellPx))
+      measured = Some(InlineMeasure(measuredAdvances, measuredMetrics, 0))
     )
     s.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(call => call.x * measuredCellPx + call.translationXPx)
 
