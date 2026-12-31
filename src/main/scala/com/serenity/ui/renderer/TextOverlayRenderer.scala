@@ -54,7 +54,8 @@ object TextOverlayRenderer:
         font,
         cellMetrics,
         advances,
-        measuresText
+        measuresText,
+        heightPx = Some(math.max(1, math.round(box.rect.height).toInt) * cellMetrics.lineHeight)
       )
     yield caret.copy(
       xPx = caret.xPx + math.round(textInsetPx).toInt,

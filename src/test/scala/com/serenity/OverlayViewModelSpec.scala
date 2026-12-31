@@ -153,7 +153,8 @@ class OverlayViewModelSpec extends AnyFlatSpec with Matchers:
       .map(_.rect.y)
       .sliding(2)
       .foreach {
-        case List(first, second) => second - first shouldBe 3
+        // A two-line row is 3 cells on a surface that draws in pixels, then the 1-row gap.
+        case List(first, second) => second - first shouldBe 4
         case _                   => ()
       }
   }

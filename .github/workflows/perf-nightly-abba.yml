@@ -35,9 +35,10 @@ jobs:
   abba:
     name: ABBA on the excluded rows
     runs-on: ubuntu-latest
-    # Two sbt assembly builds (12 to 16 min) and the runs (42 to 46 min at four time launches a side; runs 50478651911,
-    # 50616271267, 50809968653). Six a side adds four launches of the time pass, about 11 min by the same runs' rate.
-    timeout-minutes: 90
+    # Two sbt assembly builds (12 to 16 min) and 20 launches (12 for time, 8 for allocation) of 5.6 min each with every
+    # row on both sides: about 2 h 10 (run 52754960184, which the old 90 min limit cut short at the 18th launch, with
+    # fewer rows on the older side). The rest is room for new rows.
+    timeout-minutes: 180
 
     steps:
       - name: Check out master
