@@ -91,6 +91,7 @@ object PerformanceBenchmarks:
       TuiBenchmarks.benchmarks() ++
       CommandRunnerBenchmarks.benchmarks() ++
       CommandPaletteRenderBenchmarks.benchmarks() ++
+      SettingsTreeBenchmarks.benchmarks() ++
       ModalWrapBenchmarks.benchmarks() ++
       EditorConfigBenchmarks.benchmarks() ++
       EqualsBenchmarks.benchmarks() ++

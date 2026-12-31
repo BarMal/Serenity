@@ -179,6 +179,7 @@ object CommandRunnerSettingsInputItems:
         )
       ) ++
       CommandRunnerSettingsHeadingItems.inputItems(config.headingsConfig) ++
+      CommandRunnerSettingsGenerated.inputItems(config) ++
       CommandRunnerSettingsKeymapItems.buildKeymapInputItems(v.inputConfig)
 
   private[command] def normalizeHexColor(text: String): Option[String] =

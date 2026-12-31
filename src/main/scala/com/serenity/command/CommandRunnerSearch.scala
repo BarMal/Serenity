@@ -32,7 +32,18 @@ private[command] object CommandRunnerSearch:
       case _ => false
 
   /** One settings leaf's searchable text, normalised once when the settings index is built rather than per query. */
-  final private[command] case class SettingHaystack(label: String, id: String, labelAndHint: String, everything: String)
+  final private[command] case class SettingHaystack(
+      label: String,
+      id: String,
+      labelAndHint: String,
+      everything: String,
+      isGenerated: Boolean
+  )
+
+  /** A generated row found only in its explanation, or a group found only through a generated row. An explanation is
+    * the config file's own prose, long enough to hold most words, so it counts only when nothing else is found.
+    */
+  private[command] val LastResortRank = 5
 
   private[command] object SettingHaystack:
 
@@ -41,7 +52,13 @@ private[command] object CommandRunnerSearch:
       val id    = normalizedSearchTerm(item.id)
       val scope = normalizedSearchTerm(breadcrumb)
       val hint  = normalizedSearchTerm(itemHint(item).getOrElse(""))
-      SettingHaystack(label, id, s"$label $hint", s"$label $id $scope $hint")
+      SettingHaystack(
+        label,
+        id,
+        s"$label $hint",
+        s"$label $id $scope $hint",
+        CommandRunnerSettingsGenerated.isRowId(item.id)
+      )
 
   /** `terms` is `term` split on spaces, passed in so a query splits once rather than once per leaf. */
   private[command] def settingSearchRank(haystack: SettingHaystack, term: String, terms: List[String]): Option[Int] =
@@ -60,6 +77,9 @@ private[command] object CommandRunnerSearch:
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
     if haystack.label == term || haystack.id == term then Some(0)
     else if haystack.label.startsWith(term) || haystack.id.startsWith(term) then Some(1)
+    else if haystack.isGenerated then
+      if allMatch(haystack.label) then Some(4)
+      else Option.when(allMatch(haystack.everything))(LastResortRank)
     else if allMatch(haystack.labelAndHint) then Some(2)
     else if allMatch(haystack.everything) then Some(3)
     else None
@@ -184,5 +204,7 @@ private[command] object CommandRunnerSearch:
     item match
       case group: CommandSurfaceItem.GroupItem =>
         directGroupSearchText(group)
+      case generated if CommandRunnerSettingsGenerated.isRowId(generated.id) =>
+        normalizedSearchTerm(itemLabel(generated))
       case other =>
         normalizedSearchTerm(s"${other.id} ${other.searchText}")
