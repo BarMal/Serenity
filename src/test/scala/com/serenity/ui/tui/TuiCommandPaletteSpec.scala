@@ -58,7 +58,7 @@ class TuiCommandPaletteSpec extends TuiSpec:
       // The terminal frame carries only text, so a heading row is one whose text, inside the frame's border, is exactly
       // a section name.
       def offeredRows(screen: TuiScreen): Int = screen.paintedRows.count((_, line) => !isSectionHeading(line))
-      val listedBefore = all.rowsContaining("•").size + offeredRows(all)
+      val listedBefore                        = all.rowsContaining("•").size + offeredRows(all)
       offeredRows(some) should be <= listedBefore
   }
 
@@ -166,8 +166,8 @@ class TuiCommandPaletteSpec extends TuiSpec:
   }
 end TuiCommandPaletteSpec
 
-  private val SectionNames: Set[String] =
-    CommandCategory.values.map(_.label).toSet + CommandPicker.OtherMatches
+private val SectionNames: Set[String] =
+  CommandCategory.values.map(_.label).toSet + CommandPicker.OtherMatches
 
-  private def isSectionHeading(line: String): Boolean =
-    SectionNames.contains(line.filterNot("│┃║|".contains(_)).trim)
+private def isSectionHeading(line: String): Boolean =
+  SectionNames.contains(line.filterNot("│┃║|".contains(_)).trim)

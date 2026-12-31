@@ -233,7 +233,12 @@ object ListPickerComposition:
 
   /** A row `top` rows down `bounds` -- a fraction where the list carries half rows of air -- cut to the bounds. */
   private def rowAt(bounds: LogicalPixelRect, top: Double, height: Int = 1): LogicalPixelRect =
-    LogicalPixelRect(bounds.x, bounds.y + top, bounds.width, math.min(height.toDouble, math.max(0.0, bounds.bottom - bounds.y - top)))
+    LogicalPixelRect(
+      bounds.x,
+      bounds.y + top,
+      bounds.width,
+      math.min(height.toDouble, math.max(0.0, bounds.bottom - bounds.y - top))
+    )
 
   /** A command picker choice is a list row, as tall as a two-line row is on this surface when two-line; every other
     * choice keeps one row.

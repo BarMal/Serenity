@@ -108,8 +108,8 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "lead with up to five recent commands under Recent, most recent first, listed once" in {
-    val used = registry.getAllCommands.filter(_.category != CommandCategory.Settings).take(6)
-    val usage = used.zipWithIndex.map((command, generation) => CommandId(command.name) -> (generation + 1)).toMap
+    val used   = registry.getAllCommands.filter(_.category != CommandCategory.Settings).take(6)
+    val usage  = used.zipWithIndex.map((command, generation) => CommandId(command.name) -> (generation + 1)).toMap
     val opened = CommandPicker.opened(runner(AppConfig.conventional).copy(commandUsage = usage), registry)
     val listed = choices(opened)
     val recent = listed.takeWhile(_.section.contains(CommandPicker.Recent))

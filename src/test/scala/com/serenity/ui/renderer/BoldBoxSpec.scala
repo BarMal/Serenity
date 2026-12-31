@@ -4,7 +4,7 @@ import com.serenity.MockRenderSurface
 import com.serenity.config.AppConfig
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.{TextStyle, Theme}
+import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

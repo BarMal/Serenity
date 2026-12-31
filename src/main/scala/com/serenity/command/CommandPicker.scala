@@ -13,6 +13,21 @@ object CommandPicker:
   /** The section weak matches are listed under, after every section of strong ones. */
   val OtherMatches: String = "Other matches"
 
+  /** The section that opens an empty query when commands have been run: the most recent of them. */
+  val Recent: String = "Recent"
+
+  private val RecentLimit = 5
+
+  /** The sections of an empty query, in the menu bar's order, Settings last. */
+  private val MenuOrder: List[CommandCategory] =
+    List(
+      CommandCategory.File,
+      CommandCategory.Edit,
+      CommandCategory.View,
+      CommandCategory.Project,
+      CommandCategory.Settings
+    )
+
   /** A picker over `runner`'s commands, which must already be activated in the context it opens from. */
   def opened(runner: CommandRunner, registry: CommandRegistry): ListPicker =
     searched(
@@ -45,7 +60,22 @@ object CommandPicker:
       if found.underlineMatches && term.trim.nonEmpty then
         listed.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
       else listed
-    if found.sectionHeadings then grouped(matched, term) else matched
+    if !found.sectionHeadings then matched
+    else if term.trim.isEmpty then browsed(matched, found.commandUsage)
+    else grouped(matched, term)
+
+  /** Before anything is typed: up to [[RecentLimit]] of the most recently run commands under [[Recent]], then every
+    * other choice under its section, sections in the menu bar's order with Settings last, each in the order listed.
+    */
+  private def browsed(choices: Vector[ListChoice], usage: Map[CommandId, Int]): Vector[ListChoice] =
+    val recentIds = usage.toList.sortBy((_, generation) => -generation).take(RecentLimit).map(_._1)
+    val recent    = recentIds.flatMap(id => choices.find(choice => CommandId(choice.action.name) == id)).toVector
+    val rest      = choices.filterNot(recent.contains)
+    val ordered   = MenuOrder ++ CommandCategory.values.filterNot(MenuOrder.contains)
+    recent.map(_.copy(section = Some(Recent))) ++
+      ordered.flatMap(category =>
+        rest.filter(_.action.category == category).map(_.copy(section = Some(category.label)))
+      )
 
   /** The strong choices under their sections, each section's in ranked order, sections in the order of their best: the
     * top choice stays first. The weak ones follow under [[OtherMatches]], in ranked order, so no weak choice is listed
