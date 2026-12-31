@@ -11,7 +11,12 @@ private[config] object ConfigFieldsDisplay:
   val fields: List[ConfigField[?]] = List(
     // -- Rendering and display -------------------------------------------------------------------------------------------
     named("ui.render.fps", "renderFpsTarget", "render.fps", "render_fps", "ui_render_fps")(
-      enumerated(RenderFpsTarget.fromConfigKey, _.configKey, text => RenderFpsTarget.values.find(_.toString == text))
+      enumerated(
+        RenderFpsTarget.values,
+        RenderFpsTarget.fromConfigKey,
+        _.configKey,
+        text => RenderFpsTarget.values.find(_.toString == text)
+      )
     )(_.surfaceConfig.renderFpsTarget, (config, value) => config.withRenderFpsTarget(value)),
     named(
       "ui.render.damage_granularity",
@@ -21,6 +26,7 @@ private[config] object ConfigFieldsDisplay:
       "render_damage_granularity"
     )(
       enumerated(
+        RenderDamageGranularity.values,
         RenderDamageGranularity.fromConfigKey,
         _.configKey,
         text => RenderDamageGranularity.values.find(_.toString == text)
@@ -31,13 +37,19 @@ private[config] object ConfigFieldsDisplay:
     ),
     named("ui.render.backend", "renderBackend", "render.backend", "render_backend")(
       enumerated(
+        RenderBackendSetting.values,
         RenderBackendSetting.fromConfigKey,
         _.configKey,
         text => RenderBackendSetting.values.find(_.toString == text)
       )
     )(_.surfaceConfig.renderBackend, (config, value) => config.withRenderBackend(value)),
     named("ui.render.wayland", "renderWayland", "render.wayland", "render_wayland")(
-      enumerated(WaylandRender.fromConfigKey, _.configKey, text => WaylandRender.values.find(_.toString == text))
+      enumerated(
+        WaylandRender.values,
+        WaylandRender.fromConfigKey,
+        _.configKey,
+        text => WaylandRender.values.find(_.toString == text)
+      )
     )(_.surfaceConfig.renderWayland, (config, value) => config.withRenderWayland(value)),
     field(
       "ui.render.cache_capacity",
@@ -45,9 +57,7 @@ private[config] object ConfigFieldsDisplay:
       "render.frame_state.cache_capacity",
       "render_frame_state_cache_capacity"
     )(
-      int.filtered(capacity =>
-        capacity >= AppConfig.MinRendererFrameStateCacheCapacity && capacity <= AppConfig.MaxRendererFrameStateCacheCapacity
-      )
+      int.between(AppConfig.MinRendererFrameStateCacheCapacity, AppConfig.MaxRendererFrameStateCacheCapacity)
     )(
       _.surfaceConfig.rendererFrameStateCacheCapacity,
       (config, value) => config.withRendererFrameStateCacheCapacity(value)
@@ -57,7 +67,12 @@ private[config] object ConfigFieldsDisplay:
       (config, value) => config.withRenderSkiaVsync(value)
     ),
     named("ui.render.skia_frames", "renderSkiaFrames", "render.skia_frames", "render_skia_frames")(
-      enumerated(SkiaFrames.fromConfigKey, _.configKey, text => SkiaFrames.values.find(_.toString == text))
+      enumerated(
+        SkiaFrames.values,
+        SkiaFrames.fromConfigKey,
+        _.configKey,
+        text => SkiaFrames.values.find(_.toString == text)
+      )
     )(_.surfaceConfig.renderSkiaFrames, (config, value) => config.withRenderSkiaFrames(value)),
     field("ui.render.frame_timing", "render.frame_timing", "render_frame_timing")(boolean)(
       _.surfaceConfig.frameTimingEnabled,
@@ -86,13 +101,20 @@ private[config] object ConfigFieldsDisplay:
       (config, value) => config.withScrollbar(value)
     ),
     field("editor.tab_strip")(
-      enumerated(TabStripMode.fromConfigKey, _.configKey, text => TabStripMode.values.find(_.toString == text))
+      enumerated(
+        TabStripMode.values,
+        TabStripMode.fromConfigKey,
+        _.configKey,
+        text => TabStripMode.values.find(_.toString == text)
+      )
     )(
       _.surfaceConfig.tabStrip,
       (config, value) => config.withTabStrip(value)
     ),
     // Not `filtered`: an out-of-range width is clamped, and `ConfigManager.invalidEntry` reports it.
-    field("editor.tab_max_width")(int.mapped(TabMaxWidth.clamp, width => width))(
+    field("editor.tab_max_width")(
+      int.mapped(TabMaxWidth.clamp, width => width).bounded(TabMaxWidth.Min, TabMaxWidth.Max)
+    )(
       _.surfaceConfig.tabMaxWidth,
       (config, value) => config.withTabMaxWidth(value)
     ),
@@ -118,16 +140,27 @@ private[config] object ConfigFieldsDisplay:
     ),
     named("editor.cursor.offscreen_surfaces", "offscreenCursorSurfaces")(
       enumerated(
+        OffscreenCursorSurfaces.values,
         OffscreenCursorSurfaces.fromConfigKey,
         _.configKey,
         text => OffscreenCursorSurfaces.values.find(_.toString == text)
       )
     )(_.surfaceConfig.offscreenCursorSurfaces, (config, value) => config.withOffscreenCursorSurfaces(value)),
     field("notices.placement")(
-      enumerated(NoticePlacement.fromConfigKey, _.configKey, text => NoticePlacement.values.find(_.toString == text))
+      enumerated(
+        NoticePlacement.values,
+        NoticePlacement.fromConfigKey,
+        _.configKey,
+        text => NoticePlacement.values.find(_.toString == text)
+      )
     )(_.surfaceConfig.noticePlacement, (config, value) => config.withNoticePlacement(value)),
     field("notices.tint")(
-      enumerated(NoticeTint.fromConfigKey, _.configKey, text => NoticeTint.values.find(_.toString == text))
+      enumerated(
+        NoticeTint.values,
+        NoticeTint.fromConfigKey,
+        _.configKey,
+        text => NoticeTint.values.find(_.toString == text)
+      )
     )(_.surfaceConfig.noticeTint, (config, value) => config.withNoticeTint(value)),
     field("notices.accent_bar")(boolean)(
       _.surfaceConfig.noticeAccentBar,
@@ -159,7 +192,7 @@ private[config] object ConfigFieldsDisplay:
       "display.column_gap",
       "display.column.gap",
       "display_column_gap"
-    )(int)(
+    )(int.flooredAt(0))(
       _.surfaceConfig.columnGap,
       (config, value) => config.withColumnGap(value)
     ),
@@ -172,7 +205,7 @@ private[config] object ConfigFieldsDisplay:
       "display.column.count",
       "display_column_count"
     )(
-      int.filtered(_ >= 1).orAuto
+      int.atLeast(1).orAuto
     )(
       _.surfaceConfig.columnCount,
       (config, value) => config.withColumnCount(value)
@@ -188,7 +221,12 @@ private[config] object ConfigFieldsDisplay:
       (config, value) => config.withLineNumbers(value)
     ),
     named("editor.line_number_side", "lineNumberSide", "display.line_number_side", "display.line.number.side")(
-      enumerated(LineNumberSide.fromConfigKey, _.configKey, text => LineNumberSide.values.find(_.toString == text))
+      enumerated(
+        LineNumberSide.values,
+        LineNumberSide.fromConfigKey,
+        _.configKey,
+        text => LineNumberSide.values.find(_.toString == text)
+      )
     )(
       _.surfaceConfig.lineNumberLayout.side,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(side = value))
@@ -203,7 +241,7 @@ private[config] object ConfigFieldsDisplay:
       "display.line_number_margin_left",
       "display.line.number.margin.left"
     )(
-      int.filtered(cells => cells >= 0 && cells <= LineNumberLayout.MaxCells).orAuto
+      int.between(0, LineNumberLayout.MaxCells).orAuto
     )(
       _.surfaceConfig.lineNumberLayout.marginLeft,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(marginLeft = value))
@@ -214,7 +252,7 @@ private[config] object ConfigFieldsDisplay:
       "display.line_number_margin_right",
       "display.line.number.margin.right"
     )(
-      int.filtered(cells => cells >= 0 && cells <= LineNumberLayout.MaxCells)
+      int.between(0, LineNumberLayout.MaxCells)
     )(
       _.surfaceConfig.lineNumberLayout.marginRight,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(marginRight = value))
@@ -225,13 +263,14 @@ private[config] object ConfigFieldsDisplay:
       "display.line_number_padding",
       "display.line.number.padding"
     )(
-      int.filtered(cells => cells >= 0 && cells <= LineNumberLayout.MaxCells).orAuto
+      int.between(0, LineNumberLayout.MaxCells).orAuto
     )(
       _.surfaceConfig.lineNumberLayout.padding,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(padding = value))
     ),
     field("editor.comments", "display.comments", "display_comments")(
       enumerated(
+        CommentDisplayMode.values,
         CommentDisplayMode.fromConfigKey,
         _.configKey,
         text => CommentDisplayMode.values.find(_.toString == text)
@@ -272,6 +311,7 @@ private[config] object ConfigFieldsDisplay:
       "display_contextual_toolbar_mode"
     )(
       enumerated(
+        ToolbarDisplayMode.values,
         ToolbarDisplayMode.fromConfigKey,
         _.configKey,
         text => ToolbarDisplayMode.values.find(_.toString == text)

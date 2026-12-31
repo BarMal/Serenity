@@ -13,7 +13,7 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
   import FieldCodec.*
 
   private val dropCapGap: FieldCodec[Float] =
-    float.filtered(gap => gap >= DropCapGap.Range._1 && gap <= DropCapGap.Range._2)
+    float.between(DropCapGap.Range._1, DropCapGap.Range._2)
 
   val fields: List[ConfigField[?]] = List(
     // -- Documents and editor --------------------------------------------------------------------------------------------
@@ -24,7 +24,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "document.markdown.view",
       "document_markdown_view"
     )(
-      enumerated(MarkdownViewMode.fromConfigKey, _.configKey, text => MarkdownViewMode.values.find(_.toString == text))
+      enumerated(
+        MarkdownViewMode.values,
+        MarkdownViewMode.fromConfigKey,
+        _.configKey,
+        text => MarkdownViewMode.values.find(_.toString == text)
+      )
     )(_.markdownViewMode, (config, value) => config.withMarkdownViewMode(value)),
     field("document.markdown_live_in_terminal")(boolean)(
       _.documentConfig.markdownLiveInTerminal,
@@ -38,12 +43,13 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "document_default_mode"
     )(
       enumerated(
+        DefaultDocumentMode.values,
         DefaultDocumentMode.fromConfigKey,
         _.configKey,
         text => DefaultDocumentMode.values.find(_.toString == text)
       )
     )(_.defaultDocumentMode, (config, value) => config.withDefaultDocumentMode(value)),
-    field("document.word_goal", "word_goal")(int.filtered(_ > 0).orAuto)(
+    field("document.word_goal", "word_goal")(int.atLeast(1).orAuto)(
       _.documentConfig.wordGoal,
       (config, value) => config.withWordGoal(value)
     ),
@@ -59,7 +65,9 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.dropCapGapEm,
       (config, value) => config.withDropCapGapEm(value)
     ),
-    field("document.drop_cap_colour")(enumerated(DropCapColour.fromConfigKey, DropCapColour.configKey))(
+    field("document.drop_cap_colour")(
+      spelled(SettingKind.Colour(DropCapColour.names), DropCapColour.fromConfigKey, DropCapColour.configKey)
+    )(
       _.documentConfig.dropCapColour,
       (config, value) => config.withDropCapColour(value)
     ),
@@ -67,26 +75,36 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.chapterGhosts,
       (config, value) => config.withChapterGhosts(value)
     ),
-    field("document.analysis_debounce_ms")(long.filtered(_ >= 0L))(
+    field("document.analysis_debounce_ms")(long.atLeast(0L))(
       _.documentConfig.analysisDebounceMillis,
       (config, value) => config.withAnalysisDebounceMillis(value)
     ),
-    field("document.outline_debounce_ms")(long.filtered(_ >= 0L))(
+    field("document.outline_debounce_ms")(long.atLeast(0L))(
       _.documentConfig.outlineDebounceMillis,
       (config, value) => config.withOutlineDebounceMillis(value)
     ),
     field("startup.on_launch")(
-      enumerated(LaunchBehaviour.fromConfigKey, _.configKey, text => LaunchBehaviour.values.find(_.toString == text))
+      enumerated(
+        LaunchBehaviour.values,
+        LaunchBehaviour.fromConfigKey,
+        _.configKey,
+        text => LaunchBehaviour.values.find(_.toString == text)
+      )
     )(_.launchBehaviour, (config, value) => config.withLaunchBehaviour(value)),
     field("files.auto_save")(
-      enumerated(AutoSaveMode.fromConfigKey, _.configKey, text => AutoSaveMode.values.find(_.toString == text))
+      enumerated(
+        AutoSaveMode.values,
+        AutoSaveMode.fromConfigKey,
+        _.configKey,
+        text => AutoSaveMode.values.find(_.toString == text)
+      )
     )(_.autoSaveConfig.mode, (config, value) => config.withAutoSaveMode(value)),
-    field("files.auto_save_delay_ms")(long.filtered(_ >= AutoSaveConfig.MinDelayMillis))(
+    field("files.auto_save_delay_ms")(long.atLeast(AutoSaveConfig.MinDelayMillis))(
       _.autoSaveConfig.delayMillis,
       (config, value) => config.withAutoSaveDelayMillis(value)
     ),
     named("workspace.mode", "appMode", "app.mode")(
-      enumerated(AppMode.fromConfigKey, _.configKey, text => AppMode.values.find(_.toString == text))
+      enumerated(AppMode.values, AppMode.fromConfigKey, _.configKey, text => AppMode.values.find(_.toString == text))
     )(_.appMode, (config, value) => config.withAppMode(value)),
     field("workspace.show_all_settings", "app.show_all_settings", "app_show_all_settings")(boolean)(
       _.showAllSettingsRegardlessOfMode,
@@ -99,9 +117,11 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "editor.minimum.pane.width",
       "editor_minimum_pane_width"
     )(
-      int
+      int.flooredAt(1)
     )(_.editorConfig.minimumPaneWidth, (config, value) => config.withMinimumPaneWidth(value)),
-    named("editor.wheel_scroll_lines", "wheelScrollLines", "input.wheel_scroll_lines", "input_wheel_scroll_lines")(int)(
+    named("editor.wheel_scroll_lines", "wheelScrollLines", "input.wheel_scroll_lines", "input_wheel_scroll_lines")(
+      int.bounded(WheelScrollLines.Min, WheelScrollLines.Max)
+    )(
       _.inputConfig.wheelScrollLines,
       (config, value) => config.withWheelScrollLines(value)
     ),
@@ -110,7 +130,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       (config, value) => config.withPrimarySelection(value)
     ),
     field("explorer.open_mode")(
-      enumerated(ExplorerOpenMode.fromConfigKey, _.configKey, text => ExplorerOpenMode.values.find(_.toString == text))
+      enumerated(
+        ExplorerOpenMode.values,
+        ExplorerOpenMode.fromConfigKey,
+        _.configKey,
+        text => ExplorerOpenMode.values.find(_.toString == text)
+      )
     )(_.inputConfig.explorerOpenMode, (config, value) => config.withExplorerOpenMode(value)),
 
     // -- Command runner --------------------------------------------------------------------------------------------------
@@ -121,9 +146,7 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "command_runner_visible_rows"
     )(
       int
-        .filtered(rows =>
-          rows >= AppConfig.MinCommandRunnerVisibleRows && rows <= AppConfig.MaxCommandRunnerVisibleRows
-        )
+        .between(AppConfig.MinCommandRunnerVisibleRows, AppConfig.MaxCommandRunnerVisibleRows)
         .orAuto
     )(_.surfaceConfig.commandRunnerVisibleRows, (config, value) => config.withCommandRunnerVisibleRows(value)),
     field(
@@ -133,9 +156,7 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "command_runner_item_gap_rows"
     )(
       double
-        .filtered(rows =>
-          rows >= AppConfig.MinCommandRunnerItemGapRows && rows <= AppConfig.MaxCommandRunnerItemGapRows
-        )
+        .between(AppConfig.MinCommandRunnerItemGapRows, AppConfig.MaxCommandRunnerItemGapRows)
         .orAuto
     )(_.surfaceConfig.commandRunnerItemGapRows, (config, value) => config.withCommandRunnerItemGapRows(value)),
     field(
@@ -145,9 +166,7 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "command_runner_cursor_gap_rows"
     )(
       double
-        .filtered(rows =>
-          rows >= AppConfig.MinCommandRunnerCursorGapRows && rows <= AppConfig.MaxCommandRunnerCursorGapRows
-        )
+        .between(AppConfig.MinCommandRunnerCursorGapRows, AppConfig.MaxCommandRunnerCursorGapRows)
         .orAuto
     )(_.surfaceConfig.commandRunnerCursorGapRows, (config, value) => config.withCommandRunnerCursorGapRows(value)),
     field(
@@ -165,6 +184,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "settings.group.previews",
       "settings_group_previews"
     )(boolean)(_.surfaceConfig.settingsGroupPreviews, (config, value) => config.withSettingsGroupPreviews(value)),
+    field(
+      "ui.palette.result_count",
+      "palette.result_count",
+      "palette.result.count",
+      "palette_result_count"
+    )(boolean)(_.surfaceConfig.paletteResultCount, (config, value) => config.withPaletteResultCount(value)),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
@@ -188,7 +213,12 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "ui.command_runner.cursor_peek.tap_window_ms",
       "command_runner.cursor_peek.tap_window_ms",
       "command.runner.cursor.peek.tap.window.ms"
-    )(long)(
+    )(
+      long.bounded(
+        AppConfig.MinCommandRunnerCursorPeekTapWindowMillis,
+        AppConfig.MaxCommandRunnerCursorPeekTapWindowMillis
+      )
+    )(
       _.surfaceConfig.commandRunnerCursorPeekTapWindowMillis,
       (config, value) => config.withCommandRunnerCursorPeekTapWindowMillis(value)
     ),

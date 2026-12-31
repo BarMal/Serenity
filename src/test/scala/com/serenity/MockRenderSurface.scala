@@ -277,6 +277,15 @@ class MockRenderSurface(
 
   def rectClipCalls: List[RectClipCall] = rectClipCallsBuffer.toList
 
+  final case class PixelClipCall(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)
+  private val pixelClipCallsBuffer = scala.collection.mutable.ListBuffer.empty[PixelClipCall]
+
+  override def withPixelClip(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int)(render: => Unit): Unit =
+    pixelClipCallsBuffer += PixelClipCall(xPx, yPx, widthPx, heightPx)
+    render
+
+  def pixelClipCalls: List[PixelClipCall] = pixelClipCallsBuffer.toList
+
   override def setAlpha(alpha: Float): Unit =
     currentAlpha.set(alpha)
     alphaCallsBuffer += alpha
@@ -348,6 +357,7 @@ class MockRenderSurface(
     pixelTranslationCallsBuffer.clear()
     strokeRectCallsBuffer.clear()
     rectClipCallsBuffer.clear()
+    pixelClipCallsBuffer.clear()
     fillPixelRectCallsBuffer.clear()
     alphaCallsBuffer.clear()
     drawRunPxCallsBuffer.clear()

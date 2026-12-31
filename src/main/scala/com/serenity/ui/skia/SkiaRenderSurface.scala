@@ -13,6 +13,7 @@ import com.serenity.ui.renderer.{
   PanelOutlineDrawing,
   PixelCopying,
   PixelDrawing,
+  PixelShift,
   RenderSurface,
   RendererHighlights,
   ScreenIdentity,
@@ -109,7 +110,7 @@ final class SkiaRenderSurface(
   private val alphaRef                = AtomicInteger(OpaqueAlpha)
   private val logicalPixelRowOverride = AtomicReference[Option[(Int, Int)]](None)
 
-  private val translation   = AtomicReference((0.0, 0.0))
+  private val translation   = PixelShift()
   protected val painted     = PaintedPixels(caches.touchedPixels)
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
@@ -159,10 +160,7 @@ final class SkiaRenderSurface(
 
   /** Tells the frame's record where this surface is about to paint, in the coordinates it paints in now. */
   private def recordChange(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
-    changes.foreach { recorder =>
-      val (shiftX, shiftY) = translation.get()
-      recorder.painted(xPx + shiftX, yPx + shiftY, widthPx, heightPx, growPx)
-    }
+    changes.foreach(_.painted(xPx + translation.xPx, yPx + translation.yPx, widthPx, heightPx, growPx))
 
   /** A run of text: its box, a line more to each side, and a quarter of a line above and below. A glyph's ink can spill
     * a few pixels into the band beside its row, which is why [[DirtyLineDiff.dilate]] redraws the neighbours of a dirty
@@ -355,9 +353,12 @@ final class SkiaRenderSurface(
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
-        (if fontSpacing.get() then Vector((0, s)) else CellRuns.pieces(s)).foreach { (cell, piece) =>
-          drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
-        }
+        if fontSpacing.get() || CellRuns.isNarrow(s) then
+          drawText(s, 0, s.length, px.toFloat, (py + metrics.ascent).toFloat)
+        else
+          CellRuns.pieces(s).foreach { (cell, piece) =>
+            drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
+          }
       drawRules(px, width, py + metrics.ascent)
 
   def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit =
@@ -394,19 +395,18 @@ final class SkiaRenderSurface(
     try render
     finally logicalPixelRowOverride.set(previous)
 
-  override protected def translationPx: (Double, Double) = translation.get()
+  override protected def translationXPx: Double = translation.xPx
+
+  override protected def translationYPx: Double = translation.yPx
 
   override protected def extentPx: (Int, Int) = (logicalWidthPx, logicalHeightPx)
 
   override def withPixelTranslation(xPx: Double, yPx: Double)(render: => Unit): Unit =
-    val saved    = canvas.save()
-    val previous = translation.getAndUpdate((shiftX, shiftY) => (shiftX + xPx, shiftY + yPx))
+    val saved = canvas.save()
     try
       val _ = canvas.translate(xPx.toFloat, yPx.toFloat)
-      painted.withTranslation(xPx, yPx)(render)
-    finally
-      translation.set(previous)
-      restoreTo(saved)
+      translation.by(xPx, yPx)(painted.withTranslation(xPx, yPx)(render))
+    finally restoreTo(saved)
 
   private def pixelYForRow(row: Int): Int =
     logicalPixelRowOverride.get() match

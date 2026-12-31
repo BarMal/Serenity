@@ -57,6 +57,8 @@ final case class SurfaceConfig(
     commandRunnerShowKeyHints: Boolean = true,
     // The dim rows previewing a selected settings group's children; off unless turned on (the owner's default).
     settingsGroupPreviews: Boolean = false,
+    // The muted "N results" at the end of the palette's query row while a query narrows it.
+    paletteResultCount: Boolean = true,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.
