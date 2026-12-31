@@ -30,14 +30,17 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
 
   private def range(from: Int, to: Int): LspRange = LspRange(LspPosition(0, from), LspPosition(0, to))
 
-  /** An editor on a two-line buffer, its caret at column 2 of the first line, holding one diagnostic at `flagged`. */
-  private def editor(flagged: LspRange): IO[(StateManager, BufferId)] =
+  /** An editor on a two-line buffer, its caret at column 2 of the first line, holding one diagnostic at `flagged`.
+    * `beforeAnalysis` runs ahead of each document analysis job, so a spec can make the first one slow to start.
+    */
+  private def editor(flagged: LspRange, beforeAnalysis: IO[Unit] = IO.unit): IO[(StateManager, BufferId)] =
     for
       stateManager <- acquire(
         StateManager(
           NoOpLogger[IO],
           sessionRootOverride = Some(TestTemp.directory("typed-run-commit")),
           dictionaryCache = SharedDictionary.default,
+          beforeDocumentAnalysisJob = beforeAnalysis,
           layoutMeasurerFor = TestMeasure.layoutMeasurerFor
         )
       )
@@ -55,6 +58,8 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
         )
         current.copy(runtime = current.runtime.copy(languageService = language.copy(diagnosticsState = held)))
       }
+      // Setup starts the buffer's first spell check; a spec comparing two reads of the model needs it landed first.
+      _ <- stateManager.runtimeLifecycle.awaitEffects
     yield (stateManager, bufferId)
 
   private def diagnosticRanges(stateManager: StateManager): IO[List[LspRange]] =
@@ -115,10 +120,12 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
     program.unsafeRunSync() shouldBe List(range(12, 17))
   }
 
-  "A typed run's commit" should "be validated, rejecting a run that would leave the state invalid" in {
-    val program = for
-      (stateManager, _) <- editor(range(10, 15))
-      start             <- stateManager.getModel
+  /** Types a key from the editor's model, commits a run that would focus a pane that doesn't exist, and reads the model
+    * again after `stall`: whether the key stepped, and whether the model is the very one it started from.
+    */
+  private def rejectedRun(stateManager: StateManager, stall: IO[Unit]): IO[(Boolean, Boolean)] =
+    for
+      start <- stateManager.getModel
       events = stateManager.composition.events
       typed <- IO(events.typedRunStep(InsertChar('x'), start, 0L))
       invalid = typed.map(model =>
@@ -127,7 +134,19 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
         )
       )
       _     <- invalid.fold(IO.unit)(typed => events.dispatch(events.commitTypedRun(start, typed, _ => None).flatten))
+      _     <- stall
       after <- stateManager.getModel
     yield (typed.isDefined, after.app eq start.app)
+
+  "A typed run's commit" should "be validated, rejecting a run that would leave the state invalid" in {
+    val program = editor(range(10, 15)).flatMap((stateManager, _) => rejectedRun(stateManager, IO.unit))
+    program.unsafeRunSync() shouldBe ((true, true))
+  }
+
+  it should "be judged against an editor whose first analysis has landed, however slow it was to start" in {
+    // The editor's first spell check is slower to start than the rest of its setup, and the runner stalls between the
+    // two reads for longer than that: a check still running when the editor was handed over would land in between.
+    val program = editor(range(10, 15), beforeAnalysis = IO.sleep(300.millis))
+      .flatMap((stateManager, _) => rejectedRun(stateManager, IO.sleep(1.second)))
     program.unsafeRunSync() shouldBe ((true, true))
   }

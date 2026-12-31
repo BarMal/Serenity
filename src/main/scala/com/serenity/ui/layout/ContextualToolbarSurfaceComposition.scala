@@ -60,7 +60,7 @@ object ContextualToolbarSurfaceComposition:
     val items          = ContextualToolbar.itemsFor(state)
     val normalized     = toolbarState.normalized(items)
     val itemGapRows    = state.effectiveUiElementGap
-    val itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(toolbarContent, state.persisted.config)
+    val itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(toolbarContent, state)
 
     val resolvedRows =
       ContextualToolbarContentResolver.resolve(toolbarState, state, frameRect, SurfaceRenderMode.Floating).rows
