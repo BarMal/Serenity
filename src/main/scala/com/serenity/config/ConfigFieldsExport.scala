@@ -12,17 +12,17 @@ private[config] object ConfigFieldsExport:
   import FieldCodec.*
 
   private val preset: FieldCodec[TypographyPreset] =
-    enumerated(TypographyPreset.fromKey, _.key)
+    enumerated(TypographyPreset.values, TypographyPreset.fromKey, _.key)
 
   private val paper: FieldCodec[PaperSize] =
-    enumerated(text => PaperSize.fromKey(text.toLowerCase(Locale.ROOT)), _.key)
+    enumerated(PaperSize.values, text => PaperSize.fromKey(text.toLowerCase(Locale.ROOT)), _.key)
 
   private def points(range: (Float, Float)): FieldCodec[Option[Float]] =
-    float.filtered(value => value >= range._1 && value <= range._2).orAuto
+    float.between(range._1, range._2).orAuto
 
   private val lineSpacing: FieldCodec[Option[Double]] =
     val (min, max) = ExportTypographyConfig.LineSpacingRange
-    double.filtered(value => value >= min && value <= max).orAuto
+    double.between(min, max).orAuto
 
   val fields: List[ConfigField[?]] = List(
     field("export.typography.preset")(preset)(

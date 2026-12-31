@@ -221,9 +221,8 @@ private[manager] object NavigationTransitions:
       case (None, _) => ignored("[CMD] Go to line requested for a buffer that is no longer open")
       case (_, None) => ignored("[CMD] Go to line requested without an editor pane")
       case (Some(buffer), Some(paneId)) =>
-        val target =
-          NavigationPoint(paneId, bufferId, CursorPosition(line.max(0).min(buffer.document.content.newlineCount), 0))
-        val moved = moveToNavigationPoint(state, target)
+        val target = lineOf(buffer, paneId, line)
+        val moved  = moveToNavigationPoint(state, target)
         currentNavigationPoint(state).filter(_ != target) match
           case Some(origin) =>
             val recorded =
@@ -232,6 +231,19 @@ private[manager] object NavigationTransitions:
               ReducerResult.noEffects(recorded)
             )
           case None => applied(moved)
+
+  private def lineOf(buffer: Buffer, paneId: PaneId, line: Int): NavigationPoint =
+    NavigationPoint(paneId, buffer.id, CursorPosition(line.max(0).min(buffer.document.content.newlineCount), 0))
+
+  /** What [[NavigationIntent.GoToBufferLine]] would show for a document the active pane already shows, for laying it
+    * out before it is asked for: nothing is recorded in the navigation history.
+    */
+  private[manager] def previewOfLine(state: AppState, bufferId: BufferId, line: Int)(using
+    WrappedLineCache
+  ): Option[AppState] =
+    activeEditorBuffer(state).collect {
+      case (paneId, buffer) if buffer.id == bufferId => moveToNavigationPoint(state, lineOf(buffer, paneId, line))
+    }
 
   private def jumpThroughHistory(
     state: AppState,

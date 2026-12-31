@@ -105,8 +105,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
       (commandContentRect.x until commandContentRect.right).map(x => surface.getChar(x, y)).mkString.trim
 
     // A two-line row: the title on its first line, the description beneath it.
-    contentLine(commandContentRect.y + 1) should include("Open")
-    contentLine(commandContentRect.y + 2) should include("Open file")
+    contentLine(commandContentRect.y + 2) should include("Open")
+    contentLine(commandContentRect.y + 3) should include("Open file")
     overlay.width shouldBe 72
     // Horizontally centered on screen, not cursor-anchored (bug fix): the palette's width and content bear no
     // relationship to the cursor's column.
@@ -114,7 +114,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
 
     surface.getBg(0, 0) shouldBe state.persisted.theme.highlighted.background
     surface.getBg(overlay.x, overlay.y) shouldBe state.persisted.theme.panel.background
-    surface.getBg(commandContentRect.x, commandContentRect.y + 1) shouldBe state.persisted.theme.highlighted.background
+    surface.getBg(commandContentRect.x, commandContentRect.y + 2) shouldBe state.persisted.theme.highlighted.background
 
     val uiFont     = TestFontSpecs.logical("SansSerif", codeFont.sizePt)
     val searchText = "search: op"
@@ -280,7 +280,7 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
         .trim
     val optionLine =
       (commandContentRect.x until commandContentRect.right)
-        .map(x => surface.getChar(x, commandContentRect.y + 1))
+        .map(x => surface.getChar(x, commandContentRect.y + 2))
         .mkString
         .trim
 
@@ -311,8 +311,8 @@ class CommandRunnerPaletteContentRenderingSpec extends AnyFlatSpec with Matchers
     def contentLine(y: Int): String =
       (contentRect.x until contentRect.right).map(x => surface.getChar(x, y)).mkString
 
-    contentLine(contentRect.y + 1) should include("Default Document")
-    contentLine(contentRect.y + 2) should include("Editor > Document Defaults")
+    contentLine(contentRect.y + 2) should include("Default Document")
+    contentLine(contentRect.y + 3) should include("Editor > Document Defaults")
   }
 
   // issue #1059: a settings group drilled into from either entry point now renders on the one command-runner
