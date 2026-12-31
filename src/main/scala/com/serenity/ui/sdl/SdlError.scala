@@ -11,7 +11,11 @@ enum SdlError:
   /** An SDL function reported failure; `message` is what `SDL_GetError` said. */
   case Call(function: String, message: String)
 
+  /** libwayland-client, which a borderless window on Wayland binds beside SDL to move itself, is not usable. */
+  case WaylandUnavailable(reason: String)
+
   def describe: String = this match
     case LibraryUnavailable(failures) => s"libSDL3 did not load (${failures.mkString("; ")})"
     case MissingFunction(name)        => s"libSDL3 has no $name"
     case Call(function, message)      => s"$function failed: $message"
+    case WaylandUnavailable(reason)   => s"libwayland-client is not usable ($reason)"

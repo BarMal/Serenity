@@ -128,3 +128,17 @@ class SdlWindowChromeNativeSpec extends AnyFlatSpec with Matchers:
     val (_, refused) = borderlessWindow("offscreen")
     refused.map(_.describe).mkString should include("SetWindowHitTest")
   }
+
+  "A window on a Wayland compositor" should "give its display, surface and toplevel, which an X server's does not" taggedAs SdlNativeTest in {
+    onWindow("wayland")((sdl, window) => sdl.waylandWindow(window)) should matchPattern {
+      case Some(SdlChromeCalls.WaylandWindow(display, surface, toplevel))
+          if display != 0L && surface != 0L && toplevel != 0L =>
+    }
+    onWindow("x11")((sdl, window) => sdl.waylandWindow(window)) shouldBe None
+  }
+
+  it should "find the libwayland-client SDL loaded, with the interfaces a seat of its own needs" taggedAs SdlNativeTest in {
+    onWindow("wayland")((_, _) =>
+      SdlWayland.open(java.lang.foreign.Arena.global()).map(_.interfaceNames)
+    ) shouldBe Right(List("wl_registry", "wl_seat", "wl_pointer"))
+  }

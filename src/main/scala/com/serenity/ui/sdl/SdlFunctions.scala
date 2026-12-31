@@ -39,6 +39,10 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
       extends SdlFunction("SDL_SetWindowHitTest", FunctionDescriptor.of(Bool, Pointer, Pointer, Pointer))
   case ShowWindowSystemMenu
       extends SdlFunction("SDL_ShowWindowSystemMenu", FunctionDescriptor.of(Bool, Pointer, Int32, Int32))
+  case GetGlobalProperties extends SdlFunction("SDL_GetGlobalProperties", FunctionDescriptor.of(Int32))
+  case GetWindowProperties extends SdlFunction("SDL_GetWindowProperties", FunctionDescriptor.of(Int32, Pointer))
+  case GetPointerProperty
+      extends SdlFunction("SDL_GetPointerProperty", FunctionDescriptor.of(Pointer, Int32, Pointer, Pointer))
   case SetWindowFullscreen extends SdlFunction("SDL_SetWindowFullscreen", FunctionDescriptor.of(Bool, Pointer, Bool))
   case SetWindowTitle      extends SdlFunction("SDL_SetWindowTitle", FunctionDescriptor.of(Bool, Pointer, Pointer))
   case GetWindowSize extends SdlFunction("SDL_GetWindowSize", FunctionDescriptor.of(Bool, Pointer, Pointer, Pointer))
