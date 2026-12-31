@@ -5,7 +5,17 @@ import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 
 import com.serenity.config.WindowChromeMode
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.layout.{
+  CellMetrics,
+  IconLine,
+  WindowControlIcon,
+  WindowControlKind,
+  WindowControlLayout,
+  WindowControlPaint,
+  WindowControlPalette,
+  WindowControlPlacement,
+  WindowControlState
+}
 import com.serenity.ui.terminal.AwtColours.toAwt
 import com.serenity.ui.theme.Theme
 
@@ -100,104 +110,61 @@ private[terminal] trait SwingWindowChromeSupport:
   private[serenity] def setAccessibleNameIfAvailable(component: JComponent, name: String): Unit =
     Option(component.getAccessibleContext).foreach(_.setAccessibleName(name))
 
-  enum ChromeControlKind(val accessibleName: String):
-    case Minimize extends ChromeControlKind("Minimize")
-    case Maximize extends ChromeControlKind("Maximize")
-    case Restore  extends ChromeControlKind("Restore")
-    case Close    extends ChromeControlKind("Close")
+  // The controls are the host-neutral ones (ui/host/WindowControls.scala) under the names Swing has always used.
+  type ChromeControlKind = WindowControlKind
+  val ChromeControlKind: WindowControlKind.type = WindowControlKind
 
-  enum ChromeControlPlacement:
-    case Left
-    case Right
+  type ChromeControlPlacement = WindowControlPlacement
+  val ChromeControlPlacement: WindowControlPlacement.type = WindowControlPlacement
 
-  final case class ChromeControlLayout(placement: ChromeControlPlacement, controls: scala.List[ChromeControlKind]):
-
-    def flowAlignment: Int =
-      placement match
-        case ChromeControlPlacement.Left  => FlowLayout.LEFT
-        case ChromeControlPlacement.Right => FlowLayout.RIGHT
+  type ChromeControlLayout = WindowControlLayout
 
   object ChromeControlLayout:
-    val WindowsOrder: scala.List[ChromeControlKind] =
-      scala.List(ChromeControlKind.Minimize, ChromeControlKind.Maximize, ChromeControlKind.Close)
-    val MacOrder: scala.List[ChromeControlKind] =
-      scala.List(ChromeControlKind.Close, ChromeControlKind.Minimize, ChromeControlKind.Maximize)
+    val WindowsOrder: scala.List[ChromeControlKind] = WindowControlLayout.WindowsOrder
+    val MacOrder: scala.List[ChromeControlKind]     = WindowControlLayout.MacOrder
 
-    def current: ChromeControlLayout =
-      forOs(System.getProperty("os.name", ""))
+    def apply(placement: ChromeControlPlacement, controls: scala.List[ChromeControlKind]): ChromeControlLayout =
+      WindowControlLayout(placement, controls)
 
-    def forOs(osName: String): ChromeControlLayout =
-      if osName.toLowerCase(java.util.Locale.ROOT).contains("mac") then
-        ChromeControlLayout(ChromeControlPlacement.Left, MacOrder)
-      else ChromeControlLayout(ChromeControlPlacement.Right, WindowsOrder)
+    def current: ChromeControlLayout = forOs(System.getProperty("os.name", ""))
 
-  final case class ChromeIconLine(x1: Int, y1: Int, x2: Int, y2: Int)
+    def forOs(osName: String): ChromeControlLayout = WindowControlLayout.forOs(osName)
 
-  final case class ChromeControlState(
-      hovered: Boolean = false,
-      pressed: Boolean = false,
-      focused: Boolean = false
-  )
+  extension (layout: ChromeControlLayout)
+
+    def flowAlignment: Int =
+      layout.placement match
+        case WindowControlPlacement.Left  => FlowLayout.LEFT
+        case WindowControlPlacement.Right => FlowLayout.RIGHT
+
+  type ChromeIconLine = IconLine
+
+  type ChromeControlState = WindowControlState
+  val ChromeControlState: WindowControlState.type = WindowControlState
 
   object ChromeControlPaint:
 
     def background(kind: ChromeControlKind, palette: ChromePalette, state: ChromeControlState): Color =
-      if state.pressed && kind == ChromeControlKind.Close then palette.closePressedBackground
-      else if state.pressed then palette.buttonPressedBackground
-      else if state.hovered && kind == ChromeControlKind.Close then palette.closeHoverBackground
-      else if state.hovered then palette.buttonHoverBackground
-      else palette.titleBackground
+      WindowControlPaint.background(kind, palette, state)
 
     def foreground(kind: ChromeControlKind, palette: ChromePalette, state: ChromeControlState): Color =
-      if (state.hovered || state.pressed) && kind == ChromeControlKind.Close then palette.closeHoverForeground
-      else palette.titleForeground
+      WindowControlPaint.foreground(kind, palette, state)
 
     def focusBorder(palette: ChromePalette, state: ChromeControlState): Option[Color] =
-      Option.when(state.focused)(palette.focusBorder)
+      WindowControlPaint.focusBorder(palette, state)
 
   object ChromeIconGeometry:
 
     def lines(kind: ChromeControlKind, width: Int, height: Int): scala.List[ChromeIconLine] =
-      val box     = iconBox(width, height)
-      val left    = box.x
-      val right   = box.x + box.width
-      val top     = box.y
-      val bottom  = box.y + box.height
-      val middleY = box.y + box.height / 2
-      kind match
-        case ChromeControlKind.Minimize =>
-          scala.List(ChromeIconLine(left, middleY + box.height / 3, right, middleY + box.height / 3))
-        case ChromeControlKind.Maximize =>
-          scala.List(
-            ChromeIconLine(left, top, right, top),
-            ChromeIconLine(right, top, right, bottom),
-            ChromeIconLine(right, bottom, left, bottom),
-            ChromeIconLine(left, bottom, left, top)
-          )
-        case ChromeControlKind.Restore =>
-          val offset = math.max(2, box.width / 4)
-          scala.List(
-            ChromeIconLine(left + offset, top, right, top),
-            ChromeIconLine(right, top, right, bottom - offset),
-            ChromeIconLine(left, top + offset, right - offset, top + offset),
-            ChromeIconLine(right - offset, top + offset, right - offset, bottom),
-            ChromeIconLine(right - offset, bottom, left, bottom),
-            ChromeIconLine(left, bottom, left, top + offset)
-          )
-        case ChromeControlKind.Close =>
-          scala.List(
-            ChromeIconLine(left, top, right, bottom),
-            ChromeIconLine(right, top, left, bottom)
-          )
+      WindowControlIcon.lines(kind, width, height)
 
-    def strokeWidth(height: Int): Int =
-      math.max(1, math.round(height.toDouble / 16.0).toInt)
+    def strokeWidth(height: Int): Int = WindowControlIcon.strokeWidth(height)
 
-    private def iconBox(width: Int, height: Int): Rectangle =
-      val size = math.max(8, math.min(width, height) / 3)
-      new Rectangle((width - size) / 2, (height - size) / 2, size, size)
+  type ChromePalette = WindowControlPalette[Color]
 
-  final case class ChromePalette(
+  object ChromePalette:
+
+    def apply(
       titleBackground: Color,
       titleForeground: Color,
       border: Color,
@@ -207,22 +174,20 @@ private[terminal] trait SwingWindowChromeSupport:
       closePressedBackground: Color,
       closeHoverForeground: Color,
       focusBorder: Color
-  )
-
-  object ChromePalette:
-
-    def fromTheme(theme: Theme): ChromePalette =
-      ChromePalette(
-        titleBackground = theme.panel.background.toAwt,
-        titleForeground = theme.panel.foreground.toAwt,
-        border = theme.panelBorder.toAwt,
-        buttonHoverBackground = theme.highlighted.background.mixOver(theme.panel.background, 0.24).toAwt,
-        buttonPressedBackground = theme.highlighted.background.mixOver(theme.panel.background, 0.38).toAwt,
-        closeHoverBackground = theme.error.foreground.toAwt,
-        closePressedBackground = theme.error.foreground.mixOver(theme.background, 0.82).toAwt,
-        closeHoverForeground = theme.background.toAwt,
-        focusBorder = theme.highlighted.foreground.toAwt
+    ): ChromePalette =
+      WindowControlPalette(
+        titleBackground,
+        titleForeground,
+        border,
+        buttonHoverBackground,
+        buttonPressedBackground,
+        closeHoverBackground,
+        closePressedBackground,
+        closeHoverForeground,
+        focusBorder
       )
+
+    def fromTheme(theme: Theme): ChromePalette = WindowControlPalette.fromTheme(theme).map(_.toAwt)
 
   /** Avoids redundant native DWM updates while preserving applications for palette changes. */
   /** Remembers the last chrome palette applied, so re-syncing an unchanged theme every frame posts no toolkit work. */

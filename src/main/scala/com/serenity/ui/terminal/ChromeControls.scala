@@ -5,6 +5,8 @@ import java.awt.event.*
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import javax.swing.*
 
+import com.serenity.ui.terminal.SwingWindow.flowAlignment
+
 /** A single custom-chrome title-bar button (minimize/maximize/restore/close).
   *
   * Decoupled from [[SwingWindow]] itself -- it takes the palette, preferred size, and activation behaviour it needs as
