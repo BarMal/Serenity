@@ -135,7 +135,11 @@ object ListPickerComposition:
     picker.items.toOption
       .map(_.items.size)
       .filter(matched => picker.countResults && matched > 0 && picker.queryText.nonEmpty)
-      .map(matched => if matched == 1 then "1 result" else s"$matched results")
+      .map { matched =>
+        if picker.countIsLowerBound then s"$matched+ results"
+        else if matched == 1 then "1 result"
+        else s"$matched results"
+      }
 
   /** Cells enough for `text` between the insets a measuring surface keeps on either side of a row's text. */
   private def cellsOf(text: String, measure: TextMeasure): Int =

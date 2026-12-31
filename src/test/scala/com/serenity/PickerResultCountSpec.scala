@@ -3,6 +3,7 @@ package com.serenity
 import com.serenity.command.{Command, CommandIntent, CommandPicker, CommandRegistry, CommandRunner, SessionIntent}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, ConfigFileFormat, ConfigRegistry}
+import com.serenity.rope.Balance
 import com.serenity.session.SessionId
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
@@ -15,6 +16,8 @@ import org.scalatest.matchers.should.Matchers
   * the query field stops short of it (`ui.palette.result_count`, on unless turned off).
   */
 class PickerResultCountSpec extends AnyFlatSpec with Matchers:
+
+  given Balance = Balance.default
 
   private val frame = LayoutRect(0, 0, 60, 14)
 

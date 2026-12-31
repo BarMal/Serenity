@@ -77,7 +77,9 @@ final case class ListPicker(
     // Key hints shown under the choices; left out when nothing matched, as there is no row to act on.
     footer: Option[String] = None,
     // Whether a non-empty query's row ends with how many choices it matched.
-    countResults: Boolean = false
+    countResults: Boolean = false,
+    // Whether the source kept only its top matches, so the count is the least the query matched.
+    countIsLowerBound: Boolean = false
 ):
   def selectedChoice: Option[ListChoice] = items.toOption.flatMap(_.selectedItem)
 
