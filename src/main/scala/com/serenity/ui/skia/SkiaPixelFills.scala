@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{PixelDrawing, RendererHighlights}
-import org.jetbrains.skia.{Paint, Rect}
+import org.jetbrains.skia.{Paint, PaintMode, PaintStrokeCap, PaintStrokeJoin, Rect}
 
 /** [[PixelDrawing]]'s fills for [[SkiaRenderSurface]]: each a single draw into Skia, kept off the pixels a frame holds
   * and booked in the frame's record.
@@ -30,6 +30,33 @@ private[skia] trait SkiaPixelFills extends PixelDrawing with SkiaExcludedPixels:
   /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
   override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
+
+  // Strokes are the one shape here that is anti-aliased, so they get a paint of their own; its cap and join are the
+  // ones Swing's BasicStroke draws the same icons with.
+  private val smoothStroke = Paint()
+  smoothStroke.setAntiAlias(true)
+  smoothStroke.setMode(PaintMode.STROKE)
+  smoothStroke.setStrokeCap(PaintStrokeCap.SQUARE)
+  smoothStroke.setStrokeJoin(PaintStrokeJoin.MITER)
+
+  /** One anti-aliased path of all the lines. An odd width is centred on a pixel's middle, so that a straight stroke
+    * covers whole pixels rather than half of two rows; the frame's record gets the box the lines and their caps span.
+    */
+  override def strokeLines(lines: IArray[Int], strokeWidthPx: Int, color: RenderColor): Unit =
+    if lines.length >= 4 then
+      val offset          = if strokeWidthPx % 2 == 1 then 0.5f else 0f
+      val reach           = (strokeWidthPx + 1) / 2 + 1
+      val xs              = (0 until lines.length by 2).map(lines(_))
+      val ys              = (1 until lines.length by 2).map(lines(_))
+      val (left, top)     = (xs.min - reach, ys.min - reach)
+      val (right, bottom) = (xs.max + reach + 1, ys.max + reach + 1)
+      painted.touched(left, top, right - left, bottom - top)
+      recordPaint(left.toDouble, top.toDouble, (right - left).toDouble, (bottom - top).toDouble, 0.0)
+      smoothStroke.setColor(blended(color.argb))
+      smoothStroke.setStrokeWidth(strokeWidthPx.toFloat)
+      awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(
+        StrokePath.stroke(canvas, lines, offset, smoothStroke)
+      )
 
   /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they
     * span.
