@@ -13,9 +13,9 @@ private[renderer] object RendererRepaintRegion:
     * antialiasing can land a pixel past the column), the line-number cells beside the active pane's dirty rows (a
     * number changes only with its row, so it repaints with it), the pinned status row when `damage` names
     * [[Damage.Chrome]], and the header of each pane a [[Damage.PaneChrome]] names, the tab strip when `damage` names
-    * it, and the scrollbar column of each pane whose bar the screen shows differently ('scrollbarTracks') -- coalesced
-    * into a few disjoint rects, so a caret row and the status row far below it stay two narrow rects rather than one
-    * spanning every row between them.
+    * it, and what else the screen shows differently (`changedElsewhere`: scrollbar columns, panels) -- coalesced into a
+    * few disjoint rects, so a caret row and the status row far below it stay two narrow rects rather than one spanning
+    * every row between them.
     */
   def rects(
     context: RenderContext,
@@ -23,7 +23,7 @@ private[renderer] object RendererRepaintRegion:
     panes: Map[PaneId, PaneFrameRecord],
     damage: Damage,
     dirtyRows: (PaneId, PaneFrameRecord) => Set[Int],
-    scrollbarTracks: List[PixelRect],
+    changedElsewhere: List[PixelRect],
     rails: FrameColumnRails
   ): List[PixelRect] =
     val contract = renderPlan.layoutContract
@@ -47,7 +47,7 @@ private[renderer] object RendererRepaintRegion:
     val tabBar    = contract.tabBarRect.filter(_ => Damage.touchesTabBar(damage))
     val menuBar   = contract.menuBarRect.filter(_ => Damage.touchesMenuBar(damage))
     PixelRect.coalesced(
-      rowRects ++ scrollbarTracks ++ (headers ++ tabBar.toList ++ menuBar.toList).map(toPixels) ++
+      rowRects ++ changedElsewhere ++ (headers ++ tabBar.toList ++ menuBar.toList).map(toPixels) ++
         statusRow.toList.map(toPixels).map(RendererChromePlan.withDescenderBleed(context)),
       PixelRect.RepaintRectLimit
     )

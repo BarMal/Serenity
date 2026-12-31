@@ -433,9 +433,10 @@ object RendererFramePlanner:
           output,
           panes.flatMap((paneId, record) => PixelRect.unionOf(record.rowRects).map(paneId -> _))
         )
+        val screenPanels = context.caches.frameState.screenPanels.exchange(output, panels.sites)
         val boundedRepaintEligible =
           !context.caches.frameState.screenPaneIdsChanged(output, paneIds) && allPanesReusable && !geometryChanged &&
-            ghostPaneIds.isEmpty && Damage.isBufferRowsOrChromeOnly(screenDamageSincePublish)
+            ghostPaneIds.isEmpty && screenPanels.bounds(screenDamageSincePublish)
         val repaintRegion =
           Option.when(boundedRepaintEligible) {
             RendererRepaintRegion.rects(
@@ -443,8 +444,9 @@ object RendererFramePlanner:
               renderPlan,
               panes,
               screenDamageSincePublish,
-              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, cover, widened),
-              RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated,
+              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, widened),
+              RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated ++
+                screenPanels.rects(screenDamageSincePublish),
               rails
             )
           }
@@ -471,9 +473,8 @@ object RendererFramePlanner:
   /** Rows of `record` that `damage` marks dirty, translated from buffer line numbers to this pane's current visual row
     * indices -- every row of a damaged line, but only the rows a [[Damage.BufferCells]] span falls on
     * ([[rowsUnderSpans]]) -- widened by one row on each side and by the rows whose glyphs reach outside the band this
-    * pane can preserve, plus the rows a panel `damage` names no longer covers ([[PanelCover]]): `Damage.Surface` says
-    * which surface changed, not which pane pixels it used to cover, and a kept row there would keep the panel's pixels.
-    * `Damage.Everything` dirties every row, since it carries no per-buffer detail to translate.
+    * pane can preserve. `Damage.Everything` dirties every row, since it carries no per-buffer detail to translate. The
+    * rows a panel uncovers are not among them: a panel is published as its own rects ([[ScreenPanels]]).
     *
     * Unioned with [[DirtyLineDiff.dirtyRows]] comparing this pane's [[TextLayoutSnapshot]] as the screen last showed it
     * (`screenSnapshots`, from [[ScreenSnapshots.shownOn]]) against `record.snapshot`: `Damage`'s buffer-line facts only
@@ -489,15 +490,17 @@ object RendererFramePlanner:
     paneId: PaneId,
     record: PaneFrameRecord,
     screenSnapshots: Map[PaneId, TextLayoutSnapshot],
-    cover: PanelCover,
     widened: Boolean
   ): Set[Int] =
-    damageDirtyRows(damage, record, cover, scrollIsEveryRow = true, widened) ++
+    damageDirtyRows(damage, record, PanelCover.none, scrollIsEveryRow = true, widened) ++
       DirtyLineDiff.dirtyRows(screenSnapshots.get(paneId), record.snapshot)
 
   /** The rows `damage` itself marks dirty -- [[dirtyRowsFor]] without the comparison of snapshots. A scroll
     * ([[Damage.BufferScrolled]]) marks every row unless the caller goes on to find where the rows moved to
     * (`scrollIsEveryRow` false), as the frame being painted does and the screen's repaint region cannot.
+    *
+    * The rows a panel `damage` names no longer hides ([[PanelCover]]) are dirty too: `Damage.Surface` says which
+    * surface changed, not which pane pixels it used to cover, and a kept row there would keep the panel's pixels.
     */
   private def damageDirtyRows(
     damage: Damage,
