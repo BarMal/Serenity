@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prints a Markdown summary of the CI JVM diagnostics in DIR (default jvm-diag): the longest safepoint and GC pauses
-# from gc-safepoint.log (-Xlog:gc*,safepoint with time,uptime,level,tags decorations) and the longest StallSampler wakes
-# from stalls.log. Plain POSIX awk/sort so it runs on the Linux, macOS (BSD awk) and Windows (Git Bash) runners; it
+# from gc-safepoint.log and its rotated gc-safepoint.log.N files (-Xlog:gc*,safepoint with time,uptime,level,tags
+# decorations), the safepoints a thread kept the VM waiting for (with the thread -XX:+SafepointTimeout names), and the
+# longest StallSampler wakes from stalls.log. Plain POSIX awk/sort so it runs on the Linux, macOS (BSD awk) and Windows (Git Bash) runners; it
 # always exits 0 because a diagnostic must not fail the job.
 set -uo pipefail
 
@@ -13,7 +14,12 @@ tab="$(printf '\t')"
 echo "## JVM stall diagnostics"
 echo
 
-if [ -f "$pause_log" ]; then
+# -Xlog rotates the file once it is full, so the earlier part of a long run is in gc-safepoint.log.N. Every line starts
+# with its ISO time stamp, so a stable sort on that field puts the parts back in order.
+pause_input="$(mktemp)"
+cat "$dir"/gc-safepoint.log.* "$pause_log" 2>/dev/null | LC_ALL=C sort -s -t ']' -k1,1 > "$pause_input"
+
+if [ -s "$pause_input" ] || [ -f "$pause_log" ]; then
   pauses="$(mktemp)"
   awk '
     function stamp(   end) { end = index($0, "]"); return substr($0, 2, end - 2) }
@@ -32,7 +38,7 @@ if [ -f "$pause_log" ]; then
       sub(/ms$/, "", ms)
       printf "%.3f\tgc\t%s\t%s\n", ms, cause, stamp()
     }
-  ' "$pause_log" | sort -t "$tab" -k1,1nr > "$pauses"
+  ' "$pause_input" | sort -t "$tab" -k1,1nr > "$pauses"
 
   total="$(wc -l < "$pauses" | tr -d ' ')"
   over_100ms="$(awk -F '\t' '$1 > 100' "$pauses" | wc -l | tr -d ' ')"
@@ -46,7 +52,8 @@ if [ -f "$pause_log" ]; then
 
   echo
   # Heap sizes in the "before->after(capacity)" token of each collection, in MB. A collection that leaves most of the
-  # capacity occupied is what makes the next one a Full GC.
+  # capacity occupied is what makes the next one a Full GC. Remark and Cleanup free nothing, so their figures are the
+  # occupancy the next collection reclaims, not what is left; they are left out (#3378).
   awk '
     function mb(text,   value, unit) {
       value = text + 0
@@ -55,7 +62,7 @@ if [ -f "$pause_log" ]; then
       if (unit == "G") return value * 1024
       return value
     }
-    /\[gc *\]/ && / Pause / && $NF ~ /ms$/ {
+    /\[gc *\]/ && / Pause / && $NF ~ /ms$/ && !/ Pause (Remark|Cleanup) / {
       full = index($0, " Pause Full") > 0
       ms = $NF
       sub(/ms$/, "", ms)
@@ -81,10 +88,47 @@ if [ -f "$pause_log" ]; then
       if (fulls > 0 && fullAfter != "") printf "Heap after a Full GC: %d MB.\n", fullAfter
       else print "Heap after a Full GC: none logged."
     }
-  ' "$pause_log"
+  ' "$pause_input"
+
+  echo
+  # A safepoint's time is reaching it (every Java thread stopping) plus the work done at it. Only the work is GC; a
+  # long reach is one thread that kept running, and -XX:+SafepointTimeout names it in a warning just before the
+  # safepoint's own line.
+  reaches="$(mktemp)"
+  awk '
+    function stamp(   end) { end = index($0, "]"); return substr($0, 2, end - 2) }
+    function ns(label,   rest) {
+      rest = substr($0, index($0, label) + length(label))
+      sub(/ ns.*/, "", rest)
+      return rest / 1000000
+    }
+    /\[safepoint *\]/ && index($0, "] # \"") {
+      name = substr($0, index($0, "] # \"") + 5)
+      name = substr(name, 1, index(name, "\"") - 1)
+      if (index(" " late " ", " " name " ") == 0) late = late (late == "" ? "" : " ") name
+      next
+    }
+    /\[safepoint *\]/ && index($0, "Safepoint \"") && index($0, "Reaching safepoint: ") {
+      rest = substr($0, index($0, "Safepoint \"") + 11)
+      cause = substr(rest, 1, index(rest, "\"") - 1)
+      reach = ns("Reaching safepoint: ")
+      at = index($0, "At safepoint: ") ? ns("At safepoint: ") : 0
+      if (reach > 100) printf "%.3f\t%.3f\t%s\t%s\t%s\n", reach, at, cause, (late == "" ? "-" : late), stamp()
+      late = ""
+    }
+  ' "$pause_input" | sort -t "$tab" -k1,1nr > "$reaches"
+  echo "Time to safepoint: $(wc -l < "$reaches" | tr -d ' ') over 100 ms, $(awk -F '\t' '$1 > 1000' "$reaches" | wc -l | tr -d ' ') over 1 s."
+  if [ -s "$reaches" ]; then
+    echo
+    echo "| Reaching ms | At safepoint ms | Cause | Thread not reaching it | Timestamp |"
+    echo "|---:|---:|---|---|---|"
+    head -n 10 "$reaches" | awk -F '\t' '{ printf "| %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5 }'
+  fi
+  rm -f "$reaches"
 else
   echo "No $pause_log."
 fi
+rm -f "$pause_input"
 
 echo
 

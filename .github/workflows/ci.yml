@@ -307,11 +307,13 @@ jobs:
       # Tests run inside sbt's own JVM (no `fork`), so SBT_OPTS reaches them. GC and safepoint logs plus the stall
       # sampler's file (StallSampler) let a test that overshot its budget (#2016) be matched to a whole-JVM stall by
       # wall-clock time. Written to jvm-diag/, outside sbt's target/, which "Upload JVM stall diagnostics" collects.
+      # SafepointTimeout names, in that log, any thread that keeps a safepoint waiting over 500 ms: the 3.7 s stalls that
+      # broke wall-clock specs were one thread not stopping, not GC work (#3378).
       - name: Enable JVM stall diagnostics
         shell: bash
         run: |
           mkdir -p jvm-diag
-          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -Dserenity.test.stallLog=jvm-diag/stalls.log" >> "$GITHUB_ENV"
+          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500 -Dserenity.test.stallLog=jvm-diag/stalls.log" >> "$GITHUB_ENV"
 
       # Ten specs `assume` a display and were cancelled on this headless runner, so nothing on Linux ran them. The perf
       # job's virtual display, at a size that fits its largest window, lets them run; the one test that needs AWT to be
