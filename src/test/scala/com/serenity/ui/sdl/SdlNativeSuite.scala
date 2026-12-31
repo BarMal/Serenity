@@ -14,6 +14,7 @@ class SdlNativeSuite
       new SdlGlThreadsNativeSpec,
       new SdlWindowControlNativeSpec,
       new SdlWindowChromeNativeSpec,
+      new SdlWindowMoveNativeSpec,
       new SdlFileDialogsNativeSpec,
       new SdlClipboardNativeSpec,
       new SdlKeyboardLayoutsNativeSpec,
