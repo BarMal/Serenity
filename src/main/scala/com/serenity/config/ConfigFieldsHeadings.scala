@@ -12,10 +12,10 @@ private[config] object ConfigFieldsHeadings:
   import FieldCodec.*
 
   private val size: FieldCodec[Option[Float]] =
-    float.filtered(value => value >= HeadingsConfig.SizeRange._1 && value <= HeadingsConfig.SizeRange._2).orAuto
+    float.between(HeadingsConfig.SizeRange._1, HeadingsConfig.SizeRange._2).orAuto
 
   private val space: FieldCodec[Option[Float]] =
-    float.filtered(value => value >= HeadingsConfig.SpaceRange._1 && value <= HeadingsConfig.SpaceRange._2).orAuto
+    float.between(HeadingsConfig.SpaceRange._1, HeadingsConfig.SpaceRange._2).orAuto
 
   private val flag: FieldCodec[Option[Boolean]] = boolean.orAuto
 
@@ -23,6 +23,7 @@ private[config] object ConfigFieldsHeadings:
 
   private val alignment: FieldCodec[Option[ParagraphAlignment]] =
     enumerated[ParagraphAlignment](
+      ParagraphAlignment.values,
       text =>
         text.toLowerCase(Locale.ROOT) match
           case "left"              => Some(ParagraphAlignment.Left)
@@ -57,16 +58,27 @@ private[config] object ConfigFieldsHeadings:
       case HeadingColour.Muted        => "muted"
       case HeadingColour.Fixed(color) => colorToHex(color)
 
+  private val namedColours: List[String] =
+    List(
+      HeadingColour.Text,
+      HeadingColour.Heading,
+      HeadingColour.Accent,
+      HeadingColour.Secondary,
+      HeadingColour.Muted
+    ).map(colourKey)
+
   /** `auto` follows the global colour; `text`, `heading`, `accent`, `secondary`, `muted` or `#RRGGBB` say what this
     * level is.
     */
-  private val levelColour: FieldCodec[Option[HeadingColour]] = enumerated(parseColour, colourKey).orAuto
+  private val levelColour: FieldCodec[Option[HeadingColour]] =
+    spelled(SettingKind.Colour(namedColours), parseColour, colourKey).orAuto
 
   /** `auto` keeps each kind of document's own look; `text`, `heading`, `accent`, `secondary` or `muted` applies to
     * both.
     */
   private val globalColour: FieldCodec[Option[HeadingColour]] =
-    enumerated[HeadingColour](
+    spelled[HeadingColour](
+      SettingKind.Choice(namedColours),
       text =>
         parseColour(text).flatMap {
           case HeadingColour.Fixed(_) => None
@@ -76,7 +88,7 @@ private[config] object ConfigFieldsHeadings:
     ).orAuto
 
   private val threshold: FieldCodec[Float] =
-    float.filtered(value => value >= HeadingsConfig.ThresholdRange._1 && value <= HeadingsConfig.ThresholdRange._2)
+    float.between(HeadingsConfig.ThresholdRange._1, HeadingsConfig.ThresholdRange._2)
 
   private def levelField[A](level: Int, attribute: String, codec: FieldCodec[Option[A]])(
     get: HeadingLevelConfig => Option[A],

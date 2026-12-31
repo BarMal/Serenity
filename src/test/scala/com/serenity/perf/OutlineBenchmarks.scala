@@ -5,13 +5,14 @@ import java.nio.file.Files
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
+import com.serenity.config.StatusSegment
 import com.serenity.document.{BookOutlineReader, DocumentOutline, SectionWordCounts}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.manuscript.ManuscriptProject
 import com.serenity.rope.Balance
 import com.serenity.state.core.EditorState
 import com.serenity.state.manager.HeadingPicker
-import com.serenity.state.models.{AppState, BookOutline, Buffer, BufferId}
+import com.serenity.state.models.{AppState, BookOutline, Buffer, BufferId, StatusLineText}
 import com.serenity.text.SectionWordMemo
 import com.serenity.ui.layout.Symbol
 
@@ -22,7 +23,8 @@ import com.serenity.ui.layout.Symbol
   *
   * `book` is the same novel as a book of 30 chapter files beside a `manuscript.conf`: `read.cold` reads and counts
   * every file, `read.unchanged` finds every file as it was read last, and `picker_open` opens Go to Heading over the
-  * book with chapter one in the editor, as each open does once the book has been read.
+  * book with chapter one in the editor, as each open does once the book has been read. `status_goal` is the status
+  * line's word goal segment over that book, which every frame that shows the status line renders.
   */
 private[perf] object OutlineBenchmarks:
 
@@ -72,11 +74,7 @@ private[perf] object OutlineBenchmarks:
       buffer.document.content.insert(buffer.document.content.weight - 1, " again") match
         case Some(rope) => rope
         case None       => buffer.document.content
-    lazy val memo                               = SectionWordMemo()
-    lazy val project                            = bookOnDisk()
-    lazy val book                               = BookOutlineReader.read(project, None).unsafeRunSync()
-    lazy val editing                            = editingFirstChapter(project, book)
-    def readBook(previous: Option[BookOutline]) = BookOutlineReader.read(project, previous).unsafeRunSync()
+    lazy val memo = SectionWordMemo()
     List(
       BenchmarkRunner.Benchmark.building(buffer)(
         BenchmarkRunner.Benchmark(
@@ -109,7 +107,15 @@ private[perf] object OutlineBenchmarks:
           ,
           minBatch = 10
         )
-      ),
+      )
+    ) ::: bookBenchmarks()
+
+  private def bookBenchmarks(): List[BenchmarkRunner.Benchmark] =
+    lazy val project                            = bookOnDisk()
+    lazy val book                               = BookOutlineReader.read(project, None).unsafeRunSync()
+    lazy val editing                            = editingFirstChapter(project, book)
+    def readBook(previous: Option[BookOutline]) = BookOutlineReader.read(project, previous).unsafeRunSync()
+    List(
       BenchmarkRunner.Benchmark.building(project)(
         BenchmarkRunner.Benchmark(
           "outline.book.read.cold.novel_30_files",
@@ -135,6 +141,16 @@ private[perf] object OutlineBenchmarks:
           100,
           () => assert(pickerShown(editing)),
           () => HeadingPicker.withPickerOpened(editing)
+        )
+      ),
+      BenchmarkRunner.Benchmark.building(editing)(
+        BenchmarkRunner.Benchmark(
+          "outline.book.status_goal.novel_30_files",
+          50,
+          200,
+          () => assert(StatusLineText.render(editing, List(StatusSegment.WordGoal)).exists(_.contains("in the book"))),
+          () => StatusLineText.render(editing, List(StatusSegment.WordGoal)),
+          minBatch = 10
         )
       )
     )
