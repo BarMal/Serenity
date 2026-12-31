@@ -1,0 +1,162 @@
+package com.serenity.command
+
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, ConfigFileFormat, ConfigRegistry}
+import com.serenity.rope.Balance
+import com.serenity.state.models.*
+import com.serenity.ui.layout.*
+import com.serenity.ui.widget.TextField
+import com.typesafe.config.ConfigFactory
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** With `ui.palette.section_headings` on (the default), the command picker groups its results under a heading per
+  * section -- File, Edit, View, Project, Settings -- in the order of each section's best result, so the top result stays
+  * first. Off, it lists them exactly as today.
+  */
+class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
+
+  given Balance                   = Balance.default
+  given registry: CommandRegistry = CommandRegistry.default
+
+  private def runner(config: AppConfig) = CommandRunner.empty.activate(registry, config)
+
+  private def searched(query: String, config: AppConfig = AppConfig.conventional): ListPicker =
+    val opened = CommandPicker.opened(runner(config), registry)
+    ListPickerSearch.refreshed(opened.copy(query = Some(TextField.of(query))), AppState.initial)
+
+  private def choices(picker: ListPicker): Vector[ListChoice] =
+    picker.items.toOption.map(_.items.toVector).getOrElse(Vector.empty)
+
+  private val off = AppConfig.conventional.withPaletteSectionHeadings(false)
+
+  "With headings off, the picker" should "list its results exactly as the palette ranks them" in {
+    val ranked = runner(off).updateSearchTerm("line").visibleItems.map(CommandRunnerSearch.itemLabel)
+
+    choices(searched("line", off)).map(_.label) shouldBe ranked.toVector
+    choices(searched("line", off)).flatMap(_.section) shouldBe empty
+  }
+
+  "With headings on, the picker" should "keep each section's results together, sections in the order of their best" in {
+    val grouped  = choices(searched("line"))
+    val sections = grouped.map(_.section.getOrElse(fail("every choice has a section")))
+    val firstSeen = sections.distinct
+
+    sections shouldBe firstSeen.flatMap(section => sections.filter(_ == section))
+    firstSeen shouldBe choices(searched("line", off)).map(_.action.category.label).distinct
+  }
+
+  it should "keep the same results, the top one still first" in {
+    val grouped = choices(searched("line"))
+    val ranked  = choices(searched("line", off))
+
+    grouped.map(_.label).sorted shouldBe ranked.map(_.label).sorted
+    grouped.headOption.map(_.label) shouldBe ranked.headOption.map(_.label)
+  }
+
+  it should "keep each section's own results in their ranked order" in {
+    val grouped = choices(searched("line"))
+    val ranked  = choices(searched("line", off))
+    grouped.flatMap(_.section).distinct.foreach { section =>
+      grouped.filter(_.section.contains(section)).map(_.label) shouldBe
+        ranked.filter(_.action.category.label == section).map(_.label)
+    }
+  }
+
+  it should "leave the category out of a command's hint, as its heading names it" in {
+    choices(searched("save")).find(_.label == "Save").flatMap(_.hint) shouldBe Some("ctrl+s")
+    choices(searched("save", off)).find(_.label == "Save").flatMap(_.hint) shouldBe Some("File  ctrl+s")
+  }
+
+  "The picker's composition" should "put a muted, unselectable heading above each section's first shown result" in {
+    val picker = ListPicker
+      .of(
+        "Commands",
+        Vector(
+          choice("Save", "File"),
+          choice("Save As", "File"),
+          choice("Split Pane", "View")
+        ),
+        ListPicker.NoMatches
+      )
+    val boxes    = planFor(picker).paintBoxes
+    val headings = boxes.filter(box => box.text.exists(Set("File", "View")) && box.actionId.isEmpty)
+
+    headings.flatMap(_.text) shouldBe List("File", "View")
+    headings.map(_.tone).distinct shouldBe List(OverlayTone.Muted)
+    rowOf(boxes, "File") should be < rowOf(boxes, "Save")
+    rowOf(boxes, "Save As") should be < rowOf(boxes, "View")
+    rowOf(boxes, "View") should be < rowOf(boxes, "Split Pane")
+  }
+
+  it should "leave a picker whose choices have no sections as it was" in {
+    val plain = ListPicker.of("Pick", Vector(ListChoice("One", None, cmd("one"))), ListPicker.NoMatches)
+
+    planFor(plain).paintBoxes.flatMap(_.text) should not contain "File"
+  }
+
+  it should "count heading rows in the frame's height" in {
+    val withSections = ListPicker.of(
+      "Commands",
+      Vector(choice("Save", "File"), choice("Split Pane", "View")),
+      ListPicker.NoMatches
+    )
+    val without = ListPicker.of(
+      "Commands",
+      Vector(choice("Save", "File").copy(section = None), choice("Split Pane", "View").copy(section = None)),
+      ListPicker.NoMatches
+    )
+    val wrap = ModalWrap.ofContent(60)
+
+    ListPickerComposition.frameHeight(withSections, wrap) shouldBe ListPickerComposition.frameHeight(without, wrap) + 2
+  }
+
+  it should "keep every row inside a short frame, the highlighted choice among them" in {
+    val many = ListPicker
+      .of("Commands", Vector.tabulate(8)(i => choice(s"C$i", if i < 4 then "File" else "View")), ListPicker.NoMatches)
+    val boxes = ModalSurfaceComposition
+      .forModal(Modal.ListPicker(many), LayoutRect(0, 0, 60, 9), 1)
+      .getOrElse(fail("expected a composition"))
+      .paintBoxes
+    val content = SurfaceFrameLayout(LayoutRect(0, 0, 60, 9)).contentRect
+
+    all(boxes.map(box => box.rect.y + box.rect.height)) should be <= (content.y + content.height).toDouble
+    boxes.exists(_.text.exists(_.startsWith("C0"))) shouldBe true
+  }
+
+  "ui.palette.section_headings" should "be on by default" in {
+    AppConfig.conventional.surfaceConfig.paletteSectionHeadings shouldBe true
+  }
+
+  it should "be a registered setting that reads back from the config file" in {
+    val field  = ConfigRegistry.fields.find(_.key == "ui.palette.section_headings").getOrElse(fail("not registered"))
+    val parsed = ConfigFactory.parseString(ConfigFileFormat.render(off))
+
+    field.readValue(AppConfig.conventional, parsed.getValue(field.key)).map(_.surfaceConfig.paletteSectionHeadings) shouldBe
+      Some(false)
+  }
+
+  it should "follow a change of the setting while the runner is open" in {
+    runner(AppConfig.conventional).updateInputItems(off).sectionHeadings shouldBe false
+  }
+
+  "The settings tree" should "offer the switch under Interface Layout" in {
+    runner(AppConfig.conventional).submenuItems("settings-interface-layout").map(_.id) should contain(
+      "palette-section-headings"
+    )
+  }
+
+  private def cmd(name: String): Command =
+    Command.typed(name, name, CommandIntent.Session(SessionIntent.OpenNamedSession(com.serenity.session.SessionId(name))))
+
+  private def choice(label: String, section: String): ListChoice =
+    ListChoice(label, None, cmd(label), columns = true, section = Some(section))
+
+  private def planFor(picker: ListPicker): ResolvedSurfaceComposition =
+    ModalSurfaceComposition.forModal(Modal.ListPicker(picker), LayoutRect(0, 0, 60, 24), 1).getOrElse(fail("no plan"))
+
+  private def rowOf(boxes: List[SurfacePaintBox], text: String): Double =
+    boxes
+      .find(box => box.text.contains(text) || box.segments.headOption.exists(_.text == text))
+      .map(_.rect.y)
+      .getOrElse(fail(s"no box for $text"))
