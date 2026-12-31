@@ -42,13 +42,39 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     choices(this.searched("line", off)).flatMap(_.section) shouldBe empty
   }
 
-  "With headings on, the picker" should "keep each section's results together, sections in the order of their best" in {
-    val grouped   = choices(searched("line"))
+  private def isWeak(choice: ListChoice, term: String): Boolean =
+    choice.action.category != CommandCategory.Settings && !CommandRunnerSearch.isStrongCommandMatch(choice.action, term)
+
+  "With headings on, the picker" should "keep each section's strong results together, sections in the order of their best" in {
+    val grouped   = choices(searched("line")).filterNot(_.section.contains(CommandPicker.OtherMatches))
     val sections  = grouped.map(_.section.getOrElse(fail("every choice has a section")))
     val firstSeen = sections.distinct
 
     sections shouldBe firstSeen.flatMap(section => sections.filter(_ == section))
-    firstSeen shouldBe choices(searched("line", off)).map(_.action.category.label).distinct
+    firstSeen shouldBe choices(searched("line", off)).filterNot(isWeak(_, "line")).map(_.action.category.label).distinct
+  }
+
+  it should "lead with the section of its best result" in {
+    val best = choices(searched("line", off)).headOption.getOrElse(fail("no results"))
+
+    best.label shouldBe "Go to Line"
+    choices(searched("line")).headOption.flatMap(_.section) shouldBe Some(best.action.category.label)
+  }
+
+  it should "list weak matches after every strong one, under Other matches, in ranked order" in {
+    val (strong, weak) = choices(searched("line")).span(!_.section.contains(CommandPicker.OtherMatches))
+
+    weak should not be empty
+    weak.map(_.section).distinct shouldBe Vector(Some(CommandPicker.OtherMatches))
+    strong.exists(isWeak(_, "line")) shouldBe false
+    weak.forall(isWeak(_, "line")) shouldBe true
+    weak.map(_.label) shouldBe choices(searched("line", off)).filter(isWeak(_, "line")).map(_.label)
+  }
+
+  it should "keep a weak match's category in its hint, as Other matches does not name it" in {
+    val weak = choices(searched("line")).find(_.section.contains(CommandPicker.OtherMatches)).getOrElse(fail("no weak"))
+
+    weak.hint.exists(_.startsWith(weak.action.category.label)) shouldBe true
   }
 
   it should "keep the same results, the top one still first" in {
@@ -62,9 +88,9 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   it should "keep each section's own results in their ranked order" in {
     val grouped = choices(searched("line"))
     val ranked  = choices(searched("line", off))
-    grouped.flatMap(_.section).distinct.foreach { section =>
+    grouped.flatMap(_.section).distinct.filterNot(_ == CommandPicker.OtherMatches).foreach { section =>
       grouped.filter(_.section.contains(section)).map(_.label) shouldBe
-        ranked.filter(_.action.category.label == section).map(_.label)
+        ranked.filterNot(isWeak(_, "line")).filter(_.action.category.label == section).map(_.label)
     }
   }
 
