@@ -349,7 +349,7 @@ private[renderer] object OverlayRowPainter:
   ): Int =
     row.layout match
       case OverlayRowLayout.List(ListRowShape.TwoLine, _) => cellMetrics.ascent
-      case _                                              => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
+      case _ => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
 
   /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
   private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
