@@ -19,7 +19,8 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
   def activity: SurfaceActivity
 
   /** Where the canvas has been moved to from the pixels the kept rects are in. */
-  protected def translationPx: (Double, Double)
+  protected def translationXPx: Double
+  protected def translationYPx: Double
 
   def devicePixelScaleX: Double
 
@@ -93,9 +94,10 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
   private def inEachPieceOf(box: PixelRect, margin: Int)(draw: => Unit): Unit =
     if keptNear(box, margin).isEmpty then draw
     else
-      val (shiftX, shiftY) = translationPx
-      val (width, height)  = extentPx
-      val visible          = PixelRect(math.floor(shiftX).toInt, math.floor(shiftY).toInt, width + 1, height + 1)
+      val shiftX          = translationXPx
+      val shiftY          = translationYPx
+      val (width, height) = extentPx
+      val visible         = PixelRect(math.floor(shiftX).toInt, math.floor(shiftY).toInt, width + 1, height + 1)
       val reach =
         PixelRect(box.xPx - margin, box.yPx - margin, box.widthPx + 2 * margin, box.heightPx + 2 * margin)
       val pieces = keptReach.get.uncoveredWithin(reach, visible, () => activity.clipSwept())
@@ -114,12 +116,14 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
 
   /** The whole pixels of the frame that a box in the canvas's own coordinates touches. */
   private def onFrame(left: Float, top: Float, right: Float, bottom: Float): PixelRect =
-    val (shiftX, shiftY) = translationPx
-    val (x, y)           = (math.floor(left + shiftX).toInt, math.floor(top + shiftY).toInt)
+    val shiftX = translationXPx
+    val shiftY = translationYPx
+    val (x, y) = (math.floor(left + shiftX).toInt, math.floor(top + shiftY).toInt)
     PixelRect(x, y, math.ceil(right + shiftX).toInt - x, math.ceil(bottom + shiftY).toInt - y)
 
   private def onCanvas(rect: PixelRect): Rect =
-    val (shiftX, shiftY) = translationPx
+    val shiftX = translationXPx
+    val shiftY = translationYPx
     Rect.Companion.makeLTRB(
       (rect.xPx - shiftX).toFloat,
       (rect.yPx - shiftY).toFloat,
