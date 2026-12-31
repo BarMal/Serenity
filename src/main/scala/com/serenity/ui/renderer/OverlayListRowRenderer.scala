@@ -54,7 +54,7 @@ private[renderer] object OverlayListRowRenderer:
       if measuring then ListRowLayout.lineOffsetPx(shape, heightPx.toDouble, cellMetrics.lineHeight.toDouble, line)
       else 0.0
 
-    def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean, matches: Vector[Int] = Vector.empty): Unit =
+    def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean): Unit =
       val offsetPx = piece.x * unitPx
       val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
       val lineY    = y + piece.line
@@ -81,22 +81,38 @@ private[renderer] object OverlayListRowRenderer:
                 rowBackground,
                 font
               )
-              if matches.nonEmpty then underlineMatches(piece, segment, matches, column, lineY, bold)
               if bold then surface.disableStyle(theme.focusStyle)
             }
           }
         }
       }
 
-    // Inside the glyph pass's translations, so a rule or a redrawn letter lands where its glyph was drawn.
+    // A pass of its own after the title's, in the same translations, so a rule or a redrawn letter lands where its
+    // glyph was drawn. Kept out of `draw`: a bigger `draw` stops the JIT inlining it, and every row then allocates the
+    // closures it used to keep off the heap.
+    def underlineTitle(piece: ListRowPiece, segment: OverlaySegment, matches: Vector[Int], bold: Boolean): Unit =
+      val offsetPx = piece.x * unitPx
+      val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
+      val lineY    = y + piece.line
+      val inRow    = if measuring then offsetPx - column * cellWidthPx else 0.0
+      surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
+        surface.pixels.withPixelTranslation(-textInsetPx, lineOffsetPx(piece.line)) {
+          surface.panelOutlines.fold(underlineMatches(piece, segment, matches, column, inRow, lineY, bold))(
+            _.withRectClip(x, lineY, width, 1)(underlineMatches(piece, segment, matches, column, inRow, lineY, bold))
+          )
+        }
+      }
+
     def underlineMatches(
       piece: ListRowPiece,
       segment: OverlaySegment,
       matches: Vector[Int],
       column: Int,
+      inRow: Double,
       lineY: Int,
       bold: Boolean
-    ): Unit =
+    ): Unit = surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
+      if bold then surface.enableStyle(theme.focusStyle)
       val cut    = piece.text != segment.text && piece.text.endsWith(ListRowLayout.Ellipsis)
       val shown  = if cut then piece.text.length - 1 else piece.text.length
       val colour = matchColour(theme, rowBackground, selected)
@@ -106,12 +122,12 @@ private[renderer] object OverlayListRowRenderer:
         val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + cellMetrics.ascent + 1
         val ruleHeight  = math.max(1, math.round(cellMetrics.lineHeight / 14.0).toInt)
         eachMatchedRun(matches, shown) { (from, until) =>
-          val left  = startPx + measured(piece.text.substring(0, from), advances, measureFont)
-          val width = measured(piece.text.substring(from, until), advances, measureFont)
+          val left     = startPx + measured(piece.text.substring(0, from), advances, measureFont)
+          val runWidth = measured(piece.text.substring(from, until), advances, measureFont)
           surface.pixels.fillPixelRect(
             math.round(left).toInt,
             ruleY,
-            math.max(1, math.round(width).toInt),
+            math.max(1, math.round(runWidth).toInt),
             ruleHeight,
             colour
           )
@@ -123,6 +139,8 @@ private[renderer] object OverlayListRowRenderer:
           CharacterRenderer.renderStringPlain(surface, x + column + from, lineY, piece.text.substring(from, until))
         }
         surface.disableStyle(MatchStyle)
+      if bold then surface.disableStyle(theme.focusStyle)
+    }
 
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
@@ -151,7 +169,9 @@ private[renderer] object OverlayListRowRenderer:
         .filter(_ => segment.tone == OverlayTone.Muted && segment.foregroundColor.isEmpty)
         .fold(segment)(color => segment.copy(foregroundColor = Some(color)))
 
-    placement.title.foreach(draw(_, shown(parts.title), bold = selected, parts.titleMatches))
+    placement.title.foreach(draw(_, shown(parts.title), bold = selected))
+    if parts.titleMatches.nonEmpty then
+      placement.title.foreach(underlineTitle(_, shown(parts.title), parts.titleMatches, bold = selected))
     placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
     placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
 
