@@ -425,7 +425,7 @@ class AllocationGateTests(unittest.TestCase):
             "novel.open.first_frame",
             "novel.open.squiggles_settled",
             "novel.typing.mid_chapter",
-            "novel.typing_frame_2x.mid_chapter.skia_raster",
+            "novel.typing_frame_2x.mid_chapter_page.skia_raster",
         ):
             self.assertTrue(compare_perf_runs.is_excluded(row, listed), row)
         self.assertFalse(compare_perf_runs.is_excluded("novel.page_down", listed))
