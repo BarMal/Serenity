@@ -116,7 +116,10 @@ private[layout] object PanelContentResolver:
       case SurfaceLayoutKind.Compact =>
         List(s"${lines.length} lines", s"line ${lastShown + 1}")
 
-    ResolvedSurfaceContent(SurfaceContentResolver.titleFor(mode, "terminal"), rows = shaped.map(OverlayRow(_)))
+    ResolvedSurfaceContent(
+      SurfaceContentResolver.titleFor(mode, panelName(PanelId.ProjectOutput)),
+      rows = shaped.map(OverlayRow(_))
+    )
 
   /** One rendered outline row paired with the index into `symbols` it represents, when the row is addressable at all --
     * `None` for the `Horizontal`/`Compact` summary rows, which have never been mouse-selectable
@@ -206,7 +209,7 @@ private[layout] object PanelContentResolver:
     scroll: ListScroll = ListScroll()
   ): ResolvedSurfaceContent =
     ResolvedSurfaceContent(
-      SurfaceContentResolver.titleFor(mode, "outline"),
+      SurfaceContentResolver.titleFor(mode, panelName(PanelId.Outline)),
       rows = outlineRowViews(rect, symbols, activeLocation, scroll).map(_.row)
     )
 
@@ -263,7 +266,7 @@ private[layout] object PanelContentResolver:
     scroll: ListScroll = ListScroll()
   ): ResolvedSurfaceContent =
     ResolvedSurfaceContent(
-      SurfaceContentResolver.titleFor(mode, "comments"),
+      SurfaceContentResolver.titleFor(mode, panelName(PanelId.Comments)),
       rows = commentsRowViews(rect, symbols, activeLocation, scroll).map(_.row)
     )
 
@@ -326,7 +329,7 @@ private[layout] object PanelContentResolver:
     scroll: ListScroll = ListScroll()
   ): ResolvedSurfaceContent =
     ResolvedSurfaceContent(
-      SurfaceContentResolver.titleFor(mode, "diagnostics"),
+      SurfaceContentResolver.titleFor(mode, panelName(PanelId.Diagnostics)),
       rows = diagnosticsRowViews(rect, issues, activeLocation, scroll).map(_.row)
     )
 
@@ -344,6 +347,9 @@ private[layout] object PanelContentResolver:
   /** A muted, unselectable row standing in for a list with nothing in it. */
   private def emptyStateRow(message: String): OverlayRow =
     OverlayRow(message, segments = List(OverlaySegment(message, tone = OverlayTone.Muted)))
+
+  /** A docked panel is titled as the command that opens it names it. */
+  private def panelName(id: PanelId): String = PanelRegistry.registrationFor(id).label
 
   private def sectionHeadingRow(title: String): OverlayRow =
     OverlayRow(title, segments = List(OverlaySegment(title, tone = OverlayTone.Muted)))
