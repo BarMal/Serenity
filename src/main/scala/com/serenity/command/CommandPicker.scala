@@ -68,14 +68,17 @@ object CommandPicker:
     choicesFrom(runner.updateSearchTerm(term)(using registry), term)
 
   private def choicesFrom(found: CommandRunner, term: String): Vector[ListChoice] =
-    val listed = found.visibleItems.toVector.flatMap(choiceFor(found, term))
+    val listed =
+      found.visibleItems.toVector.flatMap(item => choiceFor(found, term)(item).map(_ -> isStrongItem(item, term)))
     val matched =
       if found.underlineMatches && term.trim.nonEmpty then
-        listed.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
+        listed.map((choice, strong) =>
+          choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)) -> strong
+        )
       else listed
-    if !found.sectionHeadings then matched
-    else if term.trim.isEmpty then browsed(matched, found.commandUsage)
-    else grouped(matched, term)
+    if !found.sectionHeadings then matched.map(_._1)
+    else if term.trim.isEmpty then browsed(matched.map(_._1), found.commandUsage)
+    else grouped(matched)
 
   /** Before anything is typed: up to [[RecentLimit]] of the most recently run commands under [[Recent]], then every
     * other choice under its section, sections in the menu bar's order with Settings last, each listing its menu's
@@ -98,18 +101,24 @@ object CommandPicker:
     * top choice stays first. The weak ones follow under [[OtherMatches]], in ranked order, so no weak choice is listed
     * ahead of a strong one.
     */
-  private def grouped(choices: Vector[ListChoice], term: String): Vector[ListChoice] =
-    val (strong, weak) = choices.partition(choice => isStrong(choice.action, term))
-    val sectioned      = strong.map(choice => choice.copy(section = Some(choice.action.category.label)))
+  private def grouped(choices: Vector[(ListChoice, Boolean)]): Vector[ListChoice] =
+    val (strong, weak) = choices.partition(_._2)
+    val sectioned      = strong.map((choice, _) => choice.copy(section = Some(choice.action.category.label)))
     sectioned.map(_.section).distinct.flatMap(section => sectioned.filter(_.section == section)) ++
-      weak.map(_.copy(section = Some(OtherMatches)))
+      weak.map((choice, _) => choice.copy(section = Some(OtherMatches)))
 
-  /** A settings hit, any choice before anything is typed, or a command whose name or label the query matches at least
-    * as a substring. A match in the description alone is weak here, though the palette ranks it as strong: nothing on
-    * the row shows why it is listed, so it waits under [[OtherMatches]].
+  /** A settings hit always; a command as [[isStrong]] says, whatever its section. */
+  private def isStrongItem(item: CommandSurfaceItem, term: String): Boolean =
+    item match
+      case CommandSurfaceItem.CommandItem(command, _) => isStrong(command, term)
+      case _                                          => true
+
+  /** Any command before anything is typed, or one whose name or label the query matches at least as a substring. A
+    * match in the description alone is weak here, though the palette ranks it as strong: nothing on the row shows why
+    * it is listed, so it waits under [[OtherMatches]].
     */
   private def isStrong(action: Command, term: String): Boolean =
-    term.trim.isEmpty || action.category == CommandCategory.Settings ||
+    term.trim.isEmpty ||
       List(action.name, action.label).flatMap(CommandRunnerSearch.fuzzyScore(term, _)).exists(_ >= StrongScore)
 
   /** The score of a substring hit, the lowest the palette counts as a strong match. */
