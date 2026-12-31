@@ -51,7 +51,11 @@ class PickerResultCountSpec extends AnyFlatSpec with Matchers:
 
     count.segments.map(_.text) shouldBe List("3 results")
     count.segments.map(_.tone) shouldBe List(OverlayTone.Muted)
-    count.segments.map(_.rightAligned) shouldBe List(true)
+    count.layout match
+      case SurfacePaintLayout.List(_, parts) =>
+        parts.trailing.map(_.text) shouldBe Some("3 results")
+        parts.title.text shouldBe ""
+      case other => fail(s"the count should right-align as a list row's trailing part, not $other")
     count.rect.right shouldBe headerBox(p).rect.right
   }
 

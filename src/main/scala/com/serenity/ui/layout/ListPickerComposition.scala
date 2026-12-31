@@ -102,7 +102,8 @@ object ListPickerComposition:
     ModalSurfaceComposition.plan(bounds, header :: queryRow ++ rows ++ messageRow ++ footerRow)
 
   /** The query field, then -- while a counting picker's query matched something -- a muted count at the row's right
-    * end, the field stopping a cell short of it.
+    * end, the field stopping a cell short of it. The count is a list row's trailing part, so it keeps the same right
+    * margin as the choices' key hints below it.
     */
   private def queryRowBoxes(
     picker: ListPicker,
@@ -112,17 +113,19 @@ object ListPickerComposition:
   ): List[SurfacePaintBox] =
     val row = ModalSurfaceComposition.rowRect(bounds, 1)
     resultCount(picker).fold(List(queryBox(field, row))) { text =>
-      val cells = cellsOf(text, measure)
-      val count = row.copy(x = row.right - cells, width = cells.toDouble)
+      val cells   = cellsOf(text, measure)
+      val count   = row.copy(x = row.right - cells, width = cells.toDouble)
+      val counted = OverlaySegment(text, tone = OverlayTone.Muted)
       List(
         queryBox(field, row.copy(width = math.max(0.0, row.width - cells - 1))),
         ModalSurfaceComposition.textBox(
           text,
           count,
-          segments = List(
-            OverlaySegment(text, tone = OverlayTone.Muted, allocatedWidth = Some(cells), rightAligned = true)
+          segments = List(counted),
+          layout = SurfacePaintLayout.List(
+            ListRowShape.OneLine,
+            ListRowParts(title = OverlaySegment(""), description = None, trailing = Some(counted))
           ),
-          layout = SurfacePaintLayout.Distributed,
           tone = OverlayTone.Muted
         )
       )
@@ -134,10 +137,12 @@ object ListPickerComposition:
       .filter(matched => picker.countResults && matched > 0 && picker.queryText.nonEmpty)
       .map(matched => if matched == 1 then "1 result" else s"$matched results")
 
+  /** Cells enough for `text` between the insets a measuring surface keeps on either side of a row's text. */
   private def cellsOf(text: String, measure: TextMeasure): Int =
     measure match
-      case TextMeasure.Cells                        => CellWrapping.cellsOf(text)
-      case TextMeasure.Pixels(font, cellPx, _, adv) => math.ceil(adv.advanceOf(text, font) / cellPx).toInt
+      case TextMeasure.Cells => CellWrapping.cellsOf(text)
+      case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
+        math.ceil((advances.advanceOf(text, font) + 2 * insetPx) / cellPx).toInt
 
   def frameHeight(
     picker: ListPicker,
