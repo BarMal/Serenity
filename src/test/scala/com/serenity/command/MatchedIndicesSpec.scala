@@ -3,8 +3,9 @@ package com.serenity.command
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The characters of a label a query matched, found by the same tiers that ranked it ([[CommandRunnerSearch.fuzzyScore]]),
-  * so the palette can underline what the search actually used, and nothing when the label is not what matched.
+/** The characters of a label a query matched, found by the same tiers that ranked it
+  * ([[CommandRunnerSearch.fuzzyScore]]), so the palette can underline what the search actually used, and nothing when
+  * the label is not what matched.
   */
 class MatchedIndicesSpec extends AnyFlatSpec with Matchers:
 
@@ -40,14 +41,16 @@ class MatchedIndicesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "mark something exactly when the scorer matches the label" in {
-    val labels = List("Save", "Save As", "Toggle Line Numbers", "Go to Line", "Open Recent File", "Split Pane Vertically")
-    val terms  = List("s", "sa", "line", "tln", "line toggle", "pane split", "zz", "open file", "go line", "vert")
+    val labels =
+      List("Save", "Save As", "Toggle Line Numbers", "Go to Line", "Open Recent File", "Split Pane Vertically")
+    val terms = List("s", "sa", "line", "tln", "line toggle", "pane split", "zz", "open file", "go line", "vert")
     for
       label <- labels
       term  <- terms
-    do withClue(s"$term in $label: ") {
-      matched(term, label).nonEmpty shouldBe CommandRunnerSearch.fuzzyScore(term, label).isDefined
-    }
+    do
+      withClue(s"$term in $label: ") {
+        matched(term, label).nonEmpty shouldBe CommandRunnerSearch.fuzzyScore(term, label).isDefined
+      }
   }
 
   it should "mark only indices inside the label, in order and without repeats" in {
