@@ -1,21 +1,19 @@
 package com.serenity.ui.skia
 
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.{Callable, Executors}
 
-import com.serenity.SkiaPixels
-import com.serenity.testkit.TestFonts
-import com.serenity.ui.fonts.FontLoader
-import org.jetbrains.skia.{Font, Paint, Surface, Typeface}
+import org.jetbrains.skia.{Font, Typeface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** Text with characters the base font lacks is shaped by supplying our own font runs instead of Skiko's `TextLine`,
-  * which costs 4 to 8 ms a call whatever the text. Every claim here is a comparison against `TextLine` itself, for the
-  * code points of `FallbackRuns.checkedCodePoints` (every one of the allowlist but the ideographs, of which a fixed
-  * sample), so the two cannot drift apart unnoticed.
+  * which costs 4 to 8 ms a call whatever the text. `FallbackLinesSpec` compares it with `TextLine` itself, for the code
+  * points of `FallbackRuns.checkedCodePoints` (every one of the allowlist but the ideographs, of which a fixed sample),
+  * so the two cannot drift apart unnoticed.
   */
 final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
+
+  import FallbackLines.{Contexts, baseFonts, differences, text}
 
   /** The ranges the owner approved, before the controls are taken out. */
   private val ApprovedRanges =
@@ -31,13 +29,6 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
   private val Combining: Set[Int] =
     (0x302a to 0x302f).toSet ++ Set(0x3099, 0x309a, 0xff9e, 0xff9f)
 
-  private val Contexts: Vector[(String, String => String)] = Vector(
-    "alone"             -> (c => c),
-    "spaces both sides" -> (c => s"  $c  "),
-    "letters around"    -> (c => s"ab$c cd"),
-    "two in a row"      -> (c => s"$c$c x")
-  )
-
   private val Witnesses = Vector(0x2502, 0x2192, 0x2014)
 
   /** A base font without a box-drawing glyph on every machine: the bundled Monaspace Neon, whose file is the same
@@ -48,86 +39,6 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
       .find(t => t.getFamilyName == "Monaspace Neon" && !t.isBold)
       .map(new Font(_, 12f))
       .getOrElse(fail("the bundled Monaspace Neon is missing"))
-
-  private def text(cp: Int, wrap: String => String): String = wrap(new String(Character.toChars(cp)))
-
-  private def baseFonts: Vector[(String, Font)] =
-    val config = FontLoader.FontConfig()
-    val configured = Vector(
-      "text"       -> FontLoader.previewTextSpec(config),
-      "code"       -> FontLoader.previewCodeSpec(config),
-      "ui"         -> FontLoader.previewUiSpec(config),
-      "Serif"      -> TestFonts.serif(12f),
-      "SansSerif"  -> TestFonts.sansSerif(12f),
-      "Monospaced" -> TestFonts.monospaced(12f)
-    ).map((name, font) => s"$name (${font.family})" -> SkiaTypefaces.fontFor(font))
-    val bundled = SkiaTypefaces.bundledTypefaces.map(t => s"bundled ${t.getFamilyName}" -> new Font(t, 12f))
-    (configured ++ bundled).distinctBy((_, font) =>
-      (font.getTypeface.getFamilyName, font.getTypeface.isBold, font.getTypeface.isItalic, font.getSize)
-    )
-
-  private def pixels(stretch: SkiaShapedStretch, from: Int, until: Int): Array[Int] =
-    val surface = Surface.Companion.makeRasterN32Premul(260, 44)
-    val paint   = new Paint()
-    try
-      val canvas = surface.getCanvas
-      val _      = canvas.clear(0xffffffff)
-      paint.setColor(0xff000000)
-      stretch.draw(canvas, from, until, 12f, 30f, paint)
-      SkiaPixels.read(surface)
-    finally
-      paint.close()
-      surface.close()
-
-  private def ranges(length: Int): Vector[(Int, Int)] =
-    (Vector((0, length)) ++ (0 until length).map(i => (i, i + 1)) ++ Vector((1, length - 1)))
-      .filter((a, b) => a < b)
-      .distinct
-
-  private def differences(routed: SkiaShapedStretch, reference: SkiaShapedStretch, length: Int): Vector[String] =
-    val edges =
-      (-1 to length + 1).filter(i => routed.leftEdgeOf(i) != reference.leftEdgeOf(i)).map(i => s"leftEdgeOf($i)")
-    val draws =
-      ranges(length)
-        .filter((a, b) => !java.util.Arrays.equals(pixels(routed, a, b), pixels(reference, a, b)))
-        .map((a, b) => s"pixels[$a,$b)")
-    (edges ++ draws).toVector
-
-  /** Four workers: each font's comparisons are independent, and the reference side, `TextLine`, is the slow part. */
-  private val Workers = 4
-
-  /** One routed and one reference cache for the whole font: each owns a native `Shaper` that is never closed, and a
-    * cache per string left tens of thousands of them to the garbage collector, which a mostly idle heap does not run.
-    */
-  private def differencesOn(fontName: String, font: Font): Vector[String] =
-    val routedCache    = new SkiaShapedTextCache()
-    val referenceCache = new SkiaShapedTextCache()
-    for
-      cp              <- FallbackRuns.checkedCodePoints
-      (context, wrap) <- Contexts
-      string = text(cp, wrap)
-      found <-
-        val routed    = routedCache.stretchOf(string, ShapingFont(font, ligatures = true))
-        val reference = referenceCache.shapeLine(string, ShapingFont(font, ligatures = true))
-        differences(routed, reference, string.length).map(what => f"$fontName / U+$cp%04X / $context: $what")
-    yield found
-
-  /** The differences grouped by font and context, with the code points, so a CI log shows the pattern at a glance. */
-  private def summary(failures: Vector[String]): String =
-    val grouped = failures
-      .flatMap { line =>
-        val parts = line.split(" / ", 3)
-        if parts.length == 3 then Some((parts(0), parts(1), parts(2).takeWhile(_ != ':'))) else None
-      }
-      .groupBy((font, _, context) => (font, context))
-    grouped.toVector
-      .sortBy(_._1)
-      .map {
-        case ((font, context), items) =>
-          val codePoints = items.map(_._2).distinct.sorted
-          s"FALLBACK-RUNS DIFFERENCES [$font / $context]: ${codePoints.size} code points: ${codePoints.take(40).mkString(" ")}"
-      }
-      .mkString("\n")
 
   "The allowlist" should "be the approved ranges without the bidi and joiner controls, the separators and undefined code points" in {
     val approved =
@@ -153,25 +64,15 @@ final class FallbackRunsSpec extends AnyFlatSpec with Matchers:
     checked.count(ideographs.contains) should be < 500
   }
 
-  "Text shaped with our own runs" should "equal TextLine for every checked code point, in four contexts, on every base font" in {
-    val pool = Executors.newFixedThreadPool(Workers)
-    val failures =
-      try
-        val perFont = baseFonts.map { (fontName, font) =>
-          pool.submit(
-            new Callable[Vector[String]]:
-              def call(): Vector[String] = differencesOn(fontName, font)
-          )
-        }
-        perFont.flatMap(_.get())
-      finally pool.shutdown()
+  "The shares the fonts are compared in" should "be every base font between them, each once" in {
+    val shared = (0 until FallbackLines.Shares).flatMap(FallbackLines.share).map(_._1)
 
-    withClue(s"${failures.size} differences:\n${summary(failures)}\nfirst: ${failures.take(15).mkString("; ")}\n") {
-      failures shouldBe empty
-    }
+    shared.distinct shouldBe shared
+    shared.toSet shouldBe FallbackLines.namedFonts.map(_._1).toSet
+    FallbackLines.namedFonts should have size FallbackLines.baseFonts.size
   }
 
-  it should "not use TextLine for the cold frame's box bar, or any witness, wherever a font has the characters" in {
+  "Text shaped with our own runs" should "not use TextLine for the cold frame's box bar, or any witness, wherever a font has the characters" in {
     val used = for
       (fontName, font) <- baseFonts :+ ("bundled Monaspace Neon" -> lacking)
       cp               <- Witnesses

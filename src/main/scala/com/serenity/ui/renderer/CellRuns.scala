@@ -32,8 +32,11 @@ private[ui] object CellRuns:
   /** `text` cut into `(cell offset, piece)` where every two-cell cluster is a piece of its own and the narrow stretches
     * between are kept whole.
     */
+  /** Whether `text` holds no two-cell cluster, and so is one piece starting at its first cell. */
+  def isNarrow(text: String): Boolean = text.forall(_ < FirstWide)
+
   def pieces(text: String): Vector[(Int, String)] =
-    if text.forall(_ < FirstWide) then Vector((0, text))
+    if isNarrow(text) then Vector((0, text))
     else
       @annotation.tailrec
       def walk(

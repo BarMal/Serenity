@@ -12,18 +12,46 @@ object CommandPicker:
 
   /** A picker over `runner`'s commands, which must already be activated in the context it opens from. */
   def opened(runner: CommandRunner, registry: CommandRegistry): ListPicker =
-    ListPicker(
-      Title,
-      com.serenity.ui.widget.Loadable.Loading(),
-      query = Some(TextField()),
-      footer = Some(KeyHintVocabulary.browse("run", "close"))
+    searched(
+      ListPicker(
+        Title,
+        com.serenity.ui.widget.Loadable.Loading(),
+        query = Some(TextField()),
+        footer = Some(KeyHintVocabulary.browse("run", "close")),
+        countResults = runner.resultCount,
+        source = Some(PickerSource.Commands(runner, registry))
+      ),
+      runner,
+      registry
     )
-      .withChoices(choices(runner, registry, ""), NoMatches)
-      .copy(source = Some(PickerSource.Commands(runner, registry)))
+
+  /** `picker` showing what its query finds among `runner`'s commands and settings, searched once. */
+  def searched(picker: ListPicker, runner: CommandRunner, registry: CommandRegistry): ListPicker =
+    val term  = picker.queryText
+    val found = runner.updateSearchTerm(term)(using registry)
+    picker
+      .withChoices(choicesFrom(found, term), NoMatches)
+      .copy(countIsLowerBound = term.nonEmpty && reachedCap(found))
 
   def choices(runner: CommandRunner, registry: CommandRegistry, term: String): Vector[ListChoice] =
-    val searched = runner.updateSearchTerm(term)(using registry)
-    searched.visibleItems.toVector.flatMap(choiceFor(searched, term))
+    choicesFrom(runner.updateSearchTerm(term)(using registry), term)
+
+  private def choicesFrom(found: CommandRunner, term: String): Vector[ListChoice] =
+    val choices = found.visibleItems.toVector.flatMap(choiceFor(found, term))
+    if found.underlineMatches && term.trim.nonEmpty then
+      choices.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
+    else choices
+
+  /** Whether the palette kept only its top commands or its top settings hits, so there may be more than it lists. */
+  private def reachedCap(found: CommandRunner): Boolean =
+    val settingHits = found.searchResults.settingsResults.count {
+      case _: CommandSurfaceItem.SettingSearchItem => true
+      case _                                       => false
+    }
+    val commandHits = found.surface match
+      case CommandRunnerSurface.Palette(state) => state.filteredCommands.size
+      case _                                   => 0
+    commandHits >= CommandPaletteResults.MaxMatches || settingHits >= CommandRunnerSearch.MaximumSettingSearchResults
 
   private def choiceFor(runner: CommandRunner, term: String)(item: CommandSurfaceItem): Option[ListChoice] =
     item match
