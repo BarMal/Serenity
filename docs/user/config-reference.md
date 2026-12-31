@@ -234,6 +234,7 @@ Look
 | `ui.docked_corner_style` | `floating` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.panel_title_style` | `bold` | Weight of a docked panel's title: bold or plain |
+| `ui.start_page` | `justified` | Start page, in groups under headings: justified puts names at the left and folders and keys at the right, left puts folders beside their names, centred centres every row; list is one centred list of whole paths |
 | `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
 | `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
 | `ui.file_name.pane_header` | `true` | Show the file's name in its pane header; off, the header says only unsaved |

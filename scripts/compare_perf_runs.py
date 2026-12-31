@@ -46,6 +46,11 @@ Rows named in `--allocation-gated-file` (default `scripts/perf-allocation-gated-
 when their allocation (all threads, where the row reports it) rises past 1.5x and by more than 1 MiB; every other row's
 allocation is reported as a warning only.
 
+A row only one side measured has nothing to be compared with, so it never fails the build. It is printed as `(new)` or
+`(gone)`, in a notice, and in the job summary (`--summary`, by default `$GITHUB_STEP_SUMMARY`), so that dropping or
+renaming a row that has grown slow leaves a trace. Each side cuts its own list of rows into shards, so with a row added
+or dropped another can move to the next shard: it then reads as gone in one shard and new in the other, and is not judged.
+
 Exit codes: 0 no regression (or every flagged benchmark was forgiven), 1 a regression, a memory failure, or fewer than
 `--min-pairs` usable pairs for every benchmark, 2 timing regressions to confirm (only with `--write-flagged`).
 """
@@ -53,6 +58,7 @@ Exit codes: 0 no regression (or every flagged benchmark was forgiven), 1 a regre
 from __future__ import annotations
 
 import argparse
+import os
 import statistics
 import sys
 from dataclasses import dataclass
@@ -140,6 +146,30 @@ def judge(
     return verdicts
 
 
+def one_sided(runs: list[dict[str, Row]], others: list[dict[str, Row]]) -> list[tuple[str, float]]:
+    """The rows `runs` measured and `others` never did, each with its fastest p50."""
+    elsewhere = set().union(*others)
+    names = sorted(set().union(*runs) - elsewhere)
+    return [(name, min(run[name].p50_ms for run in runs if name in run)) for name in names]
+
+
+def report_one_sided(new: list[tuple[str, float]], gone: list[tuple[str, float]], summary: str | None) -> None:
+    for name, p50 in new:
+        print(f"{name:<55} {'(new)':>12} {p50:>12.5f} {'-':>7}")
+    for name, p50 in gone:
+        print(f"{name:<55} {p50:>12.5f} {'(gone)':>12} {'-':>7}")
+    lines = [
+        f"{len(rows)} benchmark(s) only on the {side}, not judged: {', '.join(name for name, _ in rows)}"
+        for side, rows in (("head", new), ("base", gone))
+        if rows
+    ]
+    for line in lines:
+        print(f"::notice::{line}")
+    if lines and summary:
+        with open(summary, "a") as handle:
+            handle.writelines(f"- {line}\n" for line in lines)
+
+
 def load_excluded(path: str) -> list[str]:
     with open(path) as handle:
         stripped = (line.split("#", 1)[0].strip() for line in handle)
@@ -190,6 +220,12 @@ def main_with_args(argv: list[str]) -> int:
         default=DEFAULT_ALLOCATION_GATED_FILE,
         help="Rows whose allocation fails the build past 1.5x and 1 MiB, instead of only being reported",
     )
+    parser.add_argument(
+        "--summary",
+        metavar="FILE",
+        default=os.environ.get("GITHUB_STEP_SUMMARY"),
+        help="Append the rows only one side has to this file (default: the job summary, when run in a workflow)",
+    )
     args = parser.parse_args(argv)
 
     if len(args.base) != len(args.head):
@@ -223,6 +259,8 @@ def main_with_args(argv: list[str]) -> int:
             continue
         flag = " <-- REGRESSION" if v.regressed else (" (unstable base)" if v.unstable else "")
         print(f"{v.name:<55} {v.base_ms:>12.5f} {v.head_ms:>12.5f} {v.ratio:>6.2f}x {v.pairs:>5}{flag}")
+    if not args.only:
+        report_one_sided(one_sided(head_runs, base_runs), one_sided(base_runs, head_runs), args.summary)
     gated = [v for v in verdicts if not is_excluded(v.name, excluded)]
     regressions = [v for v in gated if v.regressed]
     level = "warning" if args.write_flagged else "error"

@@ -267,6 +267,7 @@ object ConfigGenerators:
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
       titleStyle  <- oneOfEnum(PanelTitleStyle.values)
+      startPage   <- oneOfEnum(StartPageStyle.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -282,7 +283,8 @@ object ConfigGenerators:
       headerStyle,
       listRows,
       FileNamePlaces(inHeader, onTab, inTitle),
-      titleStyle
+      titleStyle,
+      startPage
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
