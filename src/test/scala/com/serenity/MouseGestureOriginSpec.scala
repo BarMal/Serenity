@@ -3,7 +3,7 @@ package com.serenity
 import java.nio.file.Paths
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, DockedCornerStyle}
 import com.serenity.keystroke.events.*
 import com.serenity.state.manager.StateManager
 import com.serenity.state.manager.StateManagerTestFacade.*
@@ -18,7 +18,10 @@ class MouseGestureOriginSpec extends AnyFlatSpec with Matchers with StateManager
   private val explorerId = SurfaceId("explorer")
 
   private def makeStateManager(): StateManager =
-    createStateManager("MouseGestureOriginSpec", initialConfig = AppConfig.default)
+    createStateManager(
+      "MouseGestureOriginSpec",
+      initialConfig = AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush)
+    )
 
   private def managerWithLeftExplorer(): StateManager =
     val root = Paths.get("/repo")
