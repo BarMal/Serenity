@@ -16,7 +16,16 @@ final class SkiaFontCatalogueSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "offer the bundled prose families first, then the logical sans-serif family, among the text families" in {
-    catalogue.text.take(4) shouldBe List("Noto Sans", "Noto Serif", "Courier Prime", LogicalFontFamilies.SansSerif)
+    catalogue.text.take(8) shouldBe List(
+      "Noto Sans",
+      "Noto Serif",
+      "Courier Prime",
+      "Literata",
+      "Newsreader",
+      "IBM Plex Mono",
+      "JetBrains Mono",
+      LogicalFontFamilies.SansSerif
+    )
   }
 
   it should "offer the UI the same families as the prose" in {
@@ -31,8 +40,10 @@ final class SkiaFontCatalogueSpec extends AnyFlatSpec with Matchers:
       }
     }
 
-  it should "list no family as both monospace and proportional" in {
-    catalogue.monospace.map(_.toLowerCase).intersect(catalogue.text.map(_.toLowerCase)) shouldBe Nil
+  it should "list no family as both monospace and proportional but the two bundled for both" in {
+    catalogue.monospace.intersect(catalogue.text) shouldBe List("IBM Plex Mono", "JetBrains Mono")
+    catalogue.monospace.map(_.toLowerCase).intersect(catalogue.text.map(_.toLowerCase)) shouldBe
+      List("ibm plex mono", "jetbrains mono")
   }
 
   it should "list an installed family under the name its own face reports, not a localized alias of it" in {

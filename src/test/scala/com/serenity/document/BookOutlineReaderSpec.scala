@@ -73,3 +73,26 @@ class BookOutlineReaderSpec extends AnyFlatSpec with Matchers:
     after.sources.head should be theSameInstanceAs before.sources.head
     after.sources(1).headings shouldBe Right(List(heading("Night", 0, 1, 4)))
   }
+
+  "A book's word count" should "count every word of each source, headings and text before the first heading included" in {
+    val dir     = TestTemp.directory("book-outline-words")
+    val first   = write(dir, "01.md", "Epigraph line\n# Arrival\none two\n## Dock\nthree\n")
+    val second  = write(dir, "02.md", "# Night\nfour five six\n")
+    val project = ManuscriptProject(dir, List(first, second))
+
+    BookOutlineReader.read(project, None).unsafeRunSync().sources.map(_.words) shouldBe Vector(Some(7), Some(4))
+  }
+
+  it should "count nothing for a source it could not read" in {
+    val dir     = TestTemp.directory("book-outline-words-missing")
+    val project = ManuscriptProject(dir, List(dir.resolve("01.md")))
+
+    BookOutlineReader.read(project, None).unsafeRunSync().sources.map(_.words) shouldBe Vector(None)
+  }
+
+  it should "carry the project's goal" in {
+    val dir     = TestTemp.directory("book-outline-goal")
+    val project = ManuscriptProject(dir, List(write(dir, "01.md", "# One\n")), goal = Some(90000))
+
+    BookOutlineReader.read(project, None).unsafeRunSync().goal shouldBe Some(90000)
+  }
