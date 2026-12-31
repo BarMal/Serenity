@@ -52,6 +52,20 @@ class ManuscriptProjectSyncSpec extends AnyFlatSpec with Matchers:
     ManuscriptProjectSync.loadDue(saved, back) shouldBe Some(Path.of("/books/night"))
   }
 
+  it should "be read again when one of its sources is saved, so the book's count is up to date once it closes" in {
+    val folder          = Path.of("/books/night")
+    val (state, chapId) = withFile(AppState.initial, folder.resolve("01.md"))
+    val book            = BookOutline(folder, Vector(BookSource(folder.resolve("01.md"), None, Right(Nil))))
+    val held            = state.copy(runtime = state.runtime.copy(bookOutline = Some(book)))
+    val saved = held.copy(persisted =
+      held.persisted.copy(buffers =
+        held.persisted.buffers.updatedWith(chapId)(_.map(b => b.copy(document = b.document.markedSaved)))
+      )
+    )
+
+    ManuscriptProjectSync.loadDue(saved, held) shouldBe Some(folder)
+  }
+
   it should "be read again when Go to Heading opens" in {
     val (state, _) = withFile(AppState.initial, Path.of("/books/night/01.md"))
     val opened     = HeadingPicker.withPickerOpened(state).getOrElse(fail("expected a picker"))

@@ -198,7 +198,8 @@ object AccessibilitySnapshot:
       hasHeader = true,
       hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
       itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows = targetRows
+      itemTargetRows = targetRows,
+      headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
     )
     val visibleItems = itemWindow.slice(items)
     val itemBounds = frame
@@ -207,7 +208,8 @@ object AccessibilitySnapshot:
         hasHeader = true,
         hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
         itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-        itemTargetRows = targetRows
+        itemTargetRows = targetRows,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
       )
       .collect { case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) => index -> y }
       .toMap

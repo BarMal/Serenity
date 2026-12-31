@@ -18,15 +18,39 @@ object SectionWordCounts:
     symbols: List[Symbol],
     count: Vector[String] => Vector[Int] = _.map(TextCounts.of(_).words)
   ): List[Symbol] =
-    val headings = symbols.filter(_.kind == SymbolKind.Heading).toVector
+    val headings = headingsIn(symbols)
     if headings.isEmpty then symbols
+    else withSections(symbols, headings, count(bodies(content, headings)))
+
+  /** [[attach]], and the words of the whole text: every heading's own body, each heading line and the text before the
+    * first heading, counted in the one pass the sections need. Each piece runs from a line start to a line start, where
+    * no word runs across, so their counts add up to the whole's.
+    */
+  def attachWithTotal(content: Rope, symbols: List[Symbol]): (List[Symbol], Int) =
+    val headings = headingsIn(symbols)
+    if headings.isEmpty then (symbols, TextCounts.of(content.toString).words)
     else
-      val ownBody = count(headings.indices.map(index => bodyText(content, headings, index)).toVector)
-      val byPlace =
-        headings.indices.map(index => headings(index).location -> sectionWords(headings, ownBody, index)).toMap
-      symbols.map(symbol =>
-        if symbol.kind == SymbolKind.Heading then symbol.copy(words = byPlace.get(symbol.location)) else symbol
-      )
+      val headingLines = headings.map(heading => content.getLine(heading.location.line).getOrElse(""))
+      val counts       = (preamble(content, headings) +: (headingLines ++ bodies(content, headings))).map(wordsIn)
+      val ownBody      = counts.takeRight(headings.size)
+      (withSections(symbols, headings, ownBody), counts.sum)
+
+  private def wordsIn(text: String): Int = TextCounts.of(text).words
+
+  private def headingsIn(symbols: List[Symbol]): Vector[Symbol] = symbols.filter(_.kind == SymbolKind.Heading).toVector
+
+  private def bodies(content: Rope, headings: Vector[Symbol]): Vector[String] =
+    headings.indices.map(index => bodyText(content, headings, index)).toVector
+
+  private def preamble(content: Rope, headings: Vector[Symbol]): String =
+    headings.headOption.fold("")(first => content.sliceString(0, content.lineColumnToOffset(first.location.line, 0)))
+
+  private def withSections(symbols: List[Symbol], headings: Vector[Symbol], ownBody: Vector[Int]): List[Symbol] =
+    val byPlace =
+      headings.indices.map(index => headings(index).location -> sectionWords(headings, ownBody, index)).toMap
+    symbols.map(symbol =>
+      if symbol.kind == SymbolKind.Heading then symbol.copy(words = byPlace.get(symbol.location)) else symbol
+    )
 
   /** `symbols` with section counts, each section's text counted only if `memo` has not seen it. */
   def attach(content: Rope, symbols: List[Symbol], memo: SectionWordMemo): List[Symbol] =
