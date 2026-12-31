@@ -91,20 +91,21 @@ private[renderer] object RowSpillPass:
   ): List[PixelRect] =
     val beside =
       panes.flatMap((paneId, record) => emptyBelow(context, renderPlan, paneId, record) ++ aboveFirstRows(record))
-    paintedChrome(context, renderPlan, panes, chrome, preserved) ++ notKept(beside.toList, preserved)
+    paintedChrome(context, renderPlan, panes, chrome, preserved)(_ => true) ++ notKept(beside.toList, preserved)
 
-  /** Where the frame paints chrome: every place there is any, when it paints some, less the pixels the frame keeps. */
+  /** Where the frame paints chrome: every place `asked` about, when it paints any, less the pixels the frame keeps. */
   def paintedChrome(
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
     chrome: ChromeRepaint,
     preserved: List[PixelRect]
-  ): List[PixelRect] =
-    if chrome.paintsAny then notKept(RendererChromePlan.regions(context, renderPlan, panes), preserved) else Nil
+  )(asked: PixelRect => Boolean): List[PixelRect] =
+    if chrome.paintsAny then notKept(RendererChromePlan.regions(context, renderPlan, panes).filter(asked), preserved)
+    else Nil
 
   private def notKept(regions: List[PixelRect], preserved: List[PixelRect]): List[PixelRect] =
-    val untouched = PreservedPixels.joinedRows(preserved)
+    lazy val untouched = PreservedPixels.joinedRows(preserved)
     regions.flatMap(region =>
       untouched.foldLeft(List(region))((pieces, hole) => pieces.flatMap(PreservedPixels.outside(_, hole)))
     )

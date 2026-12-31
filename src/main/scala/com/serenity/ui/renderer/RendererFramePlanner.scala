@@ -410,7 +410,9 @@ object RendererFramePlanner:
                   dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet).toList.flatMap(record.rowRects.lift)
                 }
                 .map(RendererChromePlan.withBleed(context)) ++
-                RowSpillPass.paintedChrome(context, renderPlan, panes, chrome, preserved)
+                RowSpillPass.paintedChrome(context, renderPlan, panes, chrome, preserved)(region =>
+                  panels.sites.valuesIterator.exists(_.painted.intersects(region))
+                )
             val frame =
               PanelReuse.Frame(context.surface.viewportWidth, context.surface.viewportHeight, context.cursorVisible)
             PanelReuse.kept(
