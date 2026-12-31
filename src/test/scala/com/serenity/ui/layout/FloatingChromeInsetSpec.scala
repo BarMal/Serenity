@@ -135,6 +135,25 @@ class FloatingChromeInsetSpec extends AnyFlatSpec with Matchers:
     zeroFloating shouldBe zeroFlush
   }
 
+  it should "take no room from the text while no chrome is docked" in {
+    val bare = AppConfig.default.withUiElementGap(Some(1.0))
+    bare.dockedCornerStyle shouldBe DockedCornerStyle.Floating
+
+    def textRect(style: DockedCornerStyle) =
+      layoutOf(stateWith(bare.withDockedCornerStyle(style), panels = false)).editorPanelRect
+
+    textRect(DockedCornerStyle.Floating) shouldBe textRect(DockedCornerStyle.Flush)
+  }
+
+  it should "size the first panel of a bare window for the margin that panel brings" in {
+    val bare   = AppConfig.default.withUiElementGap(Some(1.0))
+    val docked = stateWith(bare)
+
+    ChromeFrame.panelViewportSize(stateWith(bare, panels = false)) shouldBe ChromeFrame.panelViewportSize(docked)
+
+    layoutOf(docked).pinnedPanelRects(PanelPosition.Left).x shouldBe 1
+  }
+
   "Flush chrome" should "reach the window's edges: panels at the corners and the status bar across the full width" in {
     val layout = layoutOf(stateWith(flush))
     val status = layout.gutterRect.getOrElse(fail("expected a status bar"))
