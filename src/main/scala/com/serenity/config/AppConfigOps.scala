@@ -1,6 +1,6 @@
 package com.serenity.config
 
-/** Command-runner spacing, unhighlighted code, render cadence and wheel-scroll operations on [[AppConfig]].
+/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll and find operations on [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
   * importing this object: `import com.serenity.config.AppConfigOps.*`.
@@ -8,6 +8,16 @@ package com.serenity.config
 object AppConfigOps:
 
   extension (appConfig: AppConfig)
+
+    def withFindLiveSearch(enabled: Boolean): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(liveSearch = enabled))
+      )
+
+    def withFindSettleDelayMillis(millis: Long): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(settleDelayMillis = millis.max(0L)))
+      )
 
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))

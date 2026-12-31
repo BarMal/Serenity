@@ -261,12 +261,23 @@ final private[manager] class StateManagerOperationBoundary private (
     def post(update: IO[Unit]): IO[Unit]           = dispatcher.post(update)
     def dispatchUpdate(update: IO[Unit]): IO[Unit] = dispatcher.submit(update)
 
+  /** A preview looks for the one match nearest the caret a debounce after each key; every match is looked for only once
+    * the query settles. Both are superseded by the next key.
+    */
   def scheduleFindSearch(request: FindSearchRequest): IO[Unit] =
-    submitAfter(
-      DebouncedEffects.FindSearch,
-      IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor))
-        .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
-    )
+    modelCommit.currentState.flatMap { requested =>
+      val config = requested.persisted.config
+      val (debounce, limit) = request.purpose match
+        case FindSearchPurpose.Preview => (DebouncedEffects.FindSearch, 1)
+        case FindSearchPurpose.Seed if config.editorConfig.find.liveSearch =>
+          (DebouncedEffects.findSettle(config.editorConfig.find.settleDelay), FindSearch.MatchLimit)
+        case FindSearchPurpose.Seed | FindSearchPurpose.Refresh => (DebouncedEffects.FindSearch, FindSearch.MatchLimit)
+      submitAfter(
+        debounce,
+        IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor, limit))
+          .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
+      )
+    }
 
   /** Re-parses the outline of `bufferId` once edits to it pause: large documents take several milliseconds to parse,
     * too long to repeat on every keystroke. The result is dropped if the buffer changed again before it landed.

@@ -14,6 +14,7 @@ import com.serenity.keystroke.events.{
   Event,
   ModalInsertChar,
   ModalSubmit,
+  OpenFind,
   OpenGotoLine,
   PageDown,
   PageUp,
@@ -24,8 +25,20 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, ChangeSet, Rope}
 import com.serenity.spellcheck.{DictionaryLoader, SpellChecker}
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{DamageProducer, RenderCaches, ScenePrefetch, StateManager, WrapAhead}
-import com.serenity.state.models.{AppState, Buffer, BufferId, Damage, PaneId}
+import com.serenity.state.manager.{DamageProducer, FindViewport, RenderCaches, ScenePrefetch, StateManager, WrapAhead}
+import com.serenity.state.models.{
+  AppState,
+  Buffer,
+  BufferId,
+  Damage,
+  FindOptions,
+  FindSearch,
+  FindSearchPurpose,
+  FindSearchRequest,
+  ModalType,
+  PaneId
+}
+import com.serenity.state.reducers.{EditorEventReducer, ModalEventReducer}
 import com.serenity.testkit.{StateManagerOwner, VariedVocabulary}
 import com.serenity.text.TextStatistics
 import com.serenity.ui.layout.WrappedLineCache
@@ -57,7 +70,7 @@ private[perf] object NovelBenchmarks:
       "novel.typing_frame_2x.mid_chapter_page.skia_raster",
       session(NovelManuscript.midChapterLine(TypingChapter))._1
     ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
-      heldPageDownFrame() :: firstWheelStepAsDrawn() :: jumpAfterAPause() :: Nil
+      heldPageDownFrame() :: firstWheelStepAsDrawn() :: jumpAfterAPause() :: findAsYouType()
 
   private def session(
     caretLine: Int,
@@ -418,6 +431,87 @@ private[perf] object NovelBenchmarks:
   private def awaitCaretOn(line: Int, warmed: LinkedBlockingQueue[AppState]): Unit =
     val state = Option(warmed.poll(30, TimeUnit.SECONDS)).getOrElse(sys.error(s"line $line was never laid out ahead"))
     if !state.activeBuffer.exists(_.editing.cursorPositions.exists(_.line == line)) then awaitCaretOn(line, warmed)
+
+  /** Find as you type on the manuscript (#3225): the search a key makes for the match nearest the caret, the one for
+    * every match once the query settles, and the frame of a preview that takes the view to a chapter the session has
+    * not shown, the caret left where it was.
+    */
+  private def findAsYouType()(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
+    lazy val content       = Rope(NovelManuscript.markdown)
+    lazy val anchor        = content.lineColumnToOffset(NovelManuscript.midChapterLine(TypingChapter), 0)
+    def search(limit: Int) = FindSearch.search(content, "harbour", FindOptions.default, anchor, limit)
+    List(
+      BenchmarkRunner.Benchmark(
+        "novel.find.search.nearest",
+        5,
+        20,
+        () => assert(search(1).results.size == 1, "the nearest search found no match"),
+        () => search(1)
+      ),
+      BenchmarkRunner.Benchmark(
+        "novel.find.search.all",
+        3,
+        12,
+        () => assert(search(FindSearch.MatchLimit).results.size > 100, "the full search found too few matches"),
+        () => search(FindSearch.MatchLimit)
+      ),
+      previewOnUnseenPage()
+    )
+
+  /** A query typed mid-chapter whose nearest match is a far chapter's heading, and that match's preview, laid out the
+    * way the find search lands it; the state manager only builds the session, so no debounced search lands mid-row.
+    */
+  final private class FindPreview(stateManager: StateManager, bufferId: BufferId)(using IORuntime):
+    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    private val query  = s"Chapter $FarChapter:"
+
+    val typed: AppState =
+      val start  = stateManager.getCurrentState.unsafeRunSync()
+      val paneId = start.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0))
+      query.foldLeft(EditorEventReducer.reduce(OpenFind, paneId, start).state)((state, char) =>
+        ModalEventReducer.reduce(ModalType.Find, ModalInsertChar(char), state).state
+      )
+
+    val _ = frames.render(typed, Damage.Everything)
+
+    val previewed: AppState =
+      val surfaceId = typed.modalSurface.map(_.id).getOrElse(sys.error("find did not open"))
+      val buffer    = typed.persisted.buffers(bufferId)
+      val caret     = buffer.editing.cursorPositions.head
+      val asked = FindSearchRequest(
+        surfaceId,
+        bufferId,
+        query,
+        buffer.document.content,
+        FindOptions.default,
+        buffer.document.content.lineColumnToOffset(caret.line, caret.column),
+        FindSearchPurpose.Preview
+      )
+      val nearest = FindSearch.search(asked.content, query, asked.options, asked.anchor, limit = 1)
+      FindViewport.showingMatch(
+        ModalEventReducer.applyFindSearchResults(typed, asked, nearest.results, nearest.capped),
+        bufferId
+      )
+
+    def frame(): FramePixels = frames.render(previewed, DamageProducer.forTransition(typed, previewed))
+
+  private def previewOnUnseenPage()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
+    lazy val far = NovelManuscript.headingLine(FarChapter)
+    def asked(): FindPreview =
+      val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter))
+      FindPreview(stateManager, bufferId)
+    BenchmarkRunner.Benchmark.fresh("novel.find.preview_frame.unseen_page", 5, 12)(asked())(
+      verify = preview =>
+        val view   = preview.previewed.persisted.buffers.values.map(_.viewport).toList
+        val pixels = preview.frame()
+        assert(
+          view.exists(shown => far >= shown.topLine && far < shown.topLine + shown.visibleLines),
+          s"the preview did not take the view to chapter $FarChapter's heading at $far: $view"
+        )
+        assert(LaptopFrameBenchmarks.hasPixels(pixels), "the preview's frame drew nothing")
+      ,
+      run = _.frame()
+    )
 
   /** How often a held key repeats. */
   private val KeyRepeat = 33.millis

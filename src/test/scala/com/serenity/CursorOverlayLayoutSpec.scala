@@ -495,7 +495,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     layout.floatingOverlayOffsetRows(SurfaceId("command-runner")) shouldBe 0.5
   }
 
-  it should "size a find overlay to fit its header, query row, result, and footer" in {
+  it should "size a find overlay to fit its header, query row and footer" in {
     val base = baseState()
     val state = base.copy(
       runtime = base.runtime.copy(uiSurfaces =
@@ -513,7 +513,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
-    layout.belowCursorOverlayRect.map(_.height) shouldBe Some(6)
+    layout.belowCursorOverlayRect.map(_.height) shouldBe Some(5)
   }
 
   it should "size a close prompt overlay to fit its text and density-aware action targets" in {

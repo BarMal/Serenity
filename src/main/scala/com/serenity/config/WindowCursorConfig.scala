@@ -1,5 +1,7 @@
 package com.serenity.config
 
+import scala.concurrent.duration.{FiniteDuration, MILLISECONDS}
+
 import com.serenity.state.models.IndentationSettings
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -47,11 +49,20 @@ final case class CursorConfig(
 final case class EditorConfig(
     fontConfig: FontConfig = FontConfig(),
     minimumPaneWidth: Int = 50,
-    indentation: IndentationSettings = IndentationSettings.Default
+    indentation: IndentationSettings = IndentationSettings.Default,
+    find: FindConfig = FindConfig()
 ):
 
   def normalized: EditorConfig =
-    copy(minimumPaneWidth = math.max(1, minimumPaneWidth), indentation = indentation.normalized)
+    copy(minimumPaneWidth = math.max(1, minimumPaneWidth), indentation = indentation.normalized, find = find.normalized)
+
+/** Find as you type: `liveSearch` looks for matches while the query is typed, the view following the nearest; every
+  * match is looked for once typing has paused `settleDelayMillis`. Off, find searches when Enter is pressed.
+  */
+final case class FindConfig(liveSearch: Boolean = true, settleDelayMillis: Long = 250L):
+  def normalized: FindConfig = copy(settleDelayMillis = settleDelayMillis.max(0L))
+
+  def settleDelay: FiniteDuration = FiniteDuration(settleDelayMillis.max(0L), MILLISECONDS)
 
 final case class DocumentConfig(
     markdownViewMode: MarkdownViewMode = MarkdownViewMode.Source,
