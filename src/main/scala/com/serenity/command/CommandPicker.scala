@@ -37,7 +37,10 @@ object CommandPicker:
     choicesFrom(runner.updateSearchTerm(term)(using registry), term)
 
   private def choicesFrom(found: CommandRunner, term: String): Vector[ListChoice] =
-    found.visibleItems.toVector.flatMap(choiceFor(found, term))
+    val choices = found.visibleItems.toVector.flatMap(choiceFor(found, term))
+    if found.underlineMatches && term.trim.nonEmpty then
+      choices.map(choice => choice.copy(matched = CommandRunnerSearch.matchedIndices(term, choice.label)))
+    else choices
 
   /** Whether the palette kept only its top commands or its top settings hits, so there may be more than it lists. */
   private def reachedCap(found: CommandRunner): Boolean =

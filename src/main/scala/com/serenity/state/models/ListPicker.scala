@@ -21,7 +21,9 @@ final case class ListChoice(
     hint: Option[String] = None,
     disabledReason: Option[String] = None,
     // Laid out in label/detail/hint columns even without a hint, as every row of the command picker is.
-    columns: Boolean = false
+    columns: Boolean = false,
+    // The indices in `label` the query matched, underlined when shown.
+    matched: Vector[Int] = Vector.empty
 )
 
 /** What a picker's choices are recomputed from each time its query changes -- see [[ListPickerSearch.refreshed]]. Data
