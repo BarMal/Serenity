@@ -86,7 +86,7 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
   it should "ignore a pixel click in a fractional shifted item gap" in {
     val stateManager = createStateManager("CommandRunnerMouseSpec")
 
-    stateManager.applyEvent(ResizeEvent(ViewportSize(100, 30))).unsafeRunSync()
+    stateManager.applyEvent(ResizeEvent(ViewportSize(100, 34))).unsafeRunSync()
     stateManager
       .updateState(state =>
         state.copy(persisted =
@@ -244,12 +244,13 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
         frame,
         config.effectiveCommandRunnerItemGapRows,
         SurfaceFrameLayout.itemTargetRowsFor(surface.content, config),
-        showKeyHints = config.surfaceConfig.commandRunnerShowKeyHints
+        showKeyHints = config.surfaceConfig.commandRunnerShowKeyHints,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
       )
       .hitRegions
       .find(region => CommandRunnerSurfaceComposition.absoluteIndexOf(region.focusId).contains(index))
       .getOrElse(fail(s"Expected a painted row for settings group $index"))
-    Point(region.rect.x.toInt, region.rect.y.toInt)
+    Point(region.rect.x.toInt, math.ceil(region.rect.y).toInt)
 
   private def commandRunnerItemPoint(state: AppState, displayedItemRow: Int): Point =
     val surface = state.commandRunnerSurface.getOrElse(fail("Expected command runner surface"))
@@ -317,7 +318,8 @@ class CommandRunnerMouseSpec extends AnyFlatSpec with Matchers with StateManager
         node.frameRect,
         state.persisted.config.effectiveCommandRunnerItemGapRows,
         SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
-        showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
+        showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
       )
       .paintBoxes
       .filter(_.focusId.isDefined)

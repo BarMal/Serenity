@@ -40,8 +40,9 @@ object RendererEntryPoints:
     surface.hideCursor()
     surface.clearViewport(state.persisted.theme.background)
     RendererFramePlanner.forgetPreservedContent(surface, output, caches)
-    RendererStartPage.renderStartPage(
+    RendererStartPage.renderPage(
       page,
+      state.persisted.config.interfaceConfig.startPage,
       surface,
       viewportSize,
       state.persisted.theme,

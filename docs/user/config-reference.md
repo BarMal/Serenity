@@ -233,6 +233,7 @@ Look
 | `ui.docked_corner_style` | `floating` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.panel_title_style` | `bold` | Weight of a docked panel's title: bold or plain |
+| `ui.start_page` | `justified` | Start page, in groups under headings: justified puts names at the left and folders and keys at the right, left puts folders beside their names, centred centres every row; list is one centred list of whole paths |
 | `ui.pane_header_style` | `quiet` | quiet marks the active pane's header with bold and a line; filled colours it in |
 | `ui.list_rows` | `auto` | Palette and settings rows: two-line, one-line, or auto (one-line at Compact) |
 | `ui.file_name.pane_header` | `true` | Show the file's name in its pane header; off, the header says only unsaved |
@@ -272,6 +273,8 @@ Command runner; auto follows the interface density and the window height
 | `ui.command_runner.cursor_gap_rows` | `auto` | Rows between the cursor and a command runner opened near it |
 | `ui.command_runner.show_key_hints` | `true` | Show each command's key binding beside it |
 | `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
+| `ui.palette.result_count` | `true` | Count the palette's results at the end of its query while you type |
+| `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |
