@@ -388,6 +388,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.panel_title_style", "Weight of a docked panel's title: bold or plain"),
     field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
     field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
     field("ui.file_name.pane_header", "Show the file's name in its pane header; off, the header says only unsaved"),
@@ -401,10 +402,10 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field(
       "ui.layout",
       "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, " +
-        "docked chrome flush against the window and a margin at each side of the text; conventional with all of them " +
-        "on, docked chrome floating and no margin. It only chooses what those start as: any of their own keys " +
-        "(editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, " +
-        "ui.docked_corner_style, editor.text_area.left, editor.text_area.right) set anywhere in this file wins"
+        "and a margin at each side of the text; conventional with all of them on and no margin. It only chooses what " +
+        "those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, " +
+        "editor.tab_strip, editor.scrollbar, editor.text_area.left, editor.text_area.right) set anywhere in this " +
+        "file wins"
     ),
     field(
       "ui.menu_bar",

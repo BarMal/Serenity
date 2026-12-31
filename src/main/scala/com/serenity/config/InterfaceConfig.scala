@@ -94,7 +94,8 @@ final case class InterfaceConfig(
     readout: ReadoutConfig = ReadoutConfig(),
     paneHeaderStyle: PaneHeaderStyle = PaneHeaderStyle.Quiet,
     listRows: ListRows = ListRows.Auto,
-    fileNamePlaces: FileNamePlaces = FileNamePlaces()
+    fileNamePlaces: FileNamePlaces = FileNamePlaces(),
+    panelTitleStyle: PanelTitleStyle = PanelTitleStyle.Bold
 ):
 
   def normalized: InterfaceConfig =
