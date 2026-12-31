@@ -44,6 +44,9 @@ enum SurfacePaintKind:
   // plain `Text` item row, mirroring `Heading`'s existing role for a header row.
   case Footer
   case KeyHint
+  // A drawn title bar's minimise, maximise or restore, or close control; its kind is in its focus id
+  // (`TitleBarSurfaceComposition.controlKindOf`), and it is painted as an icon, not text.
+  case WindowControl
 
 /** Layout strategy for text carried by a composed paint box. */
 enum SurfacePaintLayout:

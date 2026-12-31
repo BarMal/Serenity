@@ -8,8 +8,7 @@ import cats.effect.unsafe.implicits.global
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
 import com.serenity.ui.accessibility.{AccessibilitySync, TuiAccessibilityBridge}
-import com.serenity.ui.host.WindowTitle
-import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.layout.{ViewportSize, WindowTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

@@ -34,8 +34,8 @@ import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
-import com.serenity.ui.host.{InputSettings, WindowTitle}
-import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.host.InputSettings
+import com.serenity.ui.layout.{ViewportSize, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}

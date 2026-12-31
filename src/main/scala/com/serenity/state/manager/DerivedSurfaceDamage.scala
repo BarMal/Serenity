@@ -2,6 +2,7 @@ package com.serenity.state.manager
 
 import cats.Monoid
 import com.serenity.state.models.*
+import com.serenity.ui.layout.WindowTitle
 
 /** The damage of the chrome rows that are derived from the state each frame rather than stored as surfaces, so the
   * generic surface-list comparison never sees them change: the floating status row, the tab strip and the in-app menu
@@ -33,14 +34,22 @@ private[manager] object DerivedSurfaceDamage:
         Damage.Surface(UiSurface.TabBarSurfaceId)
       case _ => Damage.Nothing
 
-  /** The menu bar showing or going reshapes the chrome below it, so the whole frame is damaged; a bar shown on both
-    * sides whose open menu, titles or underlined letters changed is damaged within its own row. The open menu's
-    * dropdown is a surface of its own and reports its own damage.
+  /** The top row showing or going reshapes the chrome below it, so the whole frame is damaged. The row is there while
+    * the menu bar shows or the title bar is drawn; one there on both sides whose menus, title or controls changed is
+    * damaged within its own row. The open menu's dropdown is a surface of its own and reports its own damage.
     */
   private def menuBar(before: AppState, after: AppState): Damage =
-    val (was, now) = (before.runtime.menuBar, after.runtime.menuBar)
-    if was.shown != now.shown then Damage.Everything
-    else if now.shown && (was.titles != now.titles || was.open != now.open ||
-          was.underlinedLetters(before.persisted.config) != now.underlinedLetters(after.persisted.config))
+    val (was, now)       = (before.runtime.menuBar, after.runtime.menuBar)
+    val (wasRow, nowRow) = (rowShown(before), rowShown(after))
+    if wasRow != nowRow then Damage.Everything
+    else if nowRow && (was.shown != now.shown || was.titles != now.titles || was.open != now.open ||
+          was.underlinedLetters(before.persisted.config) != now.underlinedLetters(after.persisted.config) ||
+          titleBarChanged(before, after))
     then Damage.Surface(UiSurface.MenuBarSurfaceId)
     else Damage.Nothing
+
+  private def rowShown(state: AppState): Boolean = state.runtime.menuBar.shown || state.runtime.titleBar.drawn
+
+  private def titleBarChanged(before: AppState, after: AppState): Boolean =
+    after.runtime.titleBar.drawn && (before.runtime.titleBar != after.runtime.titleBar ||
+      WindowTitle.from(before) != WindowTitle.from(after))

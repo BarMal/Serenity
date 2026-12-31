@@ -159,7 +159,10 @@ object OverlayViewModel:
         rect = rect,
         borderCells = 0,
         surfaceId = Some(UiSurface.MenuBarSurfaceId),
-        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect, letters))
+        composition = Some(
+          if state.runtime.titleBar.drawn then TitleBarSurfaceComposition.forRow(TitleBarRow.of(state, letters), rect)
+          else MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect, letters)
+        )
       )
     )
 
