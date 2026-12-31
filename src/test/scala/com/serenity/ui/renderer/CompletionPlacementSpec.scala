@@ -60,7 +60,7 @@ class CompletionPlacementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show one ellipsis, not two, when it cuts a label that ends in its own" in {
-    val ownDots = ghostBox(11).copy(completion = Some(" DOCX..."))
+    val ownDots = ghostBox(10).copy(completion = Some(" DOCX..."))
     val shown   = drawn(ownDots, measuresText = false).putStringCalls.map(_.s).filter(_.contains("DOCX"))
 
     shown shouldBe List(" DOCX" + ListRowLayout.Ellipsis)
