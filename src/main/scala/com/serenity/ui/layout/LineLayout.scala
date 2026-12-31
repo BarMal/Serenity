@@ -232,7 +232,7 @@ private[layout] object LineLayout:
       val paragraphRole = richText.layoutRole(lineIndex)
       LineLayoutInputs(
         withFallback(styled, font, richText, lineText, fallbackText, fallbackFirstColumn, wrapCache, measured)
-          .copy(tabSize = richText.tabSize),
+          .withTabSize(richText.tabSize),
         paragraphRole,
         DropCapLayout.reserve(
           font,
@@ -296,7 +296,7 @@ private[layout] object LineLayout:
       richText.markdown.hidesMarkersOn(lineIndex),
       richText.markdown.baseIsMonospaced,
       richText.headings
-    ).copy(tabSize = richText.tabSize)
+    ).withTabSize(richText.tabSize)
     richText.markdown
       .columnsOn(lineIndex)
       .fold(hiding)(columns =>

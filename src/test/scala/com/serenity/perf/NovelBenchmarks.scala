@@ -53,7 +53,7 @@ private[perf] object NovelBenchmarks:
       "novel.typing.mid_chapter",
       session(NovelManuscript.midChapterLine(TypingChapter))
     ) :: EreaderTypingBenchmarks.typingBenchmark(
-      "novel.typing_frame_2x.mid_chapter.skia_raster",
+      "novel.typing_frame_2x.mid_chapter_page.skia_raster",
       session(NovelManuscript.midChapterLine(TypingChapter))._1
     ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
       heldPageDownFrame() :: Nil
