@@ -44,9 +44,8 @@ class PaletteMatchUnderlineSpec extends AnyFlatSpec with Matchers:
       .forModal(Modal.ListPicker(picker), LayoutRect(0, 0, 80, 30), 1)
       .getOrElse(fail("expected a composition"))
     val saveRow = plan.paintBoxes
-      .collectFirst {
-        case SurfacePaintBox(layout = SurfacePaintLayout.List(_, parts)) if parts.title.text == "Save" => parts
-      }
+      .map(_.layout)
+      .collectFirst { case SurfacePaintLayout.List(_, parts) if parts.title.text == "Save" => parts }
       .getOrElse(fail("no Save row"))
 
     saveRow.title.underlined shouldBe Vector(0, 1)
