@@ -64,30 +64,32 @@ class WindowControlsSpec extends AnyFlatSpec with Matchers:
     palette.map(_.toString).focusBorder shouldBe palette.focusBorder.toString
   }
 
+  /** The icon as a surface without strokes of its own fills it. */
+  private def pixelRects(kind: WindowControlKind, width: Int, height: Int): IArray[Int] =
+    PixelStrokes.steppedRects(WindowControlIcon.strokes(kind, width, height), WindowControlIcon.strokeWidth(height))
+
   "A control's icon in pixels" should "be one bar for minimise and four for maximise, each a stroke thick" in {
     val stroke = WindowControlIcon.strokeWidth(32)
-    val bar    = WindowControlIcon.pixelRects(WindowControlKind.Minimize, 46, 32)
+    val bar    = pixelRects(WindowControlKind.Minimize, 46, 32)
     bar.length shouldBe 4
     bar(3) shouldBe stroke
-    WindowControlIcon.pixelRects(WindowControlKind.Maximize, 46, 32).length shouldBe 4 * 4
+    pixelRects(WindowControlKind.Maximize, 46, 32).length shouldBe 4 * 4
   }
 
   it should "draw the close cross as a stroke-sized square at every step of each diagonal" in {
     val size = math.max(8, 32 / 3)
-    WindowControlIcon.pixelRects(WindowControlKind.Close, 46, 32).length shouldBe 4 * 2 * (size + 1)
+    pixelRects(WindowControlKind.Close, 46, 32).length shouldBe 4 * 2 * (size + 1)
   }
 
-  it should "be its strokes, stepped" in
+  it should "stroke its lines" in
     WindowControlKind.values.foreach { kind =>
-      WindowControlIcon.pixelRects(kind, 46, 32).toList shouldBe
-        PixelStrokes.steppedRects(WindowControlIcon.strokes(kind, 46, 32), WindowControlIcon.strokeWidth(32)).toList
       WindowControlIcon.strokes(kind, 46, 32).toList shouldBe
         WindowControlIcon.lines(kind, 46, 32).flatMap(line => List(line.x1, line.y1, line.x2, line.y2))
     }
 
   it should "stay inside the control" in
     WindowControlKind.values.foreach { kind =>
-      WindowControlIcon.pixelRects(kind, 46, 32).grouped(4).foreach { rect =>
+      pixelRects(kind, 46, 32).grouped(4).foreach { rect =>
         withClue(s"$kind ${rect.toList}: ") {
           rect(0) should be >= 0
           rect(1) should be >= 0

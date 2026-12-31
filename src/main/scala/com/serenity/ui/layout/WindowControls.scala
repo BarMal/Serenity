@@ -71,10 +71,6 @@ object WindowControlIcon:
   def strokes(kind: WindowControlKind, width: Int, height: Int): IArray[Int] =
     IArray.from(lines(kind, width, height).flatMap(line => List(line.x1, line.y1, line.x2, line.y2)))
 
-  /** [[strokes]] as the pixel rects a surface without strokes of its own fills. */
-  def pixelRects(kind: WindowControlKind, width: Int, height: Int): IArray[Int] =
-    PixelStrokes.steppedRects(strokes(kind, width, height), strokeWidth(height))
-
 /** A title bar's colours, of whatever colour type the host paints with. */
 final case class WindowControlPalette[C](
     titleBackground: C,
