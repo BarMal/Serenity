@@ -102,6 +102,7 @@ object PerformanceBenchmarks:
       MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
+      TypographicRowBenchmarks.benchmarks ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
       MeasuredRowCountBenchmarks.benchmarks() ++
