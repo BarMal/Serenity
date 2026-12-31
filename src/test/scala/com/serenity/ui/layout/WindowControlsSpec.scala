@@ -63,3 +63,28 @@ class WindowControlsSpec extends AnyFlatSpec with Matchers:
     palette.map(_.toString).titleBackground shouldBe palette.titleBackground.toString
     palette.map(_.toString).focusBorder shouldBe palette.focusBorder.toString
   }
+
+  "A control's icon in pixels" should "be one bar for minimise and four for maximise, each a stroke thick" in {
+    val stroke = WindowControlIcon.strokeWidth(32)
+    val bar    = WindowControlIcon.pixelRects(WindowControlKind.Minimize, 46, 32)
+    bar.length shouldBe 4
+    bar(3) shouldBe stroke
+    WindowControlIcon.pixelRects(WindowControlKind.Maximize, 46, 32).length shouldBe 4 * 4
+  }
+
+  it should "draw the close cross as a stroke-sized square at every step of each diagonal" in {
+    val size = math.max(8, 32 / 3)
+    WindowControlIcon.pixelRects(WindowControlKind.Close, 46, 32).length shouldBe 4 * 2 * (size + 1)
+  }
+
+  it should "stay inside the control" in
+    WindowControlKind.values.foreach { kind =>
+      WindowControlIcon.pixelRects(kind, 46, 32).grouped(4).foreach { rect =>
+        withClue(s"$kind ${rect.toList}: ") {
+          rect(0) should be >= 0
+          rect(1) should be >= 0
+          rect(0) + rect(2) should be <= 46
+          rect(1) + rect(3) should be <= 32
+        }
+      }
+    }
