@@ -27,19 +27,9 @@ private[renderer] object RendererRepaintRegion:
     rails: FrameColumnRails
   ): List[PixelRect] =
     val contract = renderPlan.layoutContract
-    val rowRects = panes.toList.flatMap {
-      case (paneId, record) =>
-        val lineNumberRows =
-          renderPlan.paneLayouts
-            .get(paneId)
-            .toList
-            .flatMap(pane => pane.lineNumberRect.toList ++ pane.rightLineNumberRect.toList)
-            .map(RendererPaneSetup.paneRowRects(_, context, record.snapshot))
-        val dirty = dirtyRows(paneId, record)
-        dirty.toList.flatMap { row =>
-          record.rowRects.lift(row).map(RendererChromePlan.withBleed(context)).toList ++
-            lineNumberRows.flatMap(_.lift(row))
-        } ++ columnRailRects(rails.of(paneId), dirty)
+    val rowRects = panes.toList.flatMap { (paneId, record) =>
+      val dirty = dirtyRows(paneId, record)
+      dirtyRowRects(context, renderPlan, paneId, record, dirty) ++ columnRailRects(rails.of(paneId), dirty)
     }
     val statusRow = contract.gutterRect.filter(_ => Damage.touchesChrome(damage))
     val toPixels  = RendererChromePlan.pixelRectOf(context.cellMetrics)
@@ -51,6 +41,29 @@ private[renderer] object RendererRepaintRegion:
         statusRow.toList.map(toPixels).map(RendererChromePlan.withDescenderBleed(context)),
       PixelRect.RepaintRectLimit
     )
+
+  /** The bands of `dirty` rows and of the line numbers beside them. A panel's own change leaves no row dirty, so the
+    * line numbers' bands, which are built for the whole pane, are then not built at all.
+    */
+  private def dirtyRowRects(
+    context: RenderContext,
+    renderPlan: EditorPaneRenderPlan,
+    paneId: PaneId,
+    record: PaneFrameRecord,
+    dirty: Set[Int]
+  ): List[PixelRect] =
+    if dirty.isEmpty then Nil
+    else
+      val lineNumberRows =
+        renderPlan.paneLayouts
+          .get(paneId)
+          .toList
+          .flatMap(pane => pane.lineNumberRect.toList ++ pane.rightLineNumberRect.toList)
+          .map(RendererPaneSetup.paneRowRects(_, context, record.snapshot))
+      dirty.toList.flatMap { row =>
+        record.rowRects.lift(row).map(RendererChromePlan.withBleed(context)).toList ++
+          lineNumberRows.flatMap(_.lift(row))
+      }
 
   /** The rail bands of a multi-column pane's dirty rows, and the band under each column's last row. */
   private def columnRailRects(rails: Vector[ColumnRail], dirtyRows: Set[Int]): List[PixelRect] =
