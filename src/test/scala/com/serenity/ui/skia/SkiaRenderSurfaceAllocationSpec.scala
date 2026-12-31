@@ -34,9 +34,13 @@ class SkiaRenderSurfaceAllocationSpec extends AnyFlatSpec with Matchers:
   }
 
   "A run of narrow text drawn in the font's own spacing" should "ask no more of the heap than one drawn on the grid" in {
-    val s       = surface()
-    val onGrid  = AllocationProbe.allocatedBytes(s.putString(1, 2, "hello world"))
-    val spacing = AllocationProbe.allocatedBytes(s.text.withFontSpacing(s.putString(1, 2, "hello world")))
+    val s = surface()
+    // Both draws go through the one wrapper, which hands the same closure on, so it counts the same on either side.
+    def through(spaced: Boolean)(draw: => Unit): Unit = if spaced then s.text.withFontSpacing(draw) else draw
+    def drawn(spaced: Boolean): Option[Long] =
+      AllocationProbe.allocatedBytes(through(spaced)(s.putString(1, 2, "hello world")))
+    val onGrid  = drawn(spaced = false)
+    val spacing = drawn(spaced = true)
 
     onGrid.zip(spacing).foreach((grid, spaced) => spaced should be <= grid)
   }
