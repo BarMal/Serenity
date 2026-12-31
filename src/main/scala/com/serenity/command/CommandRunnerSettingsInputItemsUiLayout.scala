@@ -88,7 +88,7 @@ private[command] object CommandRunnerSettingsInputItemsUiLayout:
     CommandSurfaceItem.InputItem(
       id = "palette-recent-count",
       label = "Palette Recent Commands",
-      hint = s"How many recently run commands an empty palette lists first " +
+      hint = "How many recently run commands an empty palette lists first " +
         s"(${SurfaceConfig.MinPaletteRecentCount}-${SurfaceConfig.MaxPaletteRecentCount}, 0 for none)",
       currentValue = recentCount.toString,
       kind = CommandSurfaceItem.InputKind.Numeric(decimal = false),
