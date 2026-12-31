@@ -45,6 +45,7 @@ final class SdlWindowControl private[sdl] (
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
   private val focusObservers   = new AtomicReference(Vector.empty[Boolean => Unit])
   private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
+  private val maximizeWatchers = new AtomicReference(Vector.empty[() => Unit])
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -134,6 +135,12 @@ final class SdlWindowControl private[sdl] (
 
   def isMaximized: Boolean = maximized.get()
 
+  /** Told each time the window is maximized or restored, on the SDL thread; an observer that throws does not stop the
+    * rest.
+    */
+  def observeMaximized(observer: () => Unit): Unit =
+    val _ = maximizeWatchers.updateAndGet(_ :+ observer)
+
   /** Where the window moves and resizes from, for SDL's hit-test; only a borderless window asks. */
   def publishChrome(regions: ChromeRegions): Unit = publishRegions(regions)
 
@@ -165,8 +172,8 @@ final class SdlWindowControl private[sdl] (
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)       => focusChanged(false)
     case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _) => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
     case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _) => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)       => IO(maximized.set(true))
-    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)        => IO(maximized.set(false))
+    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)       => maximizedNow(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)        => maximizedNow(false)
     case SdlEvent.DropBegin(window)                                 => IO(dropBegan(window))
     case SdlEvent.DropFile(window, path)                            => IO(dropped(window, path))
     case SdlEvent.DropComplete(window)                              => IO(dropCompleted(window))
@@ -192,6 +199,11 @@ final class SdlWindowControl private[sdl] (
 
   private def focusChanged(focused: Boolean): IO[Unit] =
     (onFocusChange.get.toVector ++ focusObservers.get).traverse_(told => IO(told(focused)).handleErrorWith(reported))
+
+  private def maximizedNow(now: Boolean): IO[Unit] =
+    IO(maximized.getAndSet(now) != now).flatMap(changed =>
+      maximizeWatchers.get.traverse_(told => IO(told()).handleErrorWith(reported)).whenA(changed)
+    )
 
   private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))
 

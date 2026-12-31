@@ -395,6 +395,25 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.commands.asked shouldBe empty
   }
 
+  it should "tell its observers when it changes, and only then, one that throws not stopping the rest" in {
+    val window = harness
+    val told   = new java.util.concurrent.atomic.AtomicInteger(0)
+    window.control.observeMaximized(() => throw new IllegalStateException("boom"))
+    window.control.observeMaximized(() =>
+      val _ = told.incrementAndGet()
+    )
+    settled(
+      List(
+        SdlEvent.WindowKind.Maximized,
+        SdlEvent.WindowKind.Maximized,
+        SdlEvent.WindowKind.Minimized,
+        SdlEvent.WindowKind.Restored,
+        SdlEvent.WindowKind.Restored
+      ).map(SdlEvent.Window(_, 0, 0)).traverse_(window.report(_))
+    )
+    told.get shouldBe 2
+  }
+
   it should "be minimised through SDL, and maximised or restored as it is now" in {
     val window = harness
     window.control.minimizeWindow()
