@@ -28,20 +28,17 @@ import org.scalatest.events.{
   */
 object TestHangBound:
 
-  /** Above the slowest single test measured on any runner. The audit of #2557 found `FallbackRunsSpec`'s one test at
-    * 117.6 s on Linux and the next slowest at 53.3 s; macOS ran that suite up to 400 s, 3.4 times Linux, which puts the
-    * next slowest near 180 s. Under the job guards (40 and 52 minutes) it turns a hang from losing the whole job, with
-    * no test name, into one failed test.
+  /** Above the slowest single test measured on any runner. The audit of #2557 found the slowest, bar one since split
+    * up, at 53.3 s on Linux; macOS runs about 3.4 times slower, so near 180 s. Under the job guards (40 and 52 minutes)
+    * it turns a hang from losing the whole job, with no test name, into one failed test.
     */
   val Default: FiniteDuration = 5.minutes
 
-  /** Suites with a test the default would fail on a slow runner. A suite is named by its class so that this stays a
-    * table, not a trait every such suite must remember to mix in; [[TestHangBoundSpec]] checks each name resolves.
+  /** Suites with a test the default would fail on a slow runner; none has one now. A suite is named by its class so
+    * that this stays a table, not a trait every such suite must remember to mix in; [[TestHangBoundSpec]] checks each
+    * name resolves.
     */
-  val SuiteBounds: Map[String, FiniteDuration] = Map(
-    // One test shapes every allowlisted code point on every font: 117.6 s on Linux, up to 400 s on macOS.
-    "com.serenity.ui.skia.FallbackRunsSpec" -> 15.minutes
-  )
+  val SuiteBounds: Map[String, FiniteDuration] = Map.empty
 
   def boundFor(suiteClassName: Option[String]): FiniteDuration =
     suiteClassName.flatMap(SuiteBounds.get).getOrElse(Default)

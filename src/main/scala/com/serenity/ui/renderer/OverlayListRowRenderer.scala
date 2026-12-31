@@ -1,9 +1,11 @@
 package com.serenity.ui.renderer
 
+import scala.annotation.tailrec
+
 import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, ListRowLayout, ListRowParts, ListRowPiece, OverlaySegment, OverlayTone}
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 /** Paints a palette or settings list row from [[ListRowLayout]]'s placement. A surface that measures text places and
   * cuts the parts by pixels, one cell's width apart; a cell grid does both in cells. A selected row's title alone is
@@ -85,6 +87,61 @@ private[renderer] object OverlayListRowRenderer:
         }
       }
 
+    // A pass of its own after the title's, in the same translations, so a rule or a redrawn letter lands where its
+    // glyph was drawn. Kept out of `draw`: a bigger `draw` stops the JIT inlining it, and every row then allocates the
+    // closures it used to keep off the heap.
+    def underlineTitle(piece: ListRowPiece, segment: OverlaySegment, matches: Vector[Int], bold: Boolean): Unit =
+      val offsetPx = piece.x * unitPx
+      val column   = if measuring then math.floor(offsetPx / cellWidthPx).toInt else piece.x.toInt
+      val lineY    = y + piece.line
+      val inRow    = if measuring then offsetPx - column * cellWidthPx else 0.0
+      surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
+        surface.pixels.withPixelTranslation(-textInsetPx, lineOffsetPx(piece.line)) {
+          surface.panelOutlines.fold(underlineMatches(piece, segment, matches, column, inRow, lineY, bold))(
+            _.withRectClip(x, lineY, width, 1)(underlineMatches(piece, segment, matches, column, inRow, lineY, bold))
+          )
+        }
+      }
+
+    def underlineMatches(
+      piece: ListRowPiece,
+      segment: OverlaySegment,
+      matches: Vector[Int],
+      column: Int,
+      inRow: Double,
+      lineY: Int,
+      bold: Boolean
+    ): Unit = surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
+      if bold then surface.enableStyle(theme.focusStyle)
+      val cut    = piece.text != segment.text && piece.text.endsWith(ListRowLayout.Ellipsis)
+      val shown  = if cut then piece.text.length - 1 else piece.text.length
+      val colour = matchColour(theme, rowBackground, selected)
+      if measuring then
+        val measureFont = if bold && theme.focusStyle.isBold then font.copy(bold = true) else font
+        val startPx     = cellMetrics.toPixelX(x + column).toDouble
+        val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + cellMetrics.ascent + 1
+        val ruleHeight  = math.max(1, math.round(cellMetrics.lineHeight / 14.0).toInt)
+        eachMatchedRun(matches, shown) { (from, until) =>
+          val left     = startPx + measured(piece.text.substring(0, from), advances, measureFont)
+          val runWidth = measured(piece.text.substring(from, until), advances, measureFont)
+          surface.pixels.fillPixelRect(
+            math.round(left).toInt,
+            ruleY,
+            math.max(1, math.round(runWidth).toInt),
+            ruleHeight,
+            colour
+          )
+        }
+      else
+        surface.setForegroundColor(colour)
+        surface.enableStyle(MatchStyle)
+        eachMatchedRun(matches, shown) { (from, until) =>
+          CharacterRenderer.renderStringPlain(surface, x + column + from, lineY, piece.text.substring(from, until))
+        }
+        surface.disableStyle(MatchStyle)
+      if bold then surface.disableStyle(theme.focusStyle)
+    }
+
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
       surface.setBackgroundColor(rowBackground)
@@ -113,6 +170,8 @@ private[renderer] object OverlayListRowRenderer:
         .fold(segment)(color => segment.copy(foregroundColor = Some(color)))
 
     placement.title.foreach(draw(_, shown(parts.title), bold = selected))
+    if parts.titleMatches.nonEmpty then
+      placement.title.foreach(underlineTitle(_, shown(parts.title), parts.titleMatches, bold = selected))
     placement.description.zip(parts.description).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
     placement.trailing.zip(parts.trailing).foreach((piece, segment) => draw(piece, shown(segment), bold = false))
 
@@ -127,6 +186,28 @@ private[renderer] object OverlayListRowRenderer:
       .getOrElse(foreground)
 
   private val MinimumContrast = 4.5
+
+  private val MatchContrast = 3.0
+  private val MatchStyle    = TextStyle(isUnderlined = true)
+
+  /** The accent, unless it is too faint on a selected row's background; then the selection's own foreground. */
+  private def matchColour(theme: Theme, background: RenderColor, selected: Boolean): RenderColor =
+    if selected && Theme.contrastRatio(theme.accent, background) < MatchContrast then theme.selection.foreground
+    else theme.accent
+
+  /** Each run of neighbouring indices below `shown`, as a half-open range: 0, 1, 5, 6 is [0, 2) then [5, 7). The
+    * indices are ascending, as [[com.serenity.command.CommandRunnerSearch.matchedIndices]] gives them.
+    */
+  private inline def eachMatchedRun(indices: Vector[Int], shown: Int)(inline paint: (Int, Int) => Unit): Unit =
+    @tailrec def from(start: Int): Unit =
+      if start < indices.length && indices(start) < shown then
+        @tailrec def end(at: Int): Int =
+          if at + 1 < indices.length && indices(at + 1) == indices(at) + 1 && indices(at + 1) < shown then end(at + 1)
+          else at
+        val last = end(start)
+        paint(indices(start), indices(last) + 1)
+        from(last + 1)
+    from(0)
 
   private def measured(text: String, advances: MeasuredTextAdvances, font: FontSpec): Double =
     if text.isEmpty then 0.0 else advances.advanceOf(text, font).toDouble

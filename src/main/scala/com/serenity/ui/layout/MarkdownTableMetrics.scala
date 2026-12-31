@@ -111,7 +111,7 @@ private[layout] object MarkdownTableMetrics:
             val widths = rows.zipWithIndex.collect {
               case (row, index) if index != 1 =>
                 val role     = if index == 0 then TableRow.Header else TableRow.Body
-                val resolver = hiddenMarkerResolver(row, role, font, mono = true).copy(tabSize = tabSize)
+                val resolver = hiddenMarkerResolver(row, role, font, mono = true).withTabSize(tabSize)
                 cellWidthsOnCells(row, resolver)
             }
             val count = widths.map(_.length).maxOption.getOrElse(0)

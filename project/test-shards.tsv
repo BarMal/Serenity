@@ -1,6 +1,7 @@
 # Suite, shard, seconds: regenerate with `sbt generateTestShards` after a full `sbt test` (#2484).
 com.serenity.perf.HeadingSpacingFramesSpec	1	243.766
 com.serenity.ui.benchmark.RenderBenchmarkRunnerSpec	1	166.412
+com.serenity.ui.skia.FallbackLinesFirstSpec	1	150.0
 com.serenity.perf.ColumnPagingFramesSpec	1	104.426
 com.serenity.ui.layout.IncrementalWrapSoundnessSpec	1	88.73
 com.serenity.perf.DropCapAlignmentFrameSpec	1	67.386
@@ -746,7 +747,8 @@ com.serenity.ui.layout.TabStopsSpec	1	0.0
 com.serenity.perf.StaleBackBufferFrameSpec	2	603.372
 com.serenity.perf.RaisedLetterIncrementalFrameSpec	2	442.504
 com.serenity.perf.DropCapIncrementalFrameSpec	2	192.512
-com.serenity.ui.skia.FallbackRunsSpec	2	149.85
+com.serenity.ui.skia.FallbackLinesSecondSpec	2	150.0
+com.serenity.ui.skia.FallbackRunsSpec	2	0.3
 com.serenity.perf.SkiaScrollAwareFramesSpec	2	123.15
 com.serenity.perf.VirtualDropCapIncrementalFrameSpec	2	85.361
 com.serenity.perf.DropCapWrapIncrementalFrameSpec	2	63.401
