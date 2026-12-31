@@ -21,7 +21,7 @@ class OverlayListRowMatchSpec extends AnyFlatSpec with Matchers:
 
   private def row(underlined: Vector[Int], selected: Boolean = false): OverlayRow =
     OverlayRow.list(
-      ListRowParts(title = OverlaySegment("Save As", underlined = underlined)),
+      ListRowParts(title = OverlaySegment("Save As"), titleMatches = underlined),
       ListRowShape.OneLine,
       selected
     )

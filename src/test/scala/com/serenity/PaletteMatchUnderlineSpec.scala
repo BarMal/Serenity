@@ -48,9 +48,7 @@ class PaletteMatchUnderlineSpec extends AnyFlatSpec with Matchers:
       .collectFirst { case SurfacePaintLayout.List(_, parts) if parts.title.text == "Save" => parts }
       .getOrElse(fail("no Save row"))
 
-    saveRow.title.underlined shouldBe Vector(0, 1)
-    saveRow.description.map(_.underlined) shouldBe Some(Vector.empty)
-    saveRow.trailing.map(_.underlined).getOrElse(Vector.empty) shouldBe empty
+    saveRow.titleMatches shouldBe Vector(0, 1)
   }
 
   "ui.palette.underline_matches" should "be on by default" in {

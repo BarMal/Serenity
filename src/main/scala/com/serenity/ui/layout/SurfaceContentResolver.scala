@@ -53,9 +53,7 @@ final case class OverlaySegment(
     // where the cells do.
     rightAligned: Boolean = false,
     // The index in `text` of the letter that opens or chooses this menu entry, drawn underlined.
-    mnemonic: Option[Int] = None,
-    // The indices in `text` a search matched, underlined in the accent colour.
-    underlined: Vector[Int] = Vector.empty
+    mnemonic: Option[Int] = None
 )
 
 /** Where a row's text holds a pre-edit: `start` to `end` in the row's text, the clauses relative to `start`, and the

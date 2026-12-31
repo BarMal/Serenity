@@ -211,9 +211,11 @@ object ListPickerComposition:
   private def partsOf(choice: ListChoice): ListRowParts =
     val titleTone = if choice.disabledReason.isDefined then OverlayTone.Muted else OverlayTone.Normal
     ListRowParts(
-      title = OverlaySegment(choice.label, tone = titleTone, underlined = choice.matched),
+      title = OverlaySegment(choice.label, tone = titleTone),
       description = shownDetail(choice).filter(_.nonEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted)),
-      trailing = choice.hint.filter(_ => choice.disabledReason.isEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted))
+      trailing =
+        choice.hint.filter(_ => choice.disabledReason.isEmpty).map(OverlaySegment(_, tone = OverlayTone.Muted)),
+      titleMatches = choice.matched
     )
 
   private def rowText(choice: ListChoice): String =
