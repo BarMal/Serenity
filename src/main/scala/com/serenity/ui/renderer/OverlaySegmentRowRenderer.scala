@@ -283,7 +283,18 @@ object OverlaySegmentRowRenderer:
   ): Unit =
     measured.filter(measure => surface.text.measuresText && measure.cellWidthPx > 0) match
       case Some(measure) =>
-        renderMeasuredInlineSegments(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font, measure)
+        renderMeasuredInlineSegments(
+          surface,
+          x,
+          y,
+          width,
+          row,
+          theme,
+          defaultForeground,
+          defaultBackground,
+          font,
+          measure
+        )
       case None =>
         renderCellInlineSegments(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font)
 
@@ -334,9 +345,9 @@ object OverlaySegmentRowRenderer:
     font: FontSpec,
     measure: InlineMeasure
   ): Unit =
-    val cellPx  = measure.cellWidthPx.toDouble
-    val rightPx = width * cellPx
-    val spacePx = measure.advances.advanceOf(" ", font).toDouble
+    val cellPx                        = measure.cellWidthPx.toDouble
+    val rightPx                       = width * cellPx
+    val spacePx                       = measure.advances.advanceOf(" ", font).toDouble
     def clipped(paint: => Unit): Unit = surface.panelOutlines.fold(paint)(_.withRectClip(x, y, width, 1)(paint))
     val _ = row.segments.foldLeft(0.0) { (offsetPx, segment) =>
       val text = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)

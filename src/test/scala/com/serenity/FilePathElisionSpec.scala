@@ -11,12 +11,14 @@ class FilePathElisionSpec extends AnyFlatSpec with Matchers:
 
   private val font     = TestFontSpecs.logical("SansSerif", 14f)
   private val advances = MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, TestMeasure.layoutMemos())
+
   private val measure: TextMeasure.Pixels = TextMeasure.Pixels(
     font,
     TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 14f)).charWidth,
     0.0,
     advances
   )
+
   private val frame = LayoutRect(0, 0, 40, 12)
 
   // Wide glyphs take more pixels than the cells their letters count, so a path that fits by cells can overflow.
@@ -48,7 +50,12 @@ class FilePathElisionSpec extends AnyFlatSpec with Matchers:
 
   private def pathSegments(path: String): List[String] =
     val workflow =
-      FileWorkflowState(mode = FileWorkflowMode.SaveAs, filename = "notes.md", path = path, activeField = FileWorkflowField.Path)
+      FileWorkflowState(
+        mode = FileWorkflowMode.SaveAs,
+        filename = "notes.md",
+        path = path,
+        activeField = FileWorkflowField.Path
+      )
     ModalSurfaceComposition
       .forModal(Modal.FileWorkflow(workflow), frame, 1, measure = measure)
       .flatMap(_.paintBoxes.find(_.text.exists(_.startsWith("Path "))))

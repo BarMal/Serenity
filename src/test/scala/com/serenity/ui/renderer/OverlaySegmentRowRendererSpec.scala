@@ -273,12 +273,12 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
   // On a surface that measures text, proportional glyphs are narrower than the cells their letters count, so placing
   // each segment a cell count after the last leaves gaps that grow with the segment before them.
   it should "on a surface that measures text, start each segment one measured space after the one before" in {
-    val s       = surface()
-    val crumbs  = List("Settings >", "Look >", "Interface Layout")
-    val starts  = measuredStarts(s, crumbs, width = 60)
-    val space   = measuredAdvances.advanceOf(" ", proportional).toDouble
-    val widths  = crumbs.map(crumb => measuredAdvances.advanceOf(crumb, proportional).toDouble)
-    val wanted  = widths.scanLeft(0.0)((start, width) => start + width + space).init
+    val s      = surface()
+    val crumbs = List("Settings >", "Look >", "Interface Layout")
+    val starts = measuredStarts(s, crumbs, width = 60)
+    val space  = measuredAdvances.advanceOf(" ", proportional).toDouble
+    val widths = crumbs.map(crumb => measuredAdvances.advanceOf(crumb, proportional).toDouble)
+    val wanted = widths.scanLeft(0.0)((start, width) => start + width + space).init
 
     starts.zip(wanted).foreach((start, expected) => start shouldBe expected +- 0.5)
   }
