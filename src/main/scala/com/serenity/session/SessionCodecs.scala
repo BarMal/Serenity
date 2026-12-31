@@ -142,6 +142,8 @@ given Encoder[FileDialogMode]    = configKeyEncoder(_.configKey)
 given Decoder[FileDialogMode]    = configKeyDecoder("FileDialogMode", FileDialogMode.values, _.configKey)
 given Encoder[DockedCornerStyle] = configKeyEncoder(_.configKey)
 given Decoder[DockedCornerStyle] = configKeyDecoder("DockedCornerStyle", DockedCornerStyle.values, _.configKey)
+given Encoder[PanelTitleStyle]   = configKeyEncoder(_.configKey)
+given Decoder[PanelTitleStyle]   = configKeyDecoder("PanelTitleStyle", PanelTitleStyle.values, _.configKey)
 given Encoder[PaneHeaderStyle]   = configKeyEncoder(_.configKey)
 given Decoder[PaneHeaderStyle]   = configKeyDecoder("PaneHeaderStyle", PaneHeaderStyle.values, _.configKey)
 

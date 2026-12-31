@@ -254,6 +254,8 @@ object StateManager:
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
+    // Runs on the analysis lane ahead of each document analysis; a spec can make one slow to start.
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
@@ -338,16 +340,19 @@ object StateManager:
       runtime <- Resource.eval(prepared(resolvedSessionRootOverride, versionKeeper))
       manager <- fromRuntime(
         runtime,
-        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches)),
+        beforeDocumentAnalysisJob
       )
     yield manager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
-  private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
-    Balance
-  ): Resource[IO, StateManager] =
+  private[manager] def fromRuntime(
+    runtime: StateManagerRuntime,
+    wrapAhead: WrapAhead = WrapAhead.none,
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit
+  )(using Balance): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -365,6 +370,7 @@ object StateManager:
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
         dictionaryCache = runtime.dictionaryCache,
+        beforeDocumentAnalysisJob = beforeDocumentAnalysisJob,
         wrapAhead = wrapAhead,
         delayClock = runtime.delayClock
       )

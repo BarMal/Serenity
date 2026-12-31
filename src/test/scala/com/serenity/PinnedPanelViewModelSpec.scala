@@ -142,10 +142,10 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
     val wide    = PinnedPanelViewModel.resolve(terminalPanel, LayoutRect(0, 0, 60, 8))
     val compact = PinnedPanelViewModel.resolve(terminalPanel, LayoutRect(0, 0, 14, 4))
 
-    wide.title shouldBe "terminal"
+    wide.title shouldBe "Project Output"
     wide.rows.map(_.plainText) shouldBe List("sbt test", "compile", "run")
 
-    compact.title shouldBe "terminal"
+    compact.title shouldBe "Project Output"
     compact.rows.map(_.plainText) shouldBe List("3 lines", "line 3")
   }
 
@@ -247,7 +247,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
     val tall = PinnedPanelViewModel.resolve(outlinePanel, LayoutRect(0, 0, 18, 40))
     val wide = PinnedPanelViewModel.resolve(outlinePanel, LayoutRect(0, 0, 60, 10))
 
-    tall.title shouldBe "outline"
+    tall.title shouldBe "Outline"
     tall.rows.map(_.plainText) shouldBe List(
       "Class Serenity",
       "Method render",
@@ -255,7 +255,7 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
       "Chapter 1"
     )
 
-    wide.title shouldBe "outline"
+    wide.title shouldBe "Outline"
     wide.rows.map(_.plainText) shouldBe List("Serenity | render | state | Chapter 1")
   }
 
@@ -326,13 +326,13 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
     val tall = PinnedPanelViewModel.resolve(commentsPanel, LayoutRect(0, 0, 18, 40))
     val wide = PinnedPanelViewModel.resolve(commentsPanel, LayoutRect(0, 0, 60, 10))
 
-    tall.title shouldBe "comments"
+    tall.title shouldBe "Comments"
     tall.rows.map(_.plainText) shouldBe List(
       "Comment: Revise opening",
       "Comment: Tighten pacing"
     )
 
-    wide.title shouldBe "comments"
+    wide.title shouldBe "Comments"
     wide.rows.map(_.plainText) shouldBe List("Comment: Revise opening | Comment: Tighten pacing")
   }
 
@@ -375,10 +375,10 @@ class PinnedPanelViewModelSpec extends AnyFlatSpec with Matchers:
     val wide    = PinnedPanelViewModel.resolve(diagnosticsPanel, LayoutRect(0, 0, 60, 10))
     val compact = PinnedPanelViewModel.resolve(diagnosticsPanel, LayoutRect(0, 0, 14, 4))
 
-    wide.title shouldBe "diagnostics"
+    wide.title shouldBe "Diagnostics"
     wide.rows.map(_.plainText) shouldBe List("1 error | 1 warning | 1 info")
 
-    compact.title shouldBe "diagnostics"
+    compact.title shouldBe "Diagnostics"
     compact.rows.map(_.plainText) shouldBe List("3 issues", "1 error")
   }
 
