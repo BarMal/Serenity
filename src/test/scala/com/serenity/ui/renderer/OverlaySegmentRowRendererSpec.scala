@@ -313,7 +313,7 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
 
   /** Each drawn segment's left edge in pixels from the row's start, as the surface placed it. */
   private def measuredStarts(s: MockRenderSurface, crumbs: List[String], width: Int): List[Double] =
-    OverlaySegmentRowRenderer.renderInlineSegments(
+    OverlaySegmentRowRenderer.renderMeasuredInlineSegments(
       s,
       x = 0,
       y = 0,
@@ -323,7 +323,9 @@ class OverlaySegmentRowRendererSpec extends AnyFlatSpec with Matchers:
       fg,
       bg,
       proportional,
-      measured = Some(InlineMeasure(measuredAdvances, measuredMetrics, 0))
+      measuredAdvances,
+      measuredMetrics,
+      rowTopPx = 0
     )
     s.styledPutStringCalls.filter(_.s.trim.nonEmpty).map(call => call.x * measuredCellPx + call.translationXPx)
 

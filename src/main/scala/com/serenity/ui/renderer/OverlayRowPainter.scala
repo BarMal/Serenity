@@ -154,18 +154,33 @@ private[renderer] object OverlayRowPainter:
           val indentedX     = x + pad
           val indentedWidth = width - pad
           if glyphs.segments.nonEmpty then
-            OverlaySegmentRowRenderer.renderInlineSegments(
-              surface,
-              indentedX,
-              y,
-              indentedWidth,
-              glyphs,
-              theme,
-              rowForeground,
-              rowBackground,
-              font,
-              Some(InlineMeasure(advances, cellMetrics, pixelY.getOrElse(cellMetrics.toPixelY(y))))
-            )
+            if surface.text.measuresText then
+              OverlaySegmentRowRenderer.renderMeasuredInlineSegments(
+                surface,
+                indentedX,
+                y,
+                indentedWidth,
+                glyphs,
+                theme,
+                rowForeground,
+                rowBackground,
+                font,
+                advances,
+                cellMetrics,
+                pixelY.getOrElse(cellMetrics.toPixelY(y))
+              )
+            else
+              OverlaySegmentRowRenderer.renderInlineSegments(
+                surface,
+                indentedX,
+                y,
+                indentedWidth,
+                glyphs,
+                theme,
+                rowForeground,
+                rowBackground,
+                font
+              )
           else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
             renderMeasuredPlainRow(
               surface,
