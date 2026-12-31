@@ -359,8 +359,8 @@ object OverlaySegmentRowRenderer:
         )(paint)
       )
     val _ = row.segments.foldLeft(0.0) { (offsetPx, segment) =>
-      val text    = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)
-      val textPx  = measure.advances.advanceOf(text, font).toDouble
+      val text   = fittingPrefix(segment.text, rightPx - offsetPx, font, measure.advances)
+      val textPx = measure.advances.advanceOf(text, font).toDouble
       if text.nonEmpty then
         val column = math.floor(offsetPx / cellPx).toInt
         clippedTo(offsetPx, textPx) {
