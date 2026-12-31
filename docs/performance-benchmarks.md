@@ -751,6 +751,12 @@ nightly ABBA): nothing here gates a PR until laptop figures exist (`bench/bench-
 
 Run-to-run spread (max/min of the three p50s) is up to 1.77x on single rows, so differences under about 1.5x are noise.
 
+Since #3213 (27 December) each `footprint.buffers_*` row, code and prose alike, also holds the window's touched-pixel map
+(`TouchedPixels`): one bit per logical pixel of the cleared viewport, kept as a spare between frames so a frame does not
+allocate it afresh. It is 192 KB at the benchmark's 1500x1000 logical pixels, about 260 KB at 1920x1080 and about 1 MB at
+3840x2160, once per window, whatever the number of buffers. It is the cost of the overhang fix (#2634), and it moved
+`footprint.buffers_1_shown.code` from 1.71 to 1.91 MB in the nightly ABBA.
+
 Hypotheses from the issue:
 
 - **Per-frame cost grows with the number of open buffers:** not supported. Background tabs add nothing visible to a cold frame; memory grows linearly instead.
