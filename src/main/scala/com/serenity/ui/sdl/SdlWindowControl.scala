@@ -27,7 +27,8 @@ final class SdlWindowControl private[sdl] (
     initialMetrics: CellMetrics,
     initialExtent: SdlWindowControl.Extent,
     drawnWith: String,
-    unitsAt: Double => WindowUnits
+    unitsAt: Double => WindowUnits,
+    publishRegions: ChromeRegions => Unit = _ => ()
 ) extends WindowControl:
   import SdlWindowControl.*
 
@@ -132,6 +133,9 @@ final class SdlWindowControl private[sdl] (
   override def isFullScreen: Boolean = fullScreen.get()
 
   def isMaximized: Boolean = maximized.get()
+
+  /** Where the window moves and resizes from, for SDL's hit-test; only a borderless window asks. */
+  def publishChrome(regions: ChromeRegions): Unit = publishRegions(regions)
 
   override def minimizeWindow(): Unit = commands.minimize()
 
@@ -294,9 +298,11 @@ object SdlWindowControl:
         val threading = window.threading.toString.toLowerCase
         val drawnWith =
           s"swap_interval=$interval render_thread=$threading driver=${driver.getOrElse("unknown")} renderer=${window.rendererName}"
-        val extent   = Extent(size._1, size._2, pixels._1, pixels._2, units)
+        val extent = Extent(size._1, size._2, pixels._1, pixels._2, units)
+        // A driver without hit-testing still opens the window, which then cannot be moved from its drawn title bar.
+        if window.borderless then sdl.setWindowHitTest(window.handle, sdl.hitTestCallback.stub).left.foreach(report)
         val commands = new SdlWindowCommands.Queued(window, report)
-        val control  = new SdlWindowControl(commands, metrics, extent, drawnWith, unitsAt)
+        val control  = new SdlWindowControl(commands, metrics, extent, drawnWith, unitsAt, sdl.hitTestCallback.publish)
         window.hub.watch(control.follow)
         control
     }

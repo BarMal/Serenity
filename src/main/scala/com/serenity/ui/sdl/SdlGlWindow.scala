@@ -23,7 +23,9 @@ final class SdlGlWindow private (
     /** Resolved at open from what was asked and the renderer. */
     val threading: RenderThreading,
     /** [[renderer]], read once at open, while the context was current on the SDL thread. */
-    private[sdl] val rendererName: String
+    private[sdl] val rendererName: String,
+    /** Opened without the window manager's border, for a title bar the application draws. */
+    val borderless: Boolean
 ):
 
   /** Runs `use` on the SDL thread, the only thread that may call SDL or GL for this window. */
@@ -123,7 +125,8 @@ object SdlGlWindow:
       height: Int,
       videoDriver: Option[String],
       swapInterval: Int = 1,
-      renderThreading: RenderThreading.Choice = RenderThreading.Choice.ForRenderer
+      renderThreading: RenderThreading.Choice = RenderThreading.Choice.ForRenderer,
+      borderless: Boolean = false
   )
 
   final private case class Native(
@@ -149,7 +152,7 @@ object SdlGlWindow:
       opened <- Resource.make(openNativeOn(sdl, settings, loop))(
         _.fold(_ => IO.unit, native => IO(close(sdl, native, loop)).evalOn(loop))
       )
-      assembled <- Resource.eval(opened.traverse(assemble(sdl, loop, settings.renderThreading, _)))
+      assembled <- Resource.eval(opened.traverse(assemble(sdl, loop, settings, _)))
       _         <- assembled.fold(_ => Resource.unit[IO], pump(loop, _))
     yield assembled
 
@@ -179,7 +182,8 @@ object SdlGlWindow:
     sdl.init(settings.videoDriver).flatMap { _ =>
       val units = sdl.primaryDisplay
         .fold(WindowUnits.Logical)(display => WindowUnits.of(sdl.currentVideoDriver, display.contentScale.toDouble))
-      val flags = SdlLayouts.WindowOpenGl | SdlLayouts.WindowResizable | SdlLayouts.WindowHighPixelDensity
+      val flags = SdlLayouts.WindowOpenGl | SdlLayouts.WindowResizable | SdlLayouts.WindowHighPixelDensity |
+        (if settings.borderless then SdlLayouts.WindowBorderless else 0L)
       val created = for
         _ <- requestContext(sdl)
         window <- sdl.createWindow(
@@ -232,7 +236,7 @@ object SdlGlWindow:
   private def assemble(
     sdl: Sdl,
     loop: SdlEventLoop,
-    threading: RenderThreading.Choice,
+    settings: Settings,
     native: Native
   ): IO[SdlGlWindow] =
     SdlEventHub.create(native.start).map { hub =>
@@ -244,8 +248,9 @@ object SdlGlWindow:
         loop,
         hub,
         native.vsync,
-        threading.resolve(native.renderer),
-        native.renderer
+        settings.renderThreading.resolve(native.renderer),
+        native.renderer,
+        settings.borderless
       )
     }
 

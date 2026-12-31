@@ -24,6 +24,9 @@ final class Sdl private (
   /** What every file dialog of this library answers through; see [[SdlDialogCallback.in]]. */
   private[sdl] lazy val dialogCallback: SdlDialogCallback = SdlDialogCallback.in(arena)
 
+  /** What every borderless window of this library asks where it moves and resizes from; see [[SdlHitTestCallback]]. */
+  private[sdl] lazy val hitTestCallback: SdlHitTestCallback = SdlHitTestCallback.in(arena)
+
   private val calls = SdlCalls(handles)
   import calls.{checked, errorText, failed, handle, scratch}
 

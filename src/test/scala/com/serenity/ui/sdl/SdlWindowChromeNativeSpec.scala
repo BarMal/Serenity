@@ -86,3 +86,45 @@ class SdlWindowChromeNativeSpec extends AnyFlatSpec with Matchers:
     assume(onWayland, "no Wayland compositor to open a window on")
     onWindow("wayland")((sdl, window) => sdl.showWindowSystemMenu(window, 10, 10)) shouldBe Right(())
   }
+
+  /** A window asked to be borderless, its flags once open, and what SDL refused while its control was made. */
+  private def borderlessWindow(driver: String): (Long, List[SdlError]) =
+    val refused = new java.util.concurrent.atomic.AtomicReference(List.empty[SdlError])
+    SdlGlWindow
+      .open(sdl, SdlGlWindow.Settings("borderless spec", 320, 240, Some(driver), borderless = true))
+      .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
+      .use { window =>
+        for
+          made <- SdlWindowControl.of(
+            window,
+            cells,
+            error =>
+              val _ = refused.updateAndGet(error :: _)
+          )
+          _     <- IO.fromEither(made.leftMap(error => new AssertionError(error.describe)))
+          flags <- window.onSdlThread(_.windowFlags(window.handle))
+        yield (flags, refused.get)
+      }
+      .timeout(30.seconds)
+      .unsafeRunSync()
+
+  private val cells = com.serenity.ui.layout.CellMetrics(charWidth = 10, lineHeight = 20, ascent = 15)
+
+  "A window that draws its own title bar" should "open without a border and take its hit-test on a Wayland compositor" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to open a window on")
+    val (flags, refused) = borderlessWindow("wayland")
+    (flags & SdlLayouts.WindowBorderless) should not be 0L
+    refused shouldBe empty
+  }
+
+  it should "open without a border and take its hit-test on an X server" taggedAs SdlNativeTest in {
+    assume(onX11, "no X server to open a window on")
+    val (flags, refused) = borderlessWindow("x11")
+    (flags & SdlLayouts.WindowBorderless) should not be 0L
+    refused shouldBe empty
+  }
+
+  it should "still open on a driver without hit-testing, which says so" taggedAs SdlNativeTest in {
+    val (_, refused) = borderlessWindow("offscreen")
+    refused.map(_.describe).mkString should include("SetWindowHitTest")
+  }

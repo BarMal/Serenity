@@ -6,6 +6,7 @@ import cats.effect.std.Dispatcher
 import cats.effect.{IO, Resource}
 import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.ui.host.WindowChromePolicy
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.sdl.{RenderThreading, Sdl, SdlError, SdlGlWindow}
@@ -114,7 +115,12 @@ object GuiWindowSelection:
             size.height,
             None,
             SdlSwapInterval.of(sys.props.toMap),
-            RenderThreading.choice(sys.props.toMap)
+            RenderThreading.choice(sys.props.toMap),
+            borderless = WindowChromePolicy.customOnSdl(
+              opening.config.windowChromeMode,
+              System.getProperty("os.name", ""),
+              sys.env
+            )
           ),
           opening.codeMetrics,
           reason => dispatcher.unsafeRunAndForget(opening.report(reason)),
