@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.{AppConfig, ChromeElement}
+import com.serenity.config.{AppConfig, ChromeElement, DockedCornerStyle}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.ActivePane
@@ -29,7 +29,7 @@ class ChromeSummonLayoutSpec extends AnyFlatSpec with Matchers:
   private def summoned(state: AppState, summons: ChromeSummons): AppState =
     state.copy(runtime = state.runtime.copy(summons = summons))
 
-  private val minimal = twoBuffers(AppConfig.default)
+  private val minimal = twoBuffers(AppConfig.default.withDockedCornerStyle(DockedCornerStyle.Flush))
 
   private def layoutOf(state: AppState) = LayoutEngine.calculateLayout(state, viewport)
 
