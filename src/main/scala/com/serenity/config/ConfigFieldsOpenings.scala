@@ -19,11 +19,11 @@ private[config] object ConfigFieldsOpenings:
   import ConfigFieldSyntax.*
   import FieldCodec.*
 
-  private def keyed[A](fromKey: String => Option[A], toKey: A => String): FieldCodec[A] =
-    enumerated(text => fromKey(text.toLowerCase(Locale.ROOT)), toKey)
+  private def keyed[A](values: Array[A], fromKey: String => Option[A], toKey: A => String): FieldCodec[A] =
+    enumerated(values, text => fromKey(text.toLowerCase(Locale.ROOT)), toKey)
 
   private val sinkLines: FieldCodec[Int] =
-    int.filtered(lines => lines >= OpeningSettings.MinSinkLines && lines <= OpeningSettings.MaxSinkLines)
+    int.between(OpeningSettings.MinSinkLines, OpeningSettings.MaxSinkLines)
 
   private val marker: FieldCodec[String] = string.filtered(_.nonEmpty)
 
@@ -39,7 +39,7 @@ private[config] object ConfigFieldsOpenings:
         _.openingsConfig.enabled,
         (config, value) => openings(config, _.copy(enabled = value))
       ),
-      field("openings.letter")(keyed(LetterMode.fromConfigKey, _.configKey))(
+      field("openings.letter")(keyed(LetterMode.values, LetterMode.fromConfigKey, _.configKey))(
         _.openingsConfig.letterMode,
         (config, value) => openings(config, _.copy(letterMode = value))
       ),
@@ -51,7 +51,7 @@ private[config] object ConfigFieldsOpenings:
         _.openingsConfig.smallCapsFirstLine,
         (config, value) => openings(config, _.copy(smallCapsFirstLine = value))
       ),
-      field("openings.epigraph")(keyed(EpigraphRule.fromConfigKey, _.configKey))(
+      field("openings.epigraph")(keyed(EpigraphRule.values, EpigraphRule.fromConfigKey, _.configKey))(
         _.openingsConfig.rules.epigraph,
         (config, value) => rules(config, _.copy(epigraph = value))
       ),
@@ -59,11 +59,11 @@ private[config] object ConfigFieldsOpenings:
         _.openingsConfig.epigraphMarker,
         (config, value) => openings(config, _.copy(epigraphMarker = value))
       ),
-      field("openings.scene_break")(keyed(SceneBreakRule.fromConfigKey, _.configKey))(
+      field("openings.scene_break")(keyed(SceneBreakRule.values, SceneBreakRule.fromConfigKey, _.configKey))(
         _.openingsConfig.rules.sceneBreak,
         (config, value) => rules(config, _.copy(sceneBreak = value))
       ),
-      field("openings.hand_drop_cap")(keyed(HandDropCapRule.fromConfigKey, _.configKey))(
+      field("openings.hand_drop_cap")(keyed(HandDropCapRule.values, HandDropCapRule.fromConfigKey, _.configKey))(
         _.openingsConfig.rules.handDropCap,
         (config, value) => rules(config, _.copy(handDropCap = value))
       )
