@@ -13,8 +13,7 @@ final class ManualDelayClock private (time: SignallingRef[IO, FiniteDuration]) e
 
   def now: IO[FiniteDuration] = time.get
 
-  def sleep(duration: FiniteDuration): IO[Unit] =
-    time.get.flatMap(start => time.waitUntil(_ >= start + duration))
+  def sleepUntil(deadline: FiniteDuration): IO[Unit] = time.waitUntil(_ >= deadline)
 
   def advance(by: FiniteDuration): IO[Unit] = time.update(_ + by)
 
