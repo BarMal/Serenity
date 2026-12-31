@@ -1,6 +1,6 @@
 package com.serenity.ui.renderer
 
-import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig, label}
+import com.serenity.config.{AppConfig, HotkeyAction, HotkeyConfig, StartPageStyle, label}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -108,6 +108,24 @@ object RendererStartPage:
           val y       = cellMetrics.toRow(yPx)
           val centerX = rect.x + (rect.width - line.length) / 2
           if centerX >= 0 then CharacterRenderer.renderString(surface, centerX, y, line)
+
+  def renderPage(
+    page: StartupPage,
+    style: StartPageStyle,
+    surface: RenderSurface,
+    viewportSize: ViewportSize,
+    theme: Theme,
+    uiFont: FontSpec,
+    cellMetrics: CellMetrics,
+    uiMetrics: CellMetrics,
+    measurer: Option[TextMeasurer]
+  ): Unit =
+    style match
+      case StartPageStyle.Plain =>
+        renderStartPage(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer)
+      case _ =>
+        RendererStartSections(surface, theme, uiFont, cellMetrics, uiMetrics, measurer)
+          .render(StartPageLayout.of(page, viewportSize, cellMetrics, uiMetrics), page, style)
 
   def renderStartPage(
     page: StartupPage,

@@ -21,7 +21,7 @@ object PerformanceBenchmarks:
     BenchmarkMain.run:
       val (shard, names) = BenchmarkShard.fromArgs(args.toList).fold(error => sys.error(error), identity)
       val (results, warmup) = withSuite { all =>
-        val selected         = shard.fold(all)(_.select(all))
+        val selected         = shard.fold(all)(_.select(all)(_.name))
         val (timed, session) = BenchmarkRunner.runSized(names, selected, WarmupExtension.Session.standard)
         // The retained-heap rows belong to the first shard only, so they are measured once.
         val rows = if shard.forall(_.index == 1) then timed ++ FootprintBenchmarks.runMatching(names) else timed

@@ -19,10 +19,7 @@ object ListPickerSearch:
       case source: PickerSource.ProjectFiles =>
         FileFinder.refreshed(picker, source, state.persisted.recentFiles)
       case PickerSource.Commands(runner, registry) =>
-        picker.withChoices(
-          com.serenity.command.CommandPicker.choices(runner, registry, picker.queryText),
-          com.serenity.command.CommandPicker.NoMatches
-        )
+        com.serenity.command.CommandPicker.searched(picker, runner, registry)
     }
 
   /** Whether `refreshed` is cheap enough for the reducer to run on the dispatcher: short fixed lists, a handful of

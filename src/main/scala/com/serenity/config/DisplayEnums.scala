@@ -359,3 +359,19 @@ object PanelTitleStyle:
 
   def fromConfigKey(value: String): Option[PanelTitleStyle] =
     PanelTitleStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
+/** How the start page is laid out: in groups under headings, with a row's folder or key at the column's right edge,
+  * beside its name, or with the whole row centred; or as the single centred list it was.
+  */
+enum StartPageStyle(val configKey: String):
+  case Justified extends StartPageStyle("justified")
+  case Left      extends StartPageStyle("left")
+  case Centred   extends StartPageStyle("centred")
+  case Plain     extends StartPageStyle("list")
+
+object StartPageStyle:
+
+  val Default: StartPageStyle = Justified
+
+  def fromConfigKey(value: String): Option[StartPageStyle] =
+    StartPageStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
