@@ -98,6 +98,14 @@ Scenarios cover:
   the suite: `.github/workflows/perf-nightly-gl.yml` launches them eight times a night on one build of master
   (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
   they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
+- `skia_gl.novel.{gl,cpu_raster}.*` (#2489): the novel manuscript, as Markdown with its misspellings marked, in the
+  same GL rows: a key typed mid-chapter, a 3-line scroll (GL only) and a Page Down. Each GL row has a `.gpu_finished`
+  twin that also waits for the GPU to finish the frame (`submit(syncCpu = true)`), so the pair splits what the SDL
+  thread pays from what the GPU still owes. Run the GL rows outside the nightly with
+  `sbt "set app / Test / run / javaOptions += \"-Dserenity.sdl3.library.path=<dir>\"" "app/Test/runMain com.serenity.perf.SkiaGlFrameBenchmarks"`
+  (add `-Dserenity.sdl3.driver=wayland` the same way for a compositor), or from the perf jar with `java
+  -Dserenity.sdl3.library.path=<dir> -cp serenity-perf.jar com.serenity.perf.SkiaGlFrameBenchmarks`; a `-D` given to
+  sbt itself does not reach the forked JVM.
 - `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
   300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
   terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks

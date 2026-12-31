@@ -10,10 +10,14 @@ import cats.effect.IO
   */
 trait DelayClock:
   def now: IO[FiniteDuration]
-  def sleep(duration: FiniteDuration): IO[Unit]
+
+  /** Waits until [[now]] reaches `deadline`. An absolute time rather than a span, so a clock that moves between a
+    * caller reading it and the wait beginning cannot carry the deadline along with it.
+    */
+  def sleepUntil(deadline: FiniteDuration): IO[Unit]
 
 object DelayClock:
 
   val real: DelayClock = new DelayClock:
-    val now: IO[FiniteDuration]                   = IO.monotonic
-    def sleep(duration: FiniteDuration): IO[Unit] = IO.sleep(duration)
+    val now: IO[FiniteDuration]                        = IO.monotonic
+    def sleepUntil(deadline: FiniteDuration): IO[Unit] = IO.monotonic.flatMap(now => IO.sleep(deadline - now))
