@@ -5,6 +5,8 @@ import java.nio.file.Files
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.AppStartup
 import com.serenity.command.{CommandIntent, FileIntent, SessionIntent}
+import com.serenity.config.AppConfigOps.withStartPageStyle
+import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.{ComponentResult, StartupPageComponent}
 import com.serenity.state.models.*
@@ -153,7 +155,7 @@ class StartupLaunchSurfaceSpec extends AnyFlatSpec with Matchers with StateManag
         stateManager.sessionStartupInfo,
         Theme.default,
         viewport,
-        appConfig = com.serenity.config.AppConfig.conventional
+        appConfig = AppConfig.conventional.withStartPageStyle(StartPageStyle.Plain)
       )
       .unsafeRunSync()
     val page = stateManager.getCurrentState

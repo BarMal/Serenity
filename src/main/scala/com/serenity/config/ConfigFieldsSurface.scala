@@ -10,9 +10,7 @@ private[config] object ConfigFieldsSurface:
     // issue #1530/#1529: how strongly a diagnostic's severity colour shows through its highlight, versus the colour
     // it's painted over -- was a hardcoded literal in `RendererHighlights`.
     named("ui.diagnostic_highlight_blend_weight", "diagnosticHighlightBlendWeight")(
-      double.filtered(weight =>
-        weight >= AppConfig.MinDiagnosticHighlightBlendWeight && weight <= AppConfig.MaxDiagnosticHighlightBlendWeight
-      )
+      double.between(AppConfig.MinDiagnosticHighlightBlendWeight, AppConfig.MaxDiagnosticHighlightBlendWeight)
     )(
       _.surfaceConfig.diagnosticHighlightBlendWeight,
       (config, value) => config.withDiagnosticHighlightBlendWeight(value)

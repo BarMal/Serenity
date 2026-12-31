@@ -33,6 +33,31 @@ class ManuscriptProjectSpec extends AnyFlatSpec with Matchers:
     ManuscriptProject.fromConf(dir, """sources = "not a list"""").isLeft shouldBe true
   }
 
+  it should "carry the book's word goal" in {
+    ManuscriptProject
+      .fromConf(
+        dir,
+        """goal = 120000
+                                      |sources = [{ path = "01.md" }]""".stripMargin
+      )
+      .map(_.flatMap(_.goal)) shouldBe
+      Right(Some(120000))
+  }
+
+  it should "have no goal when the conf sets none" in {
+    ManuscriptProject.fromConf(dir, """sources = [{ path = "01.md" }]""").map(_.flatMap(_.goal)) shouldBe Right(None)
+  }
+
+  it should "refuse a goal that is not a positive number of words" in {
+    ManuscriptProject
+      .fromConf(
+        dir,
+        """goal = 0
+                                      |sources = [{ path = "01.md" }]""".stripMargin
+      )
+      .isLeft shouldBe true
+  }
+
   it should "name the file it is read from" in {
     ManuscriptProject.confIn(dir) shouldBe dir.resolve("manuscript.conf")
   }
