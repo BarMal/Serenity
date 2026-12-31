@@ -6,7 +6,7 @@ import com.serenity.config.AppConfig
 import com.serenity.state.models.UiSurface
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 object TextOverlayRenderer:
 
@@ -279,6 +279,7 @@ object TextOverlayRenderer:
           pixelY = Some(math.round(rect.y * cellMetrics.lineHeight).toInt),
           pixelHeight = Some(math.max(1, math.round(rect.height).toInt) * cellMetrics.lineHeight)
         )
+        if box.bold then surface.enableStyle(TextStyle.bold)
         if box.selected && highlightRadiusPx > 0 && isCloseBox(box) then
           // The active tab's close box fills a square, which would poke out past the pill's rounded right corners.
           val tabEnd = RoundedCorners(topLeft = false, topRight = true, bottomRight = true, bottomLeft = false)
@@ -288,6 +289,7 @@ object TextOverlayRenderer:
             )
           )
         else paint()
+        if box.bold then surface.disableStyle(TextStyle.bold)
       }
     }
 
