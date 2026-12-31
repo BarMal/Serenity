@@ -173,7 +173,9 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
     val field  = ConfigRegistry.fields.find(_.key == "ui.palette.inline_completion").getOrElse(fail("not registered"))
     val parsed = ConfigFactory.parseString(ConfigFileFormat.render(on))
 
-    field.readValue(AppConfig.conventional, parsed.getValue(field.key)).map(_.surfaceConfig.paletteInlineCompletion) shouldBe
+    field
+      .readValue(AppConfig.conventional, parsed.getValue(field.key))
+      .map(_.surfaceConfig.paletteInlineCompletion) shouldBe
       Some(true)
   }
 

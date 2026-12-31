@@ -50,6 +50,8 @@ final case class CommandRunner(
     sectionHeadings: Boolean = false,
     // `ui.palette.recent_count`, refreshed alongside `groupPreviews`.
     recentCount: Int = com.serenity.config.SurfaceConfig.DefaultPaletteRecentCount,
+    // `ui.palette.inline_completion`, refreshed alongside `groupPreviews`.
+    inlineCompletion: Boolean = false,
     // `ui.list_rows` resolved against the density, refreshed alongside `groupPreviews`.
     listRowShape: ListRowShape = ListRowShape.TwoLine,
     context: CommandRunnerContext = CommandRunnerContext.empty,

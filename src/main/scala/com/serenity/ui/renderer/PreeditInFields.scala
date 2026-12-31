@@ -17,11 +17,11 @@ private[renderer] object PreeditInFields:
     preedit: FieldPreedit,
     hiddenFilter: Boolean = false
   ): ResolvedSurfaceComposition =
-    val boxes = composition.paintBoxes
+    val boxes = composition.paintBoxes.filterNot(_.ghost)
     boxes.lastIndexWhere(_.cursorOffset.isDefined) match
       case -1 if hiddenFilter && boxes.nonEmpty =>
         composition.copy(paintBoxes = boxes.updated(0, afterFilterLabel(boxes(0), preedit)))
-      case -1    => composition
+      case -1    => composition.copy(paintBoxes = boxes)
       case index => composition.copy(paintBoxes = boxes.updated(index, atCaret(boxes(index), preedit)))
 
   private def atCaret(box: SurfacePaintBox, preedit: FieldPreedit): SurfacePaintBox =
