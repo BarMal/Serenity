@@ -246,6 +246,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     "status-char-count",
     "status-reading-time",
     "status-word-goal",
+    "status-words-today",
     "status-line-ending",
     "status-indentation"
   )

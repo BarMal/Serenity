@@ -33,7 +33,7 @@ private[manager] object WritingDaysSync:
     submitAfter: (DebouncedEffect, IO[Unit]) => IO[Unit],
     post: EffectResult => IO[Unit]
   ): IO[Unit] =
-    val counted = wallClock.flatMap(at => post(EffectResult.WordsCounted(at)))
+    def counted = wallClock.flatMap(at => post(EffectResult.WordsCounted(at)))
     if countDue(committed, previous) then submitAfter(DebouncedEffects.WordsCountedNow, counted)
     else if pauseDue(committed, previous) then submitAfter(DebouncedEffects.WordsCountedAfterPause, counted)
     else IO.unit
