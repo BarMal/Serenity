@@ -18,6 +18,11 @@ import com.serenity.ui.layout.WrappedLineCache
   */
 object JumpAhead:
 
+  /** Longer than [[WrapAhead.QuietPeriod]]: at that, a number typed quickly had a page laid out for each digit, and the
+    * frames of the digits after it were slower for it.
+    */
+  private[manager] val TypingPause: FiniteDuration = 100.millis
+
   /** Lays pages out into `scene`, wrapping through `wrapCache`, and hands each to `warm`. */
   def into(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene, warm: SceneAhead.Warmer): WrapAhead =
     oneAtATime((state, current) => predicted(state, wrapCache).flatMap(scene.prepareAhead).foreach(warm(_, current)))
@@ -51,7 +56,7 @@ object JumpAhead:
     layOut: (AppState, () => Boolean) => Unit,
     timer: QuietTimer = QuietTimer.shared,
     executor: Executor = LayoutAheadExecutor.shared,
-    quiet: FiniteDuration = WrapAhead.QuietPeriod,
+    quiet: FiniteDuration = TypingPause,
     failures: WrapAhead.PrepareFailures = WrapAhead.PrepareFailures.logging()
   ): WrapAhead =
     val latest  = AtomicReference[Option[AppState]](None)
