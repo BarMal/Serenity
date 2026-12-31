@@ -14,6 +14,7 @@ private[config] object ConfigFieldsStatusLine:
     ),
     named("status.placement", "statusPlacement", "status_placement")(
       enumerated(
+        StatusLinePlacement.values,
         StatusLinePlacement.fromConfigKey,
         _.configKey,
         text => StatusLinePlacement.values.find(_.toString == text)
@@ -48,7 +49,7 @@ private[config] object ConfigFieldsStatusLine:
       "display_cursor_info_bar_background_alpha"
     )(
       double
-        .filtered(alpha => alpha >= StatusLineConfig.MinBackgroundAlpha && alpha <= StatusLineConfig.MaxBackgroundAlpha)
+        .between(StatusLineConfig.MinBackgroundAlpha, StatusLineConfig.MaxBackgroundAlpha)
         .orAuto
     )(
       _.statusLine.colors.backgroundAlpha,

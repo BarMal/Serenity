@@ -232,18 +232,25 @@ object ModalSurfaceComposition:
     * leading "..." segment instead. The segments nearest the file -- not an OS-specific temp-directory prefix, which
     * can run far longer on macOS (`/var/folders/.../T/`) than on Linux (`/tmp/`) -- are what tells a user where the
     * file actually lives, so dropping the tail (as plain left-to-right truncation does) hides exactly the part that
-    * matters. Width is measured the same way [[OverlaySegmentRowRenderer.renderInlineSegments]] spends it: each
-    * segment's text plus one gap cell after it (none after the last), so this never overshoots what actually fits.
+    * matters. Width is measured the same way [[OverlaySegmentRowRenderer.renderInlineSegments]] spends it: on cells,
+    * each segment's text plus one gap cell after it (none after the last); in pixels, each segment's measured width
+    * plus one measured space. So this never overshoots what actually fits.
     */
   private def visiblePathSegments(
     label: OverlaySegment,
     segments: List[OverlaySegment],
-    maxWidth: Int
+    maxWidth: Int,
+    measure: TextMeasure
   ): List[OverlaySegment] =
-    def widthOf(segs: List[OverlaySegment]): Int =
-      segs.map(_.text.length).sum + math.max(0, segs.size - 1)
+    def fits(segs: List[OverlaySegment]): Boolean =
+      measure match
+        case TextMeasure.Cells => segs.map(_.text.length).sum + math.max(0, segs.size - 1) <= maxWidth
+        case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
+          val textPx = segs.map(segment => advances.advanceOf(segment.text, font).toDouble).sum
+          val gapsPx = math.max(0, segs.size - 1) * advances.advanceOf(" ", font).toDouble
+          textPx + gapsPx <= maxWidth * cellPx - 2 * insetPx
 
-    if widthOf(label :: segments) <= maxWidth then label :: segments
+    if fits(label :: segments) then label :: segments
     else
       val ellipsis = OverlaySegment("...")
       @annotation.tailrec
@@ -252,7 +259,7 @@ object ModalSurfaceComposition:
           case Nil => kept
           case lastSegment :: earlierSegments =>
             val candidate = lastSegment :: kept
-            if widthOf(label :: ellipsis :: candidate) <= maxWidth then keepTailThatFits(earlierSegments, candidate)
+            if fits(label :: ellipsis :: candidate) then keepTailThatFits(earlierSegments, candidate)
             else kept
       label :: ellipsis :: keepTailThatFits(segments.reverse, Nil)
 
@@ -311,7 +318,7 @@ object ModalSurfaceComposition:
       rowRect(bounds, pathRowIndex, rowHeight),
       selected = workflow.activeField == FileWorkflowField.Path,
       cursorAtEnd = false,
-      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt),
+      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt, measure),
       layout = SurfacePaintLayout.Inline
     )
     val formatLabel = workflow.detectedFileType.displayName

@@ -176,3 +176,31 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
         CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetSettingsGroupPreviews(false))),
       hint = "Preview a selected settings group's contents beneath it, dimmed"
     )
+
+  private[command] def paletteResultCountOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "palette-result-count",
+      label = "Palette Result Count",
+      selectedIndex = optionSelections.getOrElse("palette-result-count", 0),
+      enabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteResultCount(true))),
+      disabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteResultCount(false))),
+      hint = "Count the palette's results at the end of its query while you type"
+    )
+
+  private[command] def paletteUnderlineMatchesOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "palette-underline-matches",
+      label = "Palette Match Underline",
+      selectedIndex = optionSelections.getOrElse("palette-underline-matches", 0),
+      enabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteUnderlineMatches(true))),
+      disabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteUnderlineMatches(false))),
+      hint = "Underline the letters of each palette result that your query matched"
+    )

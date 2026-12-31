@@ -39,7 +39,8 @@ class BundledFacesSpec extends AnyFlatSpec with Matchers:
 
   /** The choice made when every file was read first: the family's face in the exact style, else its first face. */
   private def chosenFromEveryFile(faces: List[Typeface], family: String, bold: Boolean, italic: Boolean) =
-    val sameFamily = faces.filter(_.getFamilyName.equalsIgnoreCase(family))
+    val nameInFile = BundledFaces.Fonts.find(_.family.equalsIgnoreCase(family)).fold(family)(_.nameInFile)
+    val sameFamily = faces.filter(_.getFamilyName.equalsIgnoreCase(nameInFile))
     sameFamily.find(face => face.isBold == bold && face.isItalic == italic).orElse(sameFamily.headOption)
 
   "The bundled font table" should "name every bundled file" in {
@@ -50,7 +51,7 @@ class BundledFacesSpec extends AnyFlatSpec with Matchers:
     BundledFaces.Fonts.foreach { font =>
       val face = BundledFaces.readResource(font.resource)
       withClue(s"${font.resource}: ") {
-        face.map(_.getFamilyName.toLowerCase) shouldBe Some(font.family.toLowerCase)
+        face.map(_.getFamilyName.toLowerCase) shouldBe Some(font.nameInFile.toLowerCase)
         face.map(_.isBold) shouldBe Some(font.bold)
         face.map(FaceSlant.of) shouldBe Some(font.italic)
       }

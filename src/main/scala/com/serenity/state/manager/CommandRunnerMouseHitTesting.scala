@@ -90,7 +90,8 @@ private[manager] object CommandRunnerMouseHitTesting:
               node.frameRect,
               state.persisted.config.effectiveCommandRunnerItemGapRows,
               SurfaceFrameLayout.itemTargetRowsFor(surface.content, state),
-              showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
+              showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints,
+              headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
             )
             .hitAt(col, row)
           index <- CommandRunnerSurfaceComposition.absoluteIndexOf(hit.focusId)

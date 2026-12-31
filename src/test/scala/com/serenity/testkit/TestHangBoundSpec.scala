@@ -335,13 +335,13 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
   }
 
   "The bounds" should "default to five minutes, above the slowest single test measured on any runner" in {
-    // Slowest single test: FallbackRunsSpec, 117.6 s on Linux CI (#2557 audit), the next 53.3 s; macOS runs about
-    // 3.4 times slower, so about 180 s for the next, under 300 s.
+    // Slowest single test: 53.3 s on Linux CI (#2557 audit); macOS runs about 3.4 times slower, so about 180 s.
     TestHangBound.Default shouldBe 5.minutes
   }
 
-  it should "give FallbackRunsSpec, whose one test took up to 400 s on macOS, more than the default" in {
-    TestHangBound.boundFor(Some("com.serenity.ui.skia.FallbackRunsSpec")) should be > 400.seconds
+  it should "be the default for every suite, those that shape text on every font among them" in {
+    TestHangBound.SuiteBounds shouldBe empty
+    TestHangBound.boundFor(Some("com.serenity.ui.skia.FallbackLinesFirstSpec")) shouldBe TestHangBound.Default
     TestHangBound.boundFor(Some("com.serenity.SomeOtherSpec")) shouldBe TestHangBound.Default
     TestHangBound.boundFor(None) shouldBe TestHangBound.Default
   }
