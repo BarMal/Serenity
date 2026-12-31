@@ -513,9 +513,10 @@ object RendererFramePlanner:
     val everyRow = facts.everyRow && (scrollIsEveryRow || !facts.scrollOnly)
     if everyRow || Damage.isEverything(damage) then record.rowBufferLines.indices.toSet
     else
-      val lineRows = record.rowBufferLines.zipWithIndex.collect {
-        case (bufferLine, row) if facts.lines.contains(bufferLine) || facts.fromLine.exists(_ <= bufferLine) => row
-      }.toSet
+      def isDirtyLine(line: Int): Boolean = facts.lines.contains(line) || facts.fromLine.exists(_ <= line)
+      val lineRows =
+        if facts.lines.isEmpty && facts.fromLine.isEmpty then Set.empty
+        else record.rowBufferLines.indices.filter(row => isDirtyLine(record.rowBufferLines(row))).toSet
       val dirty = lineRows ++ rowsUnderSpans(record, facts.spans)
       DropCapLayout.closedOverGlyphs(
         (if widened then DirtyLineDiff.dilate(dirty, record.rowBufferLines.length) else dirty) ++
