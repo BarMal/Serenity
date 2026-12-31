@@ -1,5 +1,6 @@
 package com.serenity.command
 
+import com.serenity.command.menu.{MenuEntry, MenuSpec}
 import com.serenity.state.models.{ListChoice, ListPicker, PickerSource}
 import com.serenity.ui.layout.KeyHintVocabulary
 import com.serenity.ui.widget.TextField
@@ -27,6 +28,18 @@ object CommandPicker:
       CommandCategory.Project,
       CommandCategory.Settings
     )
+
+  /** Each command's place in the menu bar, read left to right and down each menu, submenus where they sit. Every
+    * platform's menus list their shared commands in the same order, so one platform's serves them all.
+    */
+  private val MenuRank: Map[CommandId, Int] =
+    def ids(entries: List[MenuEntry]): List[CommandId] =
+      entries.flatMap {
+        case MenuEntry.Item(id)             => List(id)
+        case MenuEntry.Submenu(_, children) => ids(children)
+        case _                              => Nil
+      }
+    ids(MenuSpec.forOs("linux").menus.flatMap(_._2)).distinct.zipWithIndex.toMap
 
   /** A picker over `runner`'s commands, which must already be activated in the context it opens from. */
   def opened(runner: CommandRunner, registry: CommandRegistry): ListPicker =
@@ -65,7 +78,8 @@ object CommandPicker:
     else grouped(matched, term)
 
   /** Before anything is typed: up to [[RecentLimit]] of the most recently run commands under [[Recent]], then every
-    * other choice under its section, sections in the menu bar's order with Settings last, each in the order listed.
+    * other choice under its section, sections in the menu bar's order with Settings last, each listing its menu's
+    * entries in the menu's order, then the commands no menu holds in the order listed.
     */
   private def browsed(choices: Vector[ListChoice], usage: Map[CommandId, Int]): Vector[ListChoice] =
     val recentIds = usage.toList.sortBy((_, generation) => -generation).take(RecentLimit).map(_._1)
@@ -74,7 +88,10 @@ object CommandPicker:
     val ordered   = MenuOrder ++ CommandCategory.values.filterNot(MenuOrder.contains)
     recent.map(_.copy(section = Some(Recent))) ++
       ordered.flatMap(category =>
-        rest.filter(_.action.category == category).map(_.copy(section = Some(category.label)))
+        rest
+          .filter(_.action.category == category)
+          .sortBy(choice => MenuRank.getOrElse(CommandId(choice.action.name), Int.MaxValue))
+          .map(_.copy(section = Some(category.label)))
       )
 
   /** The strong choices under their sections, each section's in ranked order, sections in the order of their best: the
