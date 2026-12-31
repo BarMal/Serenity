@@ -111,11 +111,10 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     labelled.foreach(choice => choice.section should not be Some(CommandPicker.OtherMatches))
   }
 
-  it should "keep a command whose id the query names exactly as strong, listing it first" in {
+  it should "keep a command whose id the query names exactly as strong, listing it first" in
     List("select-all", "save-as", "open-folder").foreach { id =>
       choices(searched(id)).headOption.map(_.action.name) shouldBe Some(id)
     }
-  }
 
   it should "keep a weak match's category in its hint, as Other matches does not name it" in {
     val weak = choices(searched("line")).find(_.section.contains(CommandPicker.OtherMatches)).getOrElse(fail("no weak"))
