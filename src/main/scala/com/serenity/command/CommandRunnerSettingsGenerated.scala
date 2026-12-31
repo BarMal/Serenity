@@ -153,7 +153,8 @@ private[command] object CommandRunnerSettingsGenerated:
       }
 
     def added(group: CommandSurfaceItem.GroupItem): CommandSurfaceItem.GroupItem =
-      val own = group.children.map {
+      // Most groups hold no group, and some are long lists of fonts: those keep the list they have.
+      val own = group.children.mapConserve {
         case child: CommandSurfaceItem.GroupItem => added(child)
         case child                               => child
       }
