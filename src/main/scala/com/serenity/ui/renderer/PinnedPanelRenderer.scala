@@ -1,16 +1,17 @@
 package com.serenity.ui.renderer
 
-import com.serenity.config.AppConfig
+import com.serenity.config.{AppConfig, PanelTitleStyle}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{
   CellMetrics,
   ChromeElement,
   CornerRounding,
+  ListRowLayout,
   ResolvedSurfaceComposition,
   RoundedCorners,
   ViewportSize
 }
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 object PinnedPanelRenderer:
 
@@ -49,7 +50,7 @@ object PinnedPanelRenderer:
 
     val textInsetPx = SurfaceTextInset.px(config)
     drawBorder(surface, panel, theme, config, corners)
-    drawTitle(surface, panel, theme, cellMetrics, textInsetPx, measure)
+    drawTitle(surface, panel, theme, config.interfaceConfig.panelTitleStyle, cellMetrics, textInsetPx, measure)
     drawComposition(surface, panel.composition, theme, panelBackground, cellMetrics, textInsetPx, measure)
 
     surface.setForegroundColor(theme.foreground)
@@ -81,14 +82,22 @@ object PinnedPanelRenderer:
     surface: RenderSurface,
     panel: TextPanelView,
     theme: Theme,
+    style: PanelTitleStyle,
     cellMetrics: CellMetrics,
     textInsetPx: Double,
     measure: Option[PanelTextMeasure]
   ): Unit =
-    val titleRect = panel.titleRect
+    val titleRect    = panel.titleRect
+    val isBold       = style == PanelTitleStyle.Bold
+    val titleMeasure = measure.map(m => if isBold then m.copy(font = m.font.copy(bold = true)) else m)
     // The title sits on the frame's top edge, so it is not padded out: padding would blank the rest of that edge.
-    val title = panel.title.take(titleRect.width)
+    val title = measuring(surface, titleMeasure) match
+      case Some(m) =>
+        val roomPx = textRoomPx(titleRect.width, cellMetrics, textInsetPx).toDouble
+        ListRowLayout.fit(panel.title, roomPx, m.advances.advanceOf(_, m.font).toDouble)
+      case None => ListRowLayout.fit(panel.title, titleRect.width.toDouble, _.length.toDouble)
     if titleRect.width > 0 then
+      if isBold then surface.enableStyle(TextStyle.bold)
       surface.pixels.withPixelTranslation(textInsetPx, 0.0) {
         renderText(
           surface,
@@ -99,9 +108,10 @@ object PinnedPanelRenderer:
           theme.panel.foreground,
           cellMetrics,
           textInsetPx,
-          measure
+          titleMeasure
         )
       }
+      if isBold then surface.disableStyle(TextStyle.bold)
 
   /** Paints a panel's composed plan -- box rects are already whole-cell granular (built from the same integer
     * content-rect coordinates `contentRowSlotsFor` uses), so no font-metric or sub-cell mapping is needed, unlike
@@ -180,10 +190,9 @@ object PinnedPanelRenderer:
     measure: Option[PanelTextMeasure]
   ): Unit =
     surface.setForegroundColor(foreground)
-    // A surface with no font render context is a terminal, which draws cells, not measured runs.
-    measure.filter(_ => surface.text.measuresText) match
+    measuring(surface, measure) match
       case Some(m) =>
-        val availablePx = (widthCells * cellMetrics.charWidth - math.round(textInsetPx).toInt).max(1)
+        val availablePx = textRoomPx(widthCells, cellMetrics, textInsetPx)
         val fitted      = fitting(text.stripTrailing(), availablePx, m)
         if fitted.nonEmpty then
           surface.text.drawRunPx(
@@ -196,6 +205,13 @@ object PinnedPanelRenderer:
           )
       case None =>
         text.zipWithIndex.foreach((char, index) => CharacterRenderer.renderChar(surface, x + index, y, char))
+
+  /** `measure`, unless `surface` is a terminal, which has no font render context and draws cells, not measured runs. */
+  private def measuring(surface: RenderSurface, measure: Option[PanelTextMeasure]): Option[PanelTextMeasure] =
+    measure.filter(_ => surface.text.measuresText)
+
+  private def textRoomPx(widthCells: Int, cellMetrics: CellMetrics, textInsetPx: Double): Int =
+    (widthCells * cellMetrics.charWidth - math.round(textInsetPx).toInt).max(1)
 
   /** The longest start of `text` whose width is at most `availablePx`. */
   private def fitting(

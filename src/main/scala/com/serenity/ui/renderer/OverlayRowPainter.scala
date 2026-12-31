@@ -117,7 +117,8 @@ private[renderer] object OverlayRowPainter:
         cellMetrics,
         advances,
         pixelY,
-        textInsetPx
+        textInsetPx,
+        pixelHeight
       )
     }
 
@@ -135,7 +136,8 @@ private[renderer] object OverlayRowPainter:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     pixelY: Option[Int],
-    textInsetPx: Double
+    textInsetPx: Double,
+    pixelHeight: Option[Int]
   ): Unit =
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
@@ -243,7 +245,8 @@ private[renderer] object OverlayRowPainter:
             cellMetrics,
             advances,
             pixelY,
-            textInsetPx
+            textInsetPx,
+            pixelHeight
           )
     }
 
@@ -286,7 +289,8 @@ private[renderer] object OverlayRowPainter:
             renderMeasuredCursor(
               surface,
               placement.x,
-              pixelY.getOrElse(cellMetrics.toPixelY(y)),
+              pixelY.getOrElse(cellMetrics.toPixelY(y)) +
+                titleLineOffsetPx(rowView.row, pixelHeight, cellMetrics, surface.text.measuresText),
               placement.textBeforeCursor,
               theme,
               font,
@@ -496,7 +500,8 @@ private[renderer] object OverlayRowPainter:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    measuresText: Boolean
+    measuresText: Boolean,
+    heightPx: Option[Int] = None
   ): Option[PixelRect] =
     val shown = scrolledRowView(row, width)
     for
@@ -517,7 +522,7 @@ private[renderer] object OverlayRowPainter:
       if measuresText then
         measuredCaret(
           placement.x,
-          yPx,
+          yPx + titleLineOffsetPx(row, heightPx, cellMetrics, measuresText),
           placement.textBeforeCursor,
           font,
           cellMetrics,
@@ -534,3 +539,16 @@ private[renderer] object OverlayRowPainter:
           cellMetrics.charWidth,
           cellMetrics.lineHeight
         )
+
+  /** How far a list row's title line, where an edited value and its caret sit, is drawn below the row's top. */
+  private def titleLineOffsetPx(
+    row: OverlayRow,
+    heightPx: Option[Int],
+    cellMetrics: CellMetrics,
+    measuresText: Boolean
+  ): Int =
+    row.layout match
+      case OverlayRowLayout.List(shape, _) if measuresText =>
+        val height = heightPx.getOrElse(2 * cellMetrics.lineHeight).toDouble
+        math.round(ListRowLayout.lineOffsetPx(shape, height, cellMetrics.lineHeight.toDouble, line = 0)).toInt
+      case _ => 0
