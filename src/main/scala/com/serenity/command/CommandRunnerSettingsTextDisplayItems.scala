@@ -181,9 +181,9 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
     optionSelections: Map[String, Int]
   ): CommandSurfaceItem.OptionItem =
     CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
-      id = "settings-palette-result-count",
+      id = "palette-result-count",
       label = "Palette Result Count",
-      selectedIndex = optionSelections.getOrElse("settings-palette-result-count", 0),
+      selectedIndex = optionSelections.getOrElse("palette-result-count", 0),
       enabledIntent =
         CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteResultCount(true))),
       disabledIntent =

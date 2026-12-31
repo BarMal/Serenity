@@ -115,5 +115,5 @@ class PickerResultCountSpec extends AnyFlatSpec with Matchers:
     given registry: CommandRegistry = CommandRegistry.default
     val runner                      = CommandRunner.empty.activate(registry, AppConfig.conventional)
 
-    runner.submenuItems("settings-interface-layout").map(_.id) should contain("settings-palette-result-count")
+    runner.submenuItems("settings-interface-layout").map(_.id) should contain("palette-result-count")
   }
