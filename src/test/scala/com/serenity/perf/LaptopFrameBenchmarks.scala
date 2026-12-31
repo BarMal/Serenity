@@ -94,6 +94,9 @@ private[perf] object LaptopFrameBenchmarks:
   def frameImage(): FramePixels =
     SkiaFrames.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
 
+  /** Fixed fonts keep rows comparable, but layout places surfaces from the configured fonts, so one can look misplaced
+    * here. For a screenshot of where things are, use [[ConfiguredFontFrames.render]].
+    */
   def renderedFrame(
     state: AppState,
     caches: RenderCaches,
