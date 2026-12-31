@@ -221,7 +221,7 @@ The run-to-run spread on the sub-millisecond boundary rows is up to about 12%, s
 
 `-Dserenity.bench.warmup.rowCapSeconds=` changes the per-row cap and `runCapSeconds=` sets a run cap in place of the sized budget, for a study, and `-Dserenity.bench.warmup=off` turns the extension off. Rows with `fixedSampleCount` (those that grow the state they time, such as `prose.markdown_enter.renumber`, which adds a line per call) are not extended: extra calls would change their p50 instead of settling it. That is why `prose.markdown_enter.renumber` read 3.97x slower in the first experiment.
 
-**Order is part of the measurement.** The budget is spent in list order, and the first 36 to 44 rows are extended; the other rows, which are not, still improved, plausibly because the early warm-up compiled shared code (inference, not isolated). `PerformanceBenchmarksOrderSpec` pins the first 40 row names so that a reorder is a deliberate change; it reads them with `PerformanceBenchmarks.names`, which builds no window and no fixture, because a benchmark is declared as its name and settings and the runner builds its fixture just before it verifies, warms up and times it. The 2x HiDPI job runs the suite as two shards (`--shard=1/2`, `--shard=2/2`: the first 40% of the rows and the rest, a split from measured job times that moves as rows are added); each shard is a separate JVM with a budget sized to its own rows, and the retained-heap rows run in the first shard only. Every result file records the budget, what was spent and any row the budget cut short (`context,warmup_budget_s`, `warmup_spent_s` and `warmup_cut_short`), so a row timed before it was warm shows in the results instead of only in its numbers. The 2x job (`perf-2x` in `ci.yml`) runs nightly on master and on pull requests that carry the `perf` label, not on merge trains or unlabelled pull requests (#2618); a failed nightly run is also written on #2643.
+**Order is part of the measurement.** The budget is spent in list order, and the first 36 to 44 rows are extended; the other rows, which are not, still improved, plausibly because the early warm-up compiled shared code (inference, not isolated). `PerformanceBenchmarksOrderSpec` pins the first 40 row names so that a reorder is a deliberate change; it reads them with `PerformanceBenchmarks.names`, which builds no window and no fixture, because a benchmark is declared as its name and settings and the runner builds its fixture just before it verifies, warms up and times it. The 2x HiDPI job runs the suite as two shards (`--shard=1/2`, `--shard=2/2`, each row placed by its name: see "CI perf job shape"); each shard is a separate JVM with a budget sized to its own rows, and the retained-heap rows run in the first shard only. Every result file records the budget, what was spent and any row the budget cut short (`context,warmup_budget_s`, `warmup_spent_s` and `warmup_cut_short`), so a row timed before it was warm shows in the results instead of only in its numbers. The 2x job (`perf-2x` in `ci.yml`) runs nightly on master and on pull requests that carry the `perf` label, not on merge trains or unlabelled pull requests (#2618); a failed nightly run is also written on #2643.
 
 **Measured** (12 full runs with the extension against 12 without, 4-core container; container figures):
 
@@ -252,6 +252,11 @@ The 1x job was within 2 minutes of the old limit of 60. Check names are `Perform
 `Performance benchmarks (2x HiDPI, shard i/2)`; the artifacts are `perf-benchmark-results-shard-i` and
 `perf-benchmark-results-2x-shard-i`. `scripts/test_perf_matrix.py` pins that every scale runs as complete shards with
 distinct names, and that the timeout is set. The retained-heap rows run in shard 1 only.
+
+A row's shard is a CRC-32 of its name (`BenchmarkShard`), so it is the same on the base and the head whatever rows a
+commit adds, drops or reorders. The shards used to be slices by position, each side cutting its own list: every added
+row moved another over a slice's edge, one job then ran it on the base and another on the head, and neither compared it.
+The commit that changes the rule is itself compared on about a third of the rows.
 
 ## ABBA protocol
 
@@ -635,6 +640,10 @@ p50 exceeds the fastest base p50 by more than **1.3x** (1.5x until 22 Dec 2026, 
 and allocation checks run on the per-benchmark medians as before. `scripts/compare_perf_runs.py` is the gate;
 `scripts/study_perf_gate.py` scores it against recorded runs.
 
+**Rows on one side only.** A row the base or the head lacks has nothing to be compared with, so it does not block. The
+gate prints it as `(new)` or `(gone)` and names it in a notice and in the job summary, so a row dropped or renamed is
+seen.
+
 **Why the fastest run (issue #2443).** A benchmark's p50 is bimodal from one JVM to the next: depending on how far the
 JIT had got when it was measured, the same code reads about 1.4 ms or 3 to 7 ms (`render.cell_grid.frame_emoji_clusters`
 is the example the investigation started from). The slow mode is a state a run lands in; it only ever makes a run slower,
@@ -750,6 +759,12 @@ nightly ABBA): nothing here gates a PR until laptop figures exist (`bench/bench-
 | `footprint.buffers_{1,20}_shown.prose` (MB) | 28.03 / 66.20 | | | about 2.01 MB per extra buffer |
 
 Run-to-run spread (max/min of the three p50s) is up to 1.77x on single rows, so differences under about 1.5x are noise.
+
+Since #3213 (27 December) each `footprint.buffers_*` row, code and prose alike, also holds the window's touched-pixel map
+(`TouchedPixels`): one bit per logical pixel of the cleared viewport, kept as a spare between frames so a frame does not
+allocate it afresh. It is 192 KB at the benchmark's 1500x1000 logical pixels, about 260 KB at 1920x1080 and about 1 MB at
+3840x2160, once per window, whatever the number of buffers. It is the cost of the overhang fix (#2634), and it moved
+`footprint.buffers_1_shown.code` from 1.71 to 1.91 MB in the nightly ABBA.
 
 Hypotheses from the issue:
 
