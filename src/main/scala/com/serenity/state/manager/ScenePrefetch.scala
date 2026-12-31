@@ -22,7 +22,7 @@ import com.serenity.ui.layout.WrappedLineCache
 object ScenePrefetch:
 
   /** Prefetches into `scene`, for the inputs its latest frame drew with, wrapping through `wrapCache`, and hands the
-    * latest one to `warm` once the user has paused ([[thenWarming]]). While Go to Line is open, that is the page it
+    * latest one to `warm` once the user has paused ([[thenWarming]]). While a jump is in hand, that is the page it
     * leads to ([[JumpAhead]]).
     */
   def into(
