@@ -115,13 +115,13 @@ object CommandPicker:
       case CommandSurfaceItem.CommandItem(command, _) => isStrong(command, term)
       case _                                          => true
 
-  /** Any command before anything is typed, or one whose name or label the query matches at least as a substring. A
-    * match in the description alone is weak here, though the palette ranks it as strong: nothing on the row shows why
-    * it is listed, so it waits under [[OtherMatches]].
+  /** Any command before anything is typed, one whose label the query matches at least as a substring, or one the query
+    * names exactly, id or label. Any other match on its id or description is weak here, though the palette ranks it as
+    * strong: nothing on the row shows why it is listed, so it waits under [[OtherMatches]].
     */
   private def isStrong(action: Command, term: String): Boolean =
-    term.trim.isEmpty ||
-      List(action.name, action.label).flatMap(CommandRunnerSearch.fuzzyScore(term, _)).exists(_ >= StrongScore)
+    term.trim.isEmpty || CommandRunnerSearch.fuzzyScore(term, action.label).exists(_ >= StrongScore) ||
+      CommandRunnerSearch.isExactCommandMatch(action, term)
 
   /** The score of a substring hit, the lowest the palette counts as a strong match. */
   private val StrongScore = 700.0
