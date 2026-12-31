@@ -61,7 +61,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 
 | Key | Default | Description |
 |---|---|---|
-| `editor.column_mode` | `false` | Lay the text out in columns |
+| `editor.column_mode` | `false` | Lay prose out in columns; code never is |
 | `editor.column_gap` | `2` | Cells between two columns |
 | `editor.column_count` | `auto` | How many columns: auto fits as many as the width allows, or a number |
 | `editor.line_numbers` | `false` | Show line numbers |

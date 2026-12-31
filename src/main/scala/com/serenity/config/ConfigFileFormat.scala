@@ -254,7 +254,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "Column mode: an e-reader-style layout of as many columns as fit the wrap column plus the gap between them. " +
         "Only takes effect while word wrap is also on"
     ),
-    field("editor.column_mode", "Lay the text out in columns"),
+    field("editor.column_mode", "Lay prose out in columns; code never is"),
     field("editor.column_gap", "Cells between two columns"),
     field("editor.column_count", "How many columns: auto fits as many as the width allows, or a number"),
     field("editor.line_numbers", "Show line numbers"),
