@@ -120,12 +120,12 @@ object ListPickerComposition:
     measure: TextMeasure
   ): List[SurfacePaintBox] =
     val row = ModalSurfaceComposition.rowRect(bounds, 1)
-    resultCount(picker).fold(queryBox(field, row) :: completionBox(picker, field, row, measure).toList) { text =>
+    resultCount(picker).fold(queryBox(field, row) :: completionBox(picker, field, row).toList) { text =>
       val cells     = cellsOf(text, measure)
       val count     = row.copy(x = row.right - cells, width = cells.toDouble)
       val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
       val fieldRect = row.copy(width = math.max(0.0, row.width - cells - 1))
-      List(queryBox(field, fieldRect)) ++ completionBox(picker, field, fieldRect, measure) ++ List(
+      List(queryBox(field, fieldRect)) ++ completionBox(picker, field, fieldRect) ++ List(
         ModalSurfaceComposition.textBox(
           text,
           count,
@@ -139,38 +139,19 @@ object ListPickerComposition:
       )
     }
 
-  /** The completion's untyped rest, muted, starting where the typed text ends and cut with an ellipsis before the field
-    * does. None while nothing is completed, or when the typed text already fills the field.
+  /** The completion's untyped rest, muted, over the query field: the painter starts it where the typed text ends, as
+    * only it measures that text in the face it is drawn in.
     */
   private def completionBox(
     picker: ListPicker,
     field: TextField,
-    fieldRect: LogicalPixelRect,
-    measure: TextMeasure
+    fieldRect: LogicalPixelRect
   ): Option[SurfacePaintBox] =
-    picker.completion.flatMap { label =>
-      val typed = advanceCells(field.text, measure)
-      val x     = fieldRect.x + typed
-      val room  = fieldRect.right - x - 2 * insetCells(measure)
-      Option(ListRowLayout.fit(label.drop(field.text.length), room, advanceCells(_, measure)))
-        .filter(rest => rest.nonEmpty && room > 0)
-        .map(rest =>
-          ModalSurfaceComposition
-            .textBox(rest, fieldRect.copy(x = x, width = fieldRect.right - x), tone = OverlayTone.Muted)
-            .copy(ghost = true)
-        )
-    }
-
-  /** How far `text` reaches, in cells, without the insets a measuring surface keeps either side of a row's text. */
-  private def advanceCells(text: String, measure: TextMeasure): Double =
-    measure match
-      case TextMeasure.Cells                             => CellWrapping.cellsOf(text).toDouble
-      case TextMeasure.Pixels(font, cellPx, _, advances) => advances.advanceOf(text, font) / cellPx
-
-  private def insetCells(measure: TextMeasure): Double =
-    measure match
-      case TextMeasure.Cells                         => 0.0
-      case TextMeasure.Pixels(_, cellPx, insetPx, _) => insetPx / cellPx
+    picker.completion.map(label =>
+      ModalSurfaceComposition
+        .textBox(label.drop(field.text.length), fieldRect, tone = OverlayTone.Muted)
+        .copy(ghostAfter = Some(field.text))
+    )
 
   private def resultCount(picker: ListPicker): Option[String] =
     picker.items.toOption
