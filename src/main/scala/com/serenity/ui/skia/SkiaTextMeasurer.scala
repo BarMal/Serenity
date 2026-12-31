@@ -56,6 +56,10 @@ final class SkiaTextMeasurer(
 
   def cellMetrics(font: FontSpec): CellMetrics = faces.cellMetrics(font)
 
+  def linePx(font: FontSpec): Float =
+    val (ascent, descent, _) = SkiaVerticalMetrics.of(faces.faceFor(font).font)
+    descent - ascent
+
   def glyphCoverage(primary: FontSpec, fallback: FontFallback): GlyphCoverage =
     SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).font.getTypeface, bidiFallbacks)
 
