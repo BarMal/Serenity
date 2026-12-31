@@ -44,19 +44,7 @@ private[command] object CommandRegistryPanelProjectCommands:
       CommandIntent.View(ViewIntent.ToggleFullScreen),
       CommandCategory.View,
       label = "Toggle Full Screen"
-    ) :+ Command.typed(
-      "minimize-window",
-      "Minimise the window.",
-      CommandIntent.View(ViewIntent.MinimizeWindow),
-      CommandCategory.View,
-      label = "Minimize Window"
-    ) :+ Command.typed(
-      "toggle-maximize-window",
-      "Maximise the window, or restore it to the size it had.",
-      CommandIntent.View(ViewIntent.ToggleMaximizeWindow),
-      CommandCategory.View,
-      label = "Maximize/Restore Window"
-    ) :++ Direction.values.map { direction =>
+    ) :+ WindowCommands.minimize :+ WindowCommands.toggleMaximize :++ Direction.values.map { direction =>
       Command.typed(
         s"focus-${direction.toString.toLowerCase}",
         s"Move focus to the editor pane or panel ${direction.toString.toLowerCase} of the focused one.",

@@ -93,3 +93,32 @@ class MenuBarMouseHitTestingSpec extends AnyFlatSpec with Matchers:
     switched.runtime.uiSurfaces.count(_.id == com.serenity.state.components.MenuBarDropdown.Id) shouldBe 1
     switched.withoutContextMenu.persisted.focus shouldBe withBar(shown).persisted.focus
   }
+
+  // With an 80-column window the controls are the last 12 columns: Minimize 68-71, Maximize 72-75, Close 76-79.
+  private def withTitleBar(bar: MenuBarState): AppState =
+    val state = withBar(bar)
+    state.copy(runtime = state.runtime.copy(titleBar = TitleBarState(drawn = true)))
+
+  private def effectsOfClick(state: AppState, col: Int): (Boolean, List[com.serenity.state.reducers.AppEffect]) =
+    val (result, claimed) =
+      MouseTransition.run(state)(MenuBarMouseHitTesting.click(MouseClick(col, 0), state, menuFor))
+    (claimed, result.effects)
+
+  "A click on a drawn title bar's controls" should "minimise, maximise or restore the window, or close it" in {
+    import com.serenity.command.WindowCommands
+    import com.serenity.state.reducers.AppEffect
+    val state = withTitleBar(MenuBarState(MenuBarState.Presence.OnAlt, titles = titles))
+    effectsOfClick(state, 69) shouldBe (true, List(AppEffect.ExecuteCommand(WindowCommands.minimize)))
+    effectsOfClick(state, 73) shouldBe (true, List(AppEffect.ExecuteCommand(WindowCommands.toggleMaximize)))
+    effectsOfClick(state, 78) shouldBe (true, List(AppEffect.ExecuteCommand(WindowCommands.quit)))
+  }
+
+  "A click on a drawn title bar off its controls" should "be claimed and do nothing" in {
+    val state = withTitleBar(MenuBarState(MenuBarState.Presence.OnAlt, titles = titles))
+    effectsOfClick(state, 40) shouldBe (true, Nil)
+  }
+
+  "A click on a menu title in a drawn title bar" should "open that title's menu, as in a menu bar of its own" in {
+    val state = withTitleBar(shown)
+    clickedState(state, col = 7)._2.runtime.menuBar.open shouldBe Some(1)
+  }

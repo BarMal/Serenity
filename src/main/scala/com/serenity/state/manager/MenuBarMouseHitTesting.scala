@@ -1,11 +1,21 @@
 package com.serenity.state.manager
 
 import cats.syntax.all.*
+import com.serenity.command.{Command, WindowCommands}
 import com.serenity.keystroke.events.MouseClick
 import com.serenity.state.components.MenuBarDropdown
 import com.serenity.state.models.*
-import com.serenity.state.reducers.Transition
-import com.serenity.ui.layout.{LayoutEngine, LayoutRect, MenuBarSurfaceComposition}
+import com.serenity.state.reducers.{AppEffect, Transition}
+import com.serenity.ui.layout.{
+  LayoutEngine,
+  LayoutRect,
+  MenuBarSurfaceComposition,
+  ResolvedSurfaceComposition,
+  SurfaceFocusId,
+  TitleBarRow,
+  TitleBarSurfaceComposition,
+  WindowControlKind
+}
 
 /** The pointer on the in-app menu bar's row: a click on a title opens its menu under it, or closes it when it is the
   * open one, and while a menu is open, the title under the pointer takes over. A click on the row off the titles closes
@@ -22,13 +32,21 @@ private[serenity] object MenuBarMouseHitTesting:
     barRect(state) match
       case Some(rect) if rect.contains(click.col, click.row) =>
         val bar = state.runtime.menuBar
-        val next: AppState => AppState = titleAt(bar, rect, click.col, click.row) match
-          case Some(title) if bar.open.contains(title) => _.withoutContextMenu
-          case Some(title)                             => opened(_, title, menuFor)
-          case None if bar.open.isDefined              => _.withoutContextMenu
-          case None                                    => identity
-        Transition.modify(next).as(true)
+        controlAt(state, rect, click.col, click.row) match
+          case Some(kind) => Transition.emit(AppEffect.ExecuteCommand(commandFor(kind))).as(true)
+          case None =>
+            val next: AppState => AppState = titleAt(state, rect, click.col, click.row) match
+              case Some(title) if bar.open.contains(title) => _.withoutContextMenu
+              case Some(title)                             => opened(_, title, menuFor)
+              case None if bar.open.isDefined              => _.withoutContextMenu
+              case None                                    => identity
+            Transition.modify(next).as(true)
       case _ => Transition.pure(false)
+
+  private def commandFor(kind: WindowControlKind): Command = kind match
+    case WindowControlKind.Minimize                             => WindowCommands.minimize
+    case WindowControlKind.Maximize | WindowControlKind.Restore => WindowCommands.toggleMaximize
+    case WindowControlKind.Close                                => WindowCommands.quit
 
   /** `true` while the pointer is over the bar, whose titles are controls. */
   def hover(col: Int, row: Int, state: AppState): Transition[Boolean] =
@@ -36,7 +54,7 @@ private[serenity] object MenuBarMouseHitTesting:
     barRect(state).filter(_.contains(col, row)) match
       case None => Transition.pure(false)
       case Some(rect) =>
-        (bar.open, titleAt(bar, rect, col, row)) match
+        (bar.open, titleAt(state, rect, col, row)) match
           case (Some(open), Some(title)) if open != title =>
             Transition.modify(MenuBarDropdown.opened(_, title)).as(true)
           case _ => Transition.pure(true)
@@ -61,8 +79,17 @@ private[serenity] object MenuBarMouseHitTesting:
   private def barRect(state: AppState): Option[LayoutRect] =
     state.runtime.viewportSize.flatMap(LayoutEngine.calculateLayoutWithUI(state, _).menuBarRect)
 
-  private def titleAt(bar: MenuBarState, rect: LayoutRect, col: Int, row: Int): Option[Int] =
-    MenuBarSurfaceComposition
-      .forTitles(bar.titles, bar.open, rect)
-      .hitAt(col + 0.5, row + 0.5)
-      .flatMap(hit => MenuBarSurfaceComposition.titleIndexOf(hit.focusId))
+  /** What the row shows: a drawn title bar's, with its title and controls, or a menu bar's titles alone. */
+  private def row(state: AppState, rect: LayoutRect): ResolvedSurfaceComposition =
+    val bar = state.runtime.menuBar
+    if state.runtime.titleBar.drawn then TitleBarSurfaceComposition.forRow(TitleBarRow.of(state, Nil), rect)
+    else MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect)
+
+  private def hitAt(state: AppState, rect: LayoutRect, col: Int, row: Int): Option[SurfaceFocusId] =
+    this.row(state, rect).hitAt(col + 0.5, row + 0.5).map(_.focusId)
+
+  private def titleAt(state: AppState, rect: LayoutRect, col: Int, row: Int): Option[Int] =
+    hitAt(state, rect, col, row).flatMap(MenuBarSurfaceComposition.titleIndexOf)
+
+  private def controlAt(state: AppState, rect: LayoutRect, col: Int, row: Int): Option[WindowControlKind] =
+    hitAt(state, rect, col, row).flatMap(TitleBarSurfaceComposition.controlKindOf)
