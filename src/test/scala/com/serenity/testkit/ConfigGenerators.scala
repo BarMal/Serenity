@@ -381,6 +381,7 @@ object ConfigGenerators:
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
       menuDividers        <- Gen.oneOf(true, false)
+      numberDivider       <- oneOfEnum(LineNumberDivider.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -449,6 +450,7 @@ object ConfigGenerators:
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
       contextMenuDividers = menuDividers,
+      lineNumberDivider = numberDivider,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,

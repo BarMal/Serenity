@@ -103,6 +103,9 @@ object AppConfigOps:
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
 
+    def withLineNumberDivider(divider: LineNumberDivider): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(lineNumberDivider = divider))
+
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))
 

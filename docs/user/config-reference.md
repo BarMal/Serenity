@@ -64,6 +64,7 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.column_count` | `auto` | How many columns: auto fits as many as the width allows, or a number |
 | `editor.line_numbers` | `false` | Show line numbers |
 | `editor.line_number_side` | `left` | Which side line numbers go on: left, right or both |
+| `editor.line_number_divider` | `none` | What stands between line numbers and the text: none, hairline or stripe |
 | `editor.line_number_margin_left` | `auto` | Cells between the panel's left edge and the line numbers |
 | `editor.line_number_margin_right` | `0` | Cells between the panel's right edge and the line numbers |
 | `editor.line_number_padding` | `auto` | Cells between the line numbers and the text |

@@ -253,6 +253,10 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("editor.column_count", "How many columns: auto fits as many as the width allows, or a number"),
     field("editor.line_numbers", "Show line numbers"),
     field("editor.line_number_side", "Which side line numbers go on: left, right or both"),
+    field(
+      "editor.line_number_divider",
+      "What stands between line numbers and the text: none, hairline or stripe"
+    ),
     field("editor.line_number_margin_left", "Cells between the panel's left edge and the line numbers"),
     field("editor.line_number_margin_right", "Cells between the panel's right edge and the line numbers"),
     field("editor.line_number_padding", "Cells between the line numbers and the text"),
