@@ -10,6 +10,9 @@ import org.scalatest.matchers.should.Matchers
 
 class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
 
+  private def rowsUnder(section: String, names: String*): List[String] =
+    names.map(name => s"setting-$section.$name").toList
+
   given Balance = Balance.default
 
   private def groupById(items: List[CommandSurfaceItem], id: String): CommandSurfaceItem.GroupItem =
@@ -118,17 +121,9 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-notices"
     )
     nestedGroup("settings-cursor").label shouldBe "Cursor"
-    nestedGroup("settings-cursor").children.map(_.id) shouldBe List(
-      "cursor-mode",
-      "setting-editor.cursor.active_color",
-      "setting-editor.cursor.inactive_color",
-      "setting-editor.cursor.blink_timeout_ms",
-      "setting-editor.cursor.offscreen_surfaces",
-      "setting-ui.command_runner.cursor_peek.enabled",
-      "setting-ui.command_runner.cursor_peek.modifier",
-      "setting-ui.command_runner.cursor_peek.tap_window_ms",
-      "setting-ui.command_runner.cursor_peek.placement"
-    )
+    nestedGroup("settings-cursor").children.map(_.id) shouldBe ("cursor-mode" ::
+      rowsUnder("editor.cursor", "active_color", "inactive_color", "blink_timeout_ms", "offscreen_surfaces") ++
+      rowsUnder("ui.command_runner.cursor_peek", "enabled", "modifier", "tap_window_ms", "placement"))
     nestedGroup("settings-status-line").label shouldBe "Status Line"
     nestedGroup("settings-status-line").children.map(_.id) should contain allOf ("status-placement", "status-title")
     // issue #1046: command-runner visible-rows/item-gap-rows/cursor-gap-rows are no longer separate rows here --
