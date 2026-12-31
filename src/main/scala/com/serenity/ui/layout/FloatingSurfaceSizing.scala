@@ -93,13 +93,13 @@ private[layout] object FloatingSurfaceSizing:
           hasFooter = false,
           borderCells = borderCells,
           itemGapRows = state.effectiveUiElementGap,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.ContextMenu(menu) =>
         ContextMenuSurfaceComposition.frameHeight(
           menu,
           itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)

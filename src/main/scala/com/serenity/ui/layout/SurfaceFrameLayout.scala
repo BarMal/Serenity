@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.{AppConfig, InterfaceDensity, ListRowShape, ListRows}
-import com.serenity.state.models.SurfaceContent
+import com.serenity.state.models.{AppState, SurfaceContent}
 
 /** A device-independent rectangle used at the floating-surface boundary. */
 final case class LogicalPixelRect(x: Double, y: Double, width: Double, height: Double):
@@ -347,25 +347,37 @@ object SurfaceFrameLayout:
   /** Minimum physical height for pointer-operable surface controls at the selected density. A context menu item is its
     * own one-row target below Spacious (#2389), so its pitch equals its hit region and no dead row sits between items.
     */
-  def itemTargetRowsFor(content: SurfaceContent, config: AppConfig): Int =
-    itemTargetRowsFor(content, config.interfaceDensity, config.listRows)
+  def itemTargetRowsFor(content: SurfaceContent, state: AppState): Int =
+    itemTargetRowsFor(content, state.persisted.config, state.runtime.capabilities.isCellGrid)
 
-  def itemTargetRowsFor(content: SurfaceContent, density: InterfaceDensity, listRows: ListRows): Int =
+  def itemTargetRowsFor(content: SurfaceContent, config: AppConfig, cellGrid: Boolean = false): Int =
+    itemTargetRowsFor(content, config.interfaceDensity, config.listRows, cellGrid)
+
+  def itemTargetRowsFor(
+    content: SurfaceContent,
+    density: InterfaceDensity,
+    listRows: ListRows,
+    cellGrid: Boolean
+  ): Int =
     content match
       case SurfaceContent.ContextMenu(_) =>
         density match
           case InterfaceDensity.Compact | InterfaceDensity.Comfortable => 1
           case InterfaceDensity.Spacious                               => minimumTargetRows(density)
       case SurfaceContent.CommandPalette(_) | SurfaceContent.CommandRunnerPeek(_) =>
-        listRowTargetRows(ListRowShape.forSetting(listRows, density), density)
+        listRowTargetRows(ListRowShape.forSetting(listRows, density), density, cellGrid)
       case SurfaceContent.ContextualToolbar(_) => minimumTargetRows(density)
       case _                                   => 1
 
-  /** Two-line rows need both lines at every density; one-line rows keep the density's own target height. */
-  def listRowTargetRows(shape: ListRowShape, density: InterfaceDensity): Int =
+  /** Two-line rows need both lines at every density, and on a surface that draws in pixels a third cell for the padding
+    * around them; a cell grid has no sub-cell padding to give. One-line rows keep the density's own target height.
+    */
+  def listRowTargetRows(shape: ListRowShape, density: InterfaceDensity, cellGrid: Boolean): Int =
     shape match
-      case ListRowShape.TwoLine => 2
+      case ListRowShape.TwoLine => twoLineRows(cellGrid)
       case ListRowShape.OneLine => minimumTargetRows(density)
+
+  def twoLineRows(cellGrid: Boolean): Int = if cellGrid then 2 else 3
 
   def minimumTargetRows(density: InterfaceDensity): Int =
     density match

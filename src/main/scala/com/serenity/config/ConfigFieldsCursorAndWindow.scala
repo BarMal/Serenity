@@ -62,6 +62,10 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.paneHeaderCorners,
       (config, value) => config.withPaneHeaderCorners(value)
     ),
+    field("ui.panel_title_style")(enumerated(PanelTitleStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.panelTitleStyle,
+      (config, value) => config.withPanelTitleStyle(value)
+    ),
     field("ui.pane_header_style")(enumerated(PaneHeaderStyle.fromConfigKey, _.configKey))(
       _.interfaceConfig.paneHeaderStyle,
       (config, value) => config.withPaneHeaderStyle(value)
