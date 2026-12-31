@@ -6,6 +6,7 @@ import javax.swing.JComponent
 
 import com.serenity.config.WindowChromeMode
 import com.serenity.state.models.WindowControlKind
+import com.serenity.ui.host.WindowChromePolicy
 import com.serenity.ui.layout.{
   CellMetrics,
   IconLine,
@@ -60,21 +61,13 @@ private[terminal] trait SwingWindowChromeSupport:
     private def scaledInt(value: Int, scale: Double): Int =
       math.round(value.toDouble * scale).toInt.max(1)
 
-  /** Under a tiling compositor `Auto` falls back to native decorations: the compositor manages, borders and rounds (or
-    * deliberately doesn't round) every window itself, and normally draws no title bar at all. So does the native
-    * Wayland toolkit: Wayland never lets a client place its own window, so the custom title bar could not be dragged.
-    */
+  /** The rule lives in [[WindowChromePolicy]], with the SDL window's beside it. */
   private[serenity] def shouldUseCustomChrome(
     chromeMode: WindowChromeMode,
     osName: String,
     env: Map[String, String],
     nativeWaylandToolkit: Boolean = false
-  ): Boolean =
-    chromeMode == WindowChromeMode.Custom ||
-      (chromeMode == WindowChromeMode.Auto &&
-        osName.toLowerCase(java.util.Locale.ROOT).contains("linux") &&
-        !isTilingCompositor(env) &&
-        !nativeWaylandToolkit)
+  ): Boolean = WindowChromePolicy.customOnSwing(chromeMode, osName, env, nativeWaylandToolkit)
 
   private[serenity] def menuBarPlacement(osName: String, usesCustomChrome: Boolean): MenuBarPlacement =
     if osName.toLowerCase(java.util.Locale.ROOT).contains("mac") then MenuBarPlacement.ScreenMenuBar
@@ -84,20 +77,8 @@ private[terminal] trait SwingWindowChromeSupport:
   private[serenity] def isNativeWaylandToolkit(toolkitClassName: String): Boolean =
     toolkitClassName == "sun.awt.wl.WLToolkit"
 
-  private val TilingCompositorSockets =
-    scala.List("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "I3SOCK", "NIRI_SOCKET")
-
-  private val TilingDesktopNames =
-    Set("hyprland", "sway", "i3", "niri", "river", "bspwm", "qtile", "xmonad")
-
   private[serenity] def isTilingCompositor(env: Map[String, String]): Boolean =
-    TilingCompositorSockets.exists(key => isSet(env, key)) ||
-      env
-        .get("XDG_CURRENT_DESKTOP")
-        .exists(_.split(':').exists(name => TilingDesktopNames.contains(name.trim.toLowerCase(java.util.Locale.ROOT))))
-
-  private def isSet(env: Map[String, String], key: String): Boolean =
-    env.get(key).exists(_.trim.nonEmpty)
+    WindowChromePolicy.isTilingCompositor(env)
 
   /** Paint `canvas`'s opaque black background into `g`, limited to its clip within `width` x `height`, so a frame whose
     * own background is alpha 0 still presents opaque pixels.
