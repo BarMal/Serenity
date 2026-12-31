@@ -33,7 +33,8 @@ private[serenity] object PaneSizeInputs:
   private def sameChrome(a: AppState, b: AppState, viewportSize: ViewportSize): Boolean =
     val untouched =
       (a.runtime.uiSurfaces eq b.runtime.uiSurfaces) && (a.runtime.summons eq b.runtime.summons) &&
-        (a.runtime.menuBar eq b.runtime.menuBar) && a.persisted.focus == b.persisted.focus &&
+        (a.runtime.menuBar eq b.runtime.menuBar) && (a.runtime.titleBar eq b.runtime.titleBar) &&
+        a.persisted.focus == b.persisted.focus &&
         a.persisted.bufferOrder.size == b.persisted.bufferOrder.size
     untouched || (a.chrome == b.chrome && ChromeFrame.of(a, viewportSize) == ChromeFrame.of(b, viewportSize))
 
