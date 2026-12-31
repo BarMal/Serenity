@@ -125,8 +125,8 @@ class TuiCommandPaletteSpec extends TuiSpec:
         // "a click activates the row the same as Enter would".
         _      <- searchCommands("line")
         listed <- screen
-        row    = listed.rowOf("Toggle Line").getOrElse(fail("expected the Toggle Line Numbers command row"))
-        column = listed.rowText(row).indexOf("Toggle Line")
+        row    = listed.rowOf("Toggle Line Numbers").getOrElse(fail("expected the Toggle Line Numbers command row"))
+        column = listed.rowText(row).indexOf("Toggle Line Numbers")
         before <- screen
         _      <- click(column + 1, row)
         after  <- screen
