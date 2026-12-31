@@ -267,6 +267,7 @@ object ConfigGenerators:
       onTab       <- Gen.oneOf(true, false)
       inTitle     <- Gen.oneOf(true, false)
       titleStyle  <- oneOfEnum(PanelTitleStyle.values)
+      startPage   <- oneOfEnum(StartPageStyle.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -282,7 +283,8 @@ object ConfigGenerators:
       headerStyle,
       listRows,
       FileNamePlaces(inHeader, onTab, inTitle),
-      titleStyle
+      titleStyle,
+      startPage
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
@@ -393,6 +395,8 @@ object ConfigGenerators:
       )
       keyHints      <- Gen.oneOf(true, false)
       groupPreviews <- Gen.oneOf(true, false)
+      resultCount   <- Gen.oneOf(true, false)
+      underline     <- Gen.oneOf(true, false)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
@@ -453,6 +457,8 @@ object ConfigGenerators:
       commandRunnerCursorGapRows = cursorGap,
       commandRunnerShowKeyHints = keyHints,
       settingsGroupPreviews = groupPreviews,
+      paletteResultCount = resultCount,
+      paletteUnderlineMatches = underline,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

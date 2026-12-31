@@ -425,7 +425,7 @@ class AllocationGateTests(unittest.TestCase):
             "novel.open.first_frame",
             "novel.open.squiggles_settled",
             "novel.typing.mid_chapter",
-            "novel.typing_frame_2x.mid_chapter.skia_raster",
+            "novel.typing_frame_2x.mid_chapter_page.skia_raster",
         ):
             self.assertTrue(compare_perf_runs.is_excluded(row, listed), row)
         self.assertFalse(compare_perf_runs.is_excluded("novel.page_down", listed))
@@ -440,6 +440,71 @@ class AllocationGateTests(unittest.TestCase):
         self.assertEqual(
             compare_perf_runs.DEFAULT_ALLOCATION_GATED_FILE, str(_SCRIPTS / "perf-allocation-gated-rows.txt")
         )
+
+
+class OneSidedRowTests(unittest.TestCase):
+    """A row only one side measured has nothing to be compared with. It never blocks, but the gate names it: a row dropped
+    or renamed because it had grown slow would otherwise leave no trace (#3362)."""
+
+    def setUp(self) -> None:
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        self.stdout = capture_stdout(self)
+        self._summary = os.path.join(self._tmpdir.name, "summary.md")
+
+    def _runs(self, side: str, rows: dict[str, float]) -> list[str]:
+        paths = []
+        for run in (1, 2, 3):
+            path = os.path.join(self._tmpdir.name, f"{side}-{run}.csv")
+            with open(path, "w") as handle:
+                handle.write("name,iterations,warmup_invocations,batch,min_ms,p50_ms,p95_ms,max_ms,allocation_p50_bytes,allocation_p95_bytes,retained_bytes\n")
+                handle.writelines(f"{name},1,1,1,0,{p50},{p50},0,,,\n" for name, p50 in rows.items())
+            paths.append(path)
+        return paths
+
+    def _gate(self, base: dict[str, float], head: dict[str, float], *extra: str) -> tuple[int, str]:
+        code = compare_perf_runs.main_with_args(
+            ["--base", *self._runs("base", base), "--head", *self._runs("head", head), "--summary", self._summary, *extra]
+        )
+        return code, self.stdout.getvalue()
+
+    def _summary_text(self) -> str:
+        return Path(self._summary).read_text() if os.path.exists(self._summary) else ""
+
+    def test_a_row_only_the_head_has_is_named_as_new(self) -> None:
+        code, out = self._gate({"kept": 1.0}, {"kept": 1.0, "added": 2.0})
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"(?m)^added +\(new\) +2\.00000")
+        self.assertRegex(out, r"::notice::1 benchmark\(s\) only on the head, not judged: added\b")
+        self.assertIn("added", self._summary_text())
+
+    def test_a_row_only_the_base_has_is_named_as_gone(self) -> None:
+        code, out = self._gate({"kept": 1.0, "dropped": 2.0}, {"kept": 1.0})
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"(?m)^dropped +2\.00000 +\(gone\)")
+        self.assertRegex(out, r"::notice::1 benchmark\(s\) only on the base, not judged: dropped\b")
+        self.assertIn("dropped", self._summary_text())
+
+    def test_a_renamed_row_shows_as_both(self) -> None:
+        _, out = self._gate({"kept": 1.0, "old": 1.0}, {"kept": 1.0, "renamed": 3.0})
+        self.assertIn("only on the head, not judged: renamed", out)
+        self.assertIn("only on the base, not judged: old", out)
+
+    def test_rows_on_both_sides_are_not_named(self) -> None:
+        _, out = self._gate({"kept": 1.0}, {"kept": 1.0})
+        self.assertNotIn("not judged", out)
+        self.assertEqual(self._summary_text(), "")
+
+    def test_a_confirmation_of_flagged_rows_does_not_name_them_again(self) -> None:
+        flagged = os.path.join(self._tmpdir.name, "flagged.txt")
+        Path(flagged).write_text("kept\n")
+        _, out = self._gate({"kept": 1.0}, {"kept": 1.0, "added": 2.0}, "--only", flagged)
+        self.assertNotIn("added", out)
+
+    def test_a_regression_beside_a_new_row_still_fails(self) -> None:
+        code, _ = self._gate({"kept": 1.0}, {"kept": 2.0, "added": 2.0})
+        self.assertEqual(code, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

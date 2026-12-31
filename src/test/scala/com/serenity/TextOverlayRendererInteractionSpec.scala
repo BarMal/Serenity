@@ -86,7 +86,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
   it should "paint a box's tone as its foreground, unless the box is selected" in {
     val surface = new MockRenderSurface(30, 8)
     val font    = TestFontSpecs.logical("Monospaced", 12f)
-    val metrics = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
+    val metrics = com.serenity.testkit.TestMeasure.cellMetrics(font)
     val frame   = LayoutRect(0, 0, 20, 6)
     val bounds  = LogicalPixelRect(1, 1, 18, 4)
     def box(text: String, row: Int, tone: OverlayTone, selected: Boolean = false) =
