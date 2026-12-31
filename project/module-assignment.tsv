@@ -244,6 +244,7 @@ ui/renderer/LayerCapture.scala	base
 ui/renderer/MeasuredTextAdvances.scala	layout
 ui/renderer/PaintExecutionContext.scala	base
 ui/renderer/PaintedPixels.scala	base
+ui/renderer/PixelShift.scala	base
 ui/renderer/RenderImage.scala	base
 ui/renderer/ShapeTraffic.scala	base
 ui/renderer/ShapedTextCache.scala	base

@@ -276,6 +276,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.command_runner.cursor_gap_rows` | `auto` | Rows between the cursor and a command runner opened near it |
 | `ui.command_runner.show_key_hints` | `true` | Show each command's key binding beside it |
 | `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
+| `ui.palette.result_count` | `true` | Count the palette's results at the end of its query while you type |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

@@ -15,6 +15,7 @@ private val configFieldLogger = LoggerFactory.getLogger("com.serenity.config.Con
   * how settings came to exist in one direction and not the other.
   */
 final case class FieldCodec[A](
+    kind: SettingKind,
     parse: String => Option[A],
     render: A => HoconValue,
     encoder: Encoder[A],
@@ -37,32 +38,33 @@ final case class FieldCodec[A](
 
 object FieldCodec:
 
-  def of[A](parse: String => Option[A], render: A => HoconValue)(using
+  def of[A](kind: SettingKind, parse: String => Option[A], render: A => HoconValue)(using
     encoder: Encoder[A],
     decoder: Decoder[A]
-  ): FieldCodec[A] = FieldCodec(parse, render, encoder, decoder)
+  ): FieldCodec[A] = FieldCodec(kind, parse, render, encoder, decoder)
 
-  val boolean: FieldCodec[Boolean] = of(parseBoolean, HoconValue.boolean)
+  val boolean: FieldCodec[Boolean] = of(SettingKind.Toggle, parseBoolean, HoconValue.boolean)
 
-  val string: FieldCodec[String] = of(text => Some(text.trim), HoconValue.string)
+  val string: FieldCodec[String] = of(SettingKind.Text(), text => Some(text.trim), HoconValue.string)
 
-  val int: FieldCodec[Int] = of(_.trim.toIntOption, HoconValue.number)
+  val int: FieldCodec[Int] = of(SettingKind.Whole, _.trim.toIntOption, HoconValue.number)
 
-  val long: FieldCodec[Long] = of(_.trim.toLongOption, HoconValue.number)
+  val long: FieldCodec[Long] = of(SettingKind.Whole, _.trim.toLongOption, HoconValue.number)
 
-  val double: FieldCodec[Double] = of(_.trim.toDoubleOption, HoconValue.number)
+  val double: FieldCodec[Double] = of(SettingKind.Decimal, _.trim.toDoubleOption, HoconValue.number)
 
-  val float: FieldCodec[Float] = of(_.trim.toFloatOption, HoconValue.number)
+  val float: FieldCodec[Float] = of(SettingKind.Decimal, _.trim.toFloatOption, HoconValue.number)
 
   val stringList: FieldCodec[List[String]] =
-    of(text => Some(splitList(text)), HoconValue.list).copy(readList = Some(Some.apply))
+    of(SettingKind.TextList, text => Some(splitList(text)), HoconValue.list).copy(readList = Some(Some.apply))
 
   /** A list of enum values written as one comma-joined string, with `off` for the empty list. */
-  def commaSeparated[A](fromKey: String => Option[A], toKey: A => String): FieldCodec[List[A]] =
+  def commaSeparated[A](items: Array[A], fromKey: String => Option[A], toKey: A => String): FieldCodec[List[A]] =
     given Encoder[List[A]] = Encoder.encodeList(using Encoder.encodeString.contramap(toKey))
     given Decoder[List[A]] =
       Decoder.decodeList(using Decoder.decodeString.emap(key => fromKey(key).toRight(s"Unknown value: $key")))
     of(
+      SettingKind.Several(items.toList.map(toKey)),
       text =>
         val trimmed = text.trim.toLowerCase
         if trimmed == "off" || trimmed.isEmpty then Some(Nil)
@@ -79,6 +81,15 @@ object FieldCodec:
     * than `pinned-bottom`), so `alternatives` lets a codec accept those too. Only the config key is ever written.
     */
   def enumerated[A](
+    values: Array[A],
+    fromKey: String => Option[A],
+    toKey: A => String,
+    alternatives: String => Option[A] = (_: String) => None
+  ): FieldCodec[A] = spelled(SettingKind.Choice(values.toList.map(toKey)), fromKey, toKey, alternatives)
+
+  /** A value written as one word that is not simply one of a fixed list. */
+  def spelled[A](
+    kind: SettingKind,
     fromKey: String => Option[A],
     toKey: A => String,
     alternatives: String => Option[A] = (_: String) => None
@@ -86,11 +97,12 @@ object FieldCodec:
     def read(text: String): Option[A] = fromKey(text).orElse(alternatives(text))
     given Encoder[A]                  = Encoder.encodeString.contramap(toKey)
     given Decoder[A]                  = Decoder.decodeString.emap(key => read(key).toRight(s"Unknown value: $key"))
-    of(text => read(text.trim), value => HoconValue.string(toKey(value)))
+    of(kind, text => read(text.trim), value => HoconValue.string(toKey(value)))
 
   /** The same, for an enum whose values are known, accepting the case name as well as the config key. */
   def enumeratedValues[A](values: Array[A], toKey: A => String): FieldCodec[A] =
     enumerated(
+      values,
       text => values.find(value => toKey(value) == text),
       toKey,
       text => values.find(_.toString == text)
@@ -101,8 +113,24 @@ object FieldCodec:
     def filtered(predicate: A => Boolean): FieldCodec[A] =
       codec.copy(parse = text => codec.parse(text).filter(predicate))
 
+    /** Refuse a number outside these bounds, and say what they are. */
+    def between(min: A, max: A)(using numeric: Numeric[A]): FieldCodec[A] =
+      codec.filtered(value => numeric.gteq(value, min) && numeric.lteq(value, max)).bounded(min, max)
+
+    def atLeast(min: A)(using numeric: Numeric[A]): FieldCodec[A] =
+      codec.filtered(numeric.gteq(_, min)).flooredAt(min)
+
+    /** The least a number can be, for a setting that raises a lower one to it. */
+    def flooredAt(min: A): FieldCodec[A] =
+      codec.copy(kind = codec.kind.within(Some(exactly(min)), None))
+
+    /** The bounds of a number that something else already holds to them. */
+    def bounded(min: A, max: A): FieldCodec[A] =
+      codec.copy(kind = codec.kind.within(Some(exactly(min)), Some(exactly(max))))
+
     def mapped[B](to: A => B, from: B => A): FieldCodec[B] =
       FieldCodec(
+        kind = codec.kind,
         parse = text => codec.parse(text).map(to),
         render = value => codec.render(from(value)),
         encoder = codec.encoder.contramap(from),
@@ -114,6 +142,7 @@ object FieldCodec:
       given Encoder[Option[A]] = Encoder.encodeOption(using codec.encoder)
       given Decoder[Option[A]] = Decoder.decodeOption(using codec.decoder)
       of(
+        SettingKind.Optional("auto", codec.kind),
         text => if isAbsent(text) then Some(None) else codec.parse(text).map(Some.apply),
         value => value.fold(HoconValue.string("auto"))(codec.render)
       )
@@ -123,6 +152,7 @@ object FieldCodec:
       given Encoder[Option[A]] = Encoder.encodeOption(using codec.encoder)
       given Decoder[Option[A]] = Decoder.decodeOption(using codec.decoder)
       of(
+        SettingKind.Optional("unlimited", codec.kind),
         text => if text.trim.equalsIgnoreCase("unlimited") then Some(None) else codec.parse(text).map(Some.apply),
         value => value.fold(HoconValue.string("unlimited"))(codec.render)
       )
@@ -132,6 +162,7 @@ object FieldCodec:
       given Encoder[Option[A]] = Encoder.encodeOption(using codec.encoder)
       given Decoder[Option[A]] = Decoder.decodeOption(using codec.decoder)
       of(
+        SettingKind.Optional("", codec.kind),
         text => if text.trim.isEmpty then Some(None) else codec.parse(text).map(Some.apply),
         value => value.fold(HoconValue.string(""))(codec.render)
       )
@@ -141,6 +172,9 @@ object FieldCodec:
     value match
       case list: ConfigList => list.asScala.map(_.unwrapped.toString).mkString(",")
       case other            => other.unwrapped.toString
+
+  /** The number as it is written, so that a `Float` bound of 0.1 is 0.1 and not its nearest binary fraction. */
+  private def exactly[A](value: A): BigDecimal = BigDecimal(value.toString)
 
   private def isAbsent(text: String): Boolean =
     val trimmed = text.trim.toLowerCase
