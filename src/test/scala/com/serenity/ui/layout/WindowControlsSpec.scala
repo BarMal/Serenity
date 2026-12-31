@@ -77,6 +77,14 @@ class WindowControlsSpec extends AnyFlatSpec with Matchers:
     WindowControlIcon.pixelRects(WindowControlKind.Close, 46, 32).length shouldBe 4 * 2 * (size + 1)
   }
 
+  it should "be its strokes, stepped" in
+    WindowControlKind.values.foreach { kind =>
+      WindowControlIcon.pixelRects(kind, 46, 32).toList shouldBe
+        PixelStrokes.steppedRects(WindowControlIcon.strokes(kind, 46, 32), WindowControlIcon.strokeWidth(32)).toList
+      WindowControlIcon.strokes(kind, 46, 32).toList shouldBe
+        WindowControlIcon.lines(kind, 46, 32).flatMap(line => List(line.x1, line.y1, line.x2, line.y2))
+    }
+
   it should "stay inside the control" in
     WindowControlKind.values.foreach { kind =>
       WindowControlIcon.pixelRects(kind, 46, 32).grouped(4).foreach { rect =>

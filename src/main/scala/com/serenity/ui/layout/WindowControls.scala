@@ -67,22 +67,13 @@ object WindowControlIcon:
 
   def strokeWidth(height: Int): Int = math.max(1, math.round(height.toDouble / 16.0).toInt)
 
-  /** [[lines]] as pixel rects, `x, y, width, height` four ints each, for a surface that fills rects in one batch: a
-    * straight stroke is one rect, a diagonal one a stroke-sized square at each of its steps.
-    */
+  /** [[lines]] as four ints each, `x1, y1, x2, y2`, for a surface that strokes them in one batch. */
+  def strokes(kind: WindowControlKind, width: Int, height: Int): IArray[Int] =
+    IArray.from(lines(kind, width, height).flatMap(line => List(line.x1, line.y1, line.x2, line.y2)))
+
+  /** [[strokes]] as the pixel rects a surface without strokes of its own fills. */
   def pixelRects(kind: WindowControlKind, width: Int, height: Int): IArray[Int] =
-    val stroke = strokeWidth(height)
-    val half   = stroke / 2
-    IArray.from(lines(kind, width, height).flatMap { line =>
-      val (dx, dy) = (line.x2 - line.x1, line.y2 - line.y1)
-      if dy == 0 then List(math.min(line.x1, line.x2), line.y1 - half, math.abs(dx) + stroke, stroke)
-      else if dx == 0 then List(line.x1 - half, math.min(line.y1, line.y2), stroke, math.abs(dy) + stroke)
-      else
-        val steps = math.max(math.abs(dx), math.abs(dy))
-        (0 to steps).toList.flatMap { step =>
-          List(line.x1 + dx * step / steps - half, line.y1 + dy * step / steps - half, stroke, stroke)
-        }
-    })
+    PixelStrokes.steppedRects(strokes(kind, width, height), strokeWidth(height))
 
 /** A title bar's colours, of whatever colour type the host paints with. */
 final case class WindowControlPalette[C](

@@ -4,7 +4,7 @@ import scala.annotation.unused
 
 import com.serenity.config.CursorMode
 import com.serenity.ui.color.RenderColor
-import com.serenity.ui.layout.{PixelRect, RoundedCorners}
+import com.serenity.ui.layout.{PixelRect, PixelStrokes, RoundedCorners}
 
 /** Character- and pixel-run text drawing. Every real [[RenderSurface]] implements this -- a surface that cannot draw
   * text cannot render Serenity's UI -- so [[RenderSurface.text]] exposes it directly rather than as an `Option`: the
@@ -110,6 +110,12 @@ trait PixelDrawing:
     */
   def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
     (0 until rects.length by 4).foreach(i => fillPixelRect(rects(i), rects(i + 1), rects(i + 2), rects(i + 3), color))
+
+  /** Each line of `lines`, `x1, y1, x2, y2` four ints apiece in logical pixels, `strokeWidthPx` thick, in `color`. A
+    * surface that can stroke a line draws it smooth; every other fills [[PixelStrokes.steppedRects]] in one batch.
+    */
+  def strokeLines(lines: IArray[Int], strokeWidthPx: Int, color: RenderColor): Unit =
+    if lines.nonEmpty then fillPixelRects(PixelStrokes.steppedRects(lines, strokeWidthPx), color)
 
   /** A misspelling's zig-zag `amplitude` deep from `topPx`, `widthPx` long from `startXPx`, cut at `clipBottomPx`: the
     * picture [[fillPixelRects]] makes of [[RendererHighlights.squiggleRects]]. A surface that can draw the repeating
