@@ -85,8 +85,8 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
     filenameLine should include("Filename")
     filenameLine should include("notes.scala")
     pathLine should include("Path")
-    pathLine should include("tmp")
-    pathLine should include("project")
+    val pathTexts = surface.styledPutStringCalls.filter(_.y == overlay.y + 3).map(_.s)
+    pathTexts should contain allOf ("tmp/", "project/")
     innerLines.exists(_.contains("/tmp/project/new/")) shouldBe true
     innerLines.exists(_.contains("Create directories: new / nested")) shouldBe true
     // Centered, fixed-width like the command palette (issue #1253) -- no longer spans the full editor-pane width.

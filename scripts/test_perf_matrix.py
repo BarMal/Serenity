@@ -3,7 +3,7 @@
 
     python3 -m unittest scripts.test_perf_matrix -v
 
-Every scale's suite must run as complete, non-overlapping shards (`BenchmarkShard` selects a contiguous slice by
+Every scale's suite must run as complete, non-overlapping shards (`BenchmarkShard` selects a shard's rows by
 `index/count`), and the entries must not collide on check name or artifact name, or one shard's results would
 overwrite another's. The job must also carry an explicit timeout: GitHub's default of six hours hides a stuck job.
 """
