@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.testkit.TestFontSpecs
+import com.serenity.testkit.{BundledFontSpecs, TestFontSpecs}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.skia.{SkiaFontCache, SkiaTextMeasurer}
@@ -35,14 +35,14 @@ class SkiaTextMeasurerSpec extends TextMeasurerContract:
   }
 
   property("text after a character the font lacks is cut only where the font alone could be cut") {
-    val inter = TextMeasureCorpus.fonts.map(_.spec).find(_.family == "Inter").getOrElse(fail("no Inter"))
+    val serif = BundledFontSpecs.notoSerif(14f)
     // The full stop is drawn in the font of the character before it, where the Y does not kern with it. In a row of its
-    // own it is drawn in Inter, where it does.
+    // own it is drawn in Noto Serif, where it does.
     val text  = "\u65e5.Y"
-    val alone = first.rawCaretXs(".Y", 0, LineFonts(inter, Vector.empty))
+    val alone = first.rawCaretXs(".Y", 0, LineFonts(serif, Vector.empty))
 
-    first.isShapingCut(".Y", 1, inter) shouldBe false
-    first.isShapingCut(text, 2, inter) shouldBe false
-    first.advances(text, 0, text.length, 0, LineFonts(inter, Vector.empty)).caretsFrom(1, 2)(1) shouldBe
+    first.isShapingCut(".Y", 1, serif) shouldBe false
+    first.isShapingCut(text, 2, serif) shouldBe false
+    first.advances(text, 0, text.length, 0, LineFonts(serif, Vector.empty)).caretsFrom(1, 2)(1) shouldBe
       alone(1) +- 0.01f
   }
