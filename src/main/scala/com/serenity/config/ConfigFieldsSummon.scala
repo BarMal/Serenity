@@ -10,6 +10,7 @@ private[config] object ConfigFieldsSummon:
 
   private val modifiers: FieldCodec[Set[Modifier]] =
     FieldCodec(
+      SettingKind.Text(Some("modifier keys joined by +, such as alt+shift")),
       SummonConfig.parseModifiers,
       value => HoconValue.string(SummonConfig.renderModifiers(value)),
       Encoder.encodeString.contramap(SummonConfig.renderModifiers),
@@ -18,6 +19,7 @@ private[config] object ConfigFieldsSummon:
 
   private val lock: FieldCodec[HotkeyTrigger] =
     FieldCodec(
+      SettingKind.Text(Some("one key without modifiers, such as enter")),
       SummonConfig.parseLock,
       value => HoconValue.string(SummonConfig.renderLock(value)),
       Encoder.encodeString.contramap(SummonConfig.renderLock),
@@ -26,6 +28,7 @@ private[config] object ConfigFieldsSummon:
 
   private val letter: FieldCodec[Option[Char]] =
     FieldCodec(
+      SettingKind.Text(Some("one letter or digit, or off")),
       SummonConfig.parseLetter,
       value => HoconValue.string(SummonConfig.renderLetter(value)),
       Encoder.encodeString.contramap(SummonConfig.renderLetter),

@@ -3,10 +3,10 @@
 # benchmark names (prefixes) to run alone; with none, the whole suite runs.
 #   run-perf-benchmark.sh <dir> <out> [benchmark ...]
 # Needs SCREEN (e.g. 1920x1200x24), DPI and SCALE (Java2D's uiScale) in the environment. SHARD (index/count, default 1/1)
-# runs only that contiguous slice of the suite.
+# runs only that shard's rows.
 set -uo pipefail
 
-# The option to run only this job's slice of the suite in <dir>: none for the whole suite, and none for a checkout from
+# The option to run only this job's shard of the suite in <dir>: none for the whole suite, and none for a checkout from
 # before the option existed (the base commit of the PR that introduced it), which would read "--shard=..." as the name of
 # a benchmark, run nothing, and leave the comparison with no pairs. That checkout runs the whole suite instead and the
 # comparison only looks at the benchmarks both sides measured.

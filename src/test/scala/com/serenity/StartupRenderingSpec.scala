@@ -6,6 +6,8 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import cats.syntax.traverse.*
 import com.serenity.app.AppStartup
+import com.serenity.config.AppConfigOps.withStartPageStyle
+import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.*
@@ -21,6 +23,8 @@ import org.typelevel.log4cats.{LoggerFactory, LoggerName}
 class StartupRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
   given Balance = Balance(weightBalance = 3, heightBalance = 1, leafChunkSize = 30)
+
+  private val listPage = AppConfig.default.withStartPageStyle(StartPageStyle.Plain)
 
   behavior of "Startup State Rendering"
 
@@ -88,7 +92,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateM
       state <- AppStartup.startPageState(
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
-        ViewportSize(100, 30)
+        ViewportSize(100, 30),
+        appConfig = listPage
       )
     yield
       val surface = new MockRenderSurface(100, 30)
@@ -138,7 +143,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateM
       state <- AppStartup.startPageState(
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
-        ViewportSize(100, 30)
+        ViewportSize(100, 30),
+        appConfig = listPage
       )
     yield
       val surface     = new MockRenderSurface(100, 30)
@@ -224,7 +230,8 @@ class StartupRenderingSpec extends AnyFlatSpec with Matchers with ReleasesStateM
       state <- AppStartup.startPageState(
         stateManager.sessionStartupInfo,
         com.serenity.ui.theme.Theme.dark,
-        ViewportSize(100, 30)
+        ViewportSize(100, 30),
+        appConfig = listPage
       )
     yield
       val surface     = new MockRenderSurface(100, 30)
