@@ -68,7 +68,8 @@ class TextOverlayRendererLayoutSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = false, font, metrics)
 
-    surface.getRow(1) should include("UI Presets > Edit Preset: Writing > Fonts")
+    surface.styledPutStringCalls.filter(call => call.y == 1 && call.s.trim.nonEmpty).map(_.s) shouldBe
+      List("UI Presets >", "Edit Preset: Writing >", "Fonts")
     surface.getBg(1, 1) shouldBe Theme.light.highlighted.background
     surface.getBg(14, 1) shouldBe Theme.light.highlighted.background
     surface.getBg(38, 1) shouldBe Theme.light.panel.background

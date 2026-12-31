@@ -44,13 +44,17 @@ enum StartupActionSection:
   case Session
   case Workflow
 
+/** A recent file or folder as the start page's sections show it: its name, and the folder holding it. */
+final case class RecentPlace(name: String, folder: String, isFolder: Boolean)
+
 final case class StartupAction(
     id: String,
     label: String,
     command: Command,
     shortcut: Option[Char] = None,
     detail: Option[String] = None,
-    section: StartupActionSection = StartupActionSection.Session
+    section: StartupActionSection = StartupActionSection.Session,
+    recent: Option[RecentPlace] = None
 ):
 
   def renderedLabel: String =
@@ -199,7 +203,7 @@ object StartupPage:
   // Cells kept clear on each side of a wrapped status message.
   private val StatusMarginCells = 2
 
-  private[models] def statusRows(message: String, widthCells: Int): List[String] =
+  private[serenity] def statusRows(message: String, widthCells: Int): List[String] =
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 

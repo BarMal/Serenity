@@ -32,6 +32,7 @@ import pureconfig.{ConfigReader, ConfigSource}
   * labels.contents = "Inhalt"       # EPUB navigation and front-matter wording, otherwise chosen by language; also
   *                                  # labels.guide, labels.title-page, labels.start-of-content, labels.dedication
   *                                  # and labels.chapter ("Chapter {n}", for a chapter without a heading)
+  * goal = 120000                    # the whole book's word goal, shown in the editor's status line; not exported
   * }}}
   */
 object ManuscriptConf:
@@ -67,6 +68,20 @@ object ManuscriptConf:
       identifier: Option[String],
       labels: Option[Map[String, String]]
   ) derives ConfigReader
+
+  final private case class GoalConf(goal: Option[Int]) derives ConfigReader
+
+  /** The book's word goal, which the editor shows and export ignores. */
+  def goal(text: String): Either[CompileError, Option[Int]] =
+    ConfigSource
+      .string(text)
+      .load[GoalConf]
+      .leftMap(failures => CompileError.InvalidConfiguration(failures.prettyPrint()))
+      .flatMap(conf =>
+        conf.goal.traverse(words =>
+          Either.cond(words > 0, words, CompileError.InvalidConfiguration("goal must be a positive number of words"))
+        )
+      )
 
   def decode(text: String, defaults: CompileSpec): Either[CompileError, CompileSpec] =
     ConfigSource

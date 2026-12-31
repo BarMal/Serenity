@@ -144,6 +144,8 @@ given Encoder[DockedCornerStyle] = configKeyEncoder(_.configKey)
 given Decoder[DockedCornerStyle] = configKeyDecoder("DockedCornerStyle", DockedCornerStyle.values, _.configKey)
 given Encoder[PanelTitleStyle]   = configKeyEncoder(_.configKey)
 given Decoder[PanelTitleStyle]   = configKeyDecoder("PanelTitleStyle", PanelTitleStyle.values, _.configKey)
+given Encoder[StartPageStyle]    = configKeyEncoder(_.configKey)
+given Decoder[StartPageStyle]    = configKeyDecoder("StartPageStyle", StartPageStyle.values, _.configKey)
 given Encoder[PaneHeaderStyle]   = configKeyEncoder(_.configKey)
 given Decoder[PaneHeaderStyle]   = configKeyDecoder("PaneHeaderStyle", PaneHeaderStyle.values, _.configKey)
 
