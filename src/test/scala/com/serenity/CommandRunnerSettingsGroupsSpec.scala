@@ -198,18 +198,10 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "wheel-scroll-lines",
       "focused-text-body",
       "contextual-toolbar",
-      "contextual-toolbar-display",
-      "setting-editor.wrap_column",
-      "setting-editor.column_mode",
-      "setting-editor.pane_headers",
-      "setting-editor.tab_strip",
-      "setting-editor.scrollbar",
-      "setting-editor.comments",
-      "setting-editor.syntax_highlighting",
-      "setting-editor.unhighlighted_code",
-      "setting-editor.clipboard.primary_selection",
-      "setting-editor.line_number_divider"
-    )
+      "contextual-toolbar-display"
+    ) ++ rowsUnder("editor", "wrap_column", "column_mode", "pane_headers", "tab_strip", "scrollbar", "comments") ++
+      rowsUnder("editor", "syntax_highlighting", "unhighlighted_code", "clipboard.primary_selection") ++
+      rowsUnder("editor", "line_number_divider", "find.live_search", "find.settle_delay_ms")
     nestedGroup("settings-text-area").label shouldBe "Text Area"
     nestedGroup("settings-text-area").children.map(_.id) shouldBe List(
       "text-area-left",
@@ -331,7 +323,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-editor.syntax_highlighting"         -> "Off",
       "setting-editor.unhighlighted_code"          -> "Plain",
       "setting-editor.clipboard.primary_selection" -> "On",
-      "setting-editor.line_number_divider"         -> "None"
+      "setting-editor.line_number_divider"         -> "None",
+      "setting-editor.find.live_search"            -> "On"
     )
     options.flatMap(_.selectedIntent) shouldBe List(
       CommandIntent.Settings(SettingsIntent.TextDisplay(TextDisplayIntent.SetLineNumbers(false))),
@@ -352,7 +345,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       CommandIntent.Settings(SettingsIntent.Registered("editor.syntax_highlighting", "false")),
       CommandIntent.Settings(SettingsIntent.Registered("editor.unhighlighted_code", "plain")),
       CommandIntent.Settings(SettingsIntent.Registered("editor.clipboard.primary_selection", "true")),
-      CommandIntent.Settings(SettingsIntent.Registered("editor.line_number_divider", "none"))
+      CommandIntent.Settings(SettingsIntent.Registered("editor.line_number_divider", "none")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.find.live_search", "true"))
     )
   }
 

@@ -52,7 +52,9 @@ private[command] object GeneratedSettings:
       setting("editor.syntax_highlighting", "Syntax Highlighting"),
       setting("editor.unhighlighted_code", "Code Without Highlighting"),
       setting("editor.clipboard.primary_selection", "Middle-Click Paste"),
-      setting("editor.line_number_divider", "Line Number Divider")
+      setting("editor.line_number_divider", "Line Number Divider"),
+      setting("editor.find.live_search", "Find as You Type"),
+      setting("editor.find.settle_delay_ms", "Find Highlight Delay")
     ),
     "settings-document-defaults" -> List(
       setting("editor.smart_punctuation", "Smart Punctuation"),
