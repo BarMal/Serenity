@@ -194,31 +194,23 @@ private[renderer] object OverlayRowPainter:
               advances,
               rowRightXPx
             )
-            glyphs.ghost.foreach { rest =>
-              val startPx = cellMetrics.toPixelX(indentedX) + advances.advanceOf(glyphs.plainText, font)
-              val shown   = ListRowLayout.fit(rest, rowRightXPx - startPx, advances.advanceOf(_, font).toDouble)
-              if shown.nonEmpty then
-                surface.setForegroundColor(theme.muted)
-                surface.text.drawRunPx(
-                  startPx.toFloat,
-                  yPx,
-                  advances.advanceOf(shown, font),
-                  cellMetrics.lineHeight,
-                  cellMetrics.ascent,
-                  shown
-                )
-                surface.setForegroundColor(rowForeground)
-            }
+            if glyphs.ghost.isDefined then
+              CompletionGhost.renderMeasured(
+                surface,
+                indentedX,
+                yPx,
+                glyphs,
+                theme,
+                rowForeground,
+                font,
+                cellMetrics,
+                advances,
+                rowRightXPx
+              )
           else
             CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
-            glyphs.ghost.foreach { rest =>
-              val typed = CellWrapping.cellsOf(glyphs.plainText)
-              val shown = ListRowLayout.fit(rest, (indentedWidth - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
-              if shown.nonEmpty then
-                surface.setForegroundColor(theme.muted)
-                CharacterRenderer.renderStringPlain(surface, indentedX + typed, y, shown)
-                surface.setForegroundColor(rowForeground)
-            }
+            if glyphs.ghost.isDefined then
+              CompletionGhost.renderCells(surface, indentedX, y, indentedWidth, glyphs, theme, rowForeground)
         case OverlayRowLayout.Distributed =>
           OverlaySegmentRowRenderer.renderDistributedRow(
             surface,
