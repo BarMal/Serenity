@@ -160,6 +160,15 @@ jobs:
           HANG_MINUTES: '52'
         run: bash .github/scripts/run-tests-with-hang-dump.sh sbt -v test
 
+      # `sbt test` leaves out the specs that force full collections or read the whole heap (HeapMeasurementTest); they
+      # run alone here, once, as Linux CI's shard 2 runs them, so Windows and macOS cover them too. About 2 minutes on
+      # Linux. SERENITY_TEST_SHARD, which the job sets for every step above, is cleared on the command itself, since the
+      # shard filter would thin out the suites this step names.
+      - name: Run heap-measurement specs
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        shell: bash
+        run: SERENITY_TEST_SHARD= bash .github/scripts/run-tests-with-hang-dump.sh sbt -v heapMeasurementTest
+
       # The console log names only the failing suites (see build.sbt's Test/testOptions), so the failing tests, their
       # messages and the cancelled ones go into the step summary and one annotation each (#2557). The reports are
       # uploaded below. `python3` is not on every Windows image's PATH, hence the fallback.
