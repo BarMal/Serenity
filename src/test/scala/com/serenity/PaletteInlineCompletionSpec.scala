@@ -129,15 +129,15 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
     after(picker("tog", completing = false), MoveLeft, MoveRight).query shouldBe Some(TextField("tog", 3))
   }
 
-  "The query row" should "show the rest of the completed label as muted ghost text where the typed text ends" in {
+  "The query row" should "carry the rest of the completed label as muted ghost text after what was typed" in {
     val shown = ghost(picker("tog")).getOrElse(fail("no ghost"))
     val query = boxes(picker("tog")).find(_.kind == SurfacePaintKind.TextInput).getOrElse(fail("no query box"))
 
     shown.text shouldBe Some("gle Line Numbers")
+    shown.ghostAfter shouldBe Some("tog")
     shown.tone shouldBe OverlayTone.Muted
     shown.cursorOffset shouldBe None
-    shown.rect.y shouldBe query.rect.y
-    shown.rect.x shouldBe query.rect.x + 3.0
+    shown.rect shouldBe query.rect
     query.text shouldBe Some("tog")
   }
 
@@ -146,15 +146,14 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
     ghost(picker("tog", completing = false)) shouldBe None
   }
 
-  it should "keep the result count in its place, cutting the ghost short of it with an ellipsis" in {
+  it should "keep the result count in its place, the ghost stopping short of it" in {
     val counting = picker("tog").copy(countResults = true)
     val count = boxes(counting, 30)
       .find(box => box.kind == SurfacePaintKind.Text && !box.ghost && box.segments.exists(_.text.endsWith("results")))
       .getOrElse(fail("no count"))
     val shown = ghost(counting, 30).getOrElse(fail("no ghost"))
 
-    shown.text.exists(_.endsWith(ListRowLayout.Ellipsis)) shouldBe true
-    (shown.rect.x + shown.rect.width) should be <= count.rect.x
+    (shown.rect.x + shown.rect.width) should be < count.rect.x
   }
 
   "The key hints" should "offer Tab to complete only while a ghost shows" in {
