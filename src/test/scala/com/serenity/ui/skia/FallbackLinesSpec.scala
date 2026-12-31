@@ -44,3 +44,18 @@ abstract class FallbackLinesSpec(share: Int) extends AnyFlatSpec with Matchers:
 final class FallbackLinesFirstSpec extends FallbackLinesSpec(share = 0)
 
 final class FallbackLinesSecondSpec extends FallbackLinesSpec(share = 1)
+
+/** The ligature contexts of [[FallbackLines.LigatureContexts]] compare something only if some base font does ligate
+  * them.
+  */
+final class FallbackLinesLigatureSpec extends AnyFlatSpec with Matchers:
+
+  private def glyphCount(text: String, font: Font): Int =
+    val shaper = org.jetbrains.skia.shaper.Shaper.Companion.make()
+    try Option(shaper.shape(text, font)).map(_.getGlyphs.length).getOrElse(text.length)
+    finally shaper.close()
+
+  for ligature <- FallbackLines.Ligatures do
+    s"The ligature context around '$ligature'" should "have a base font that draws it in fewer glyphs than characters" in {
+      FallbackLines.namedFonts.exists((_, font) => glyphCount(ligature, font) < ligature.length) shouldBe true
+    }
