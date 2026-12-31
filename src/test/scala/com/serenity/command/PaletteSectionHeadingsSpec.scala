@@ -48,7 +48,7 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     */
   private def isWeak(choice: ListChoice, term: String): Boolean =
     !choice.action.name.startsWith("open-settings-at:") &&
-      !List(choice.action.name, choice.action.label).flatMap(CommandRunnerSearch.fuzzyScore(term, _)).exists(_ >= 700.0)
+      !CommandRunnerSearch.fuzzyScore(term, choice.action.label).exists(_ >= 700.0)
 
   "With headings on, the picker" should "keep each section's strong results together, sections in the order of their best" in {
     val grouped   = choices(searched("line")).filterNot(_.section.contains(CommandPicker.OtherMatches))
@@ -96,6 +96,17 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
     val settingHits = save.filter(_.action.name.startsWith("open-settings-at:"))
     settingHits should not be empty
     settingHits.foreach(hit => hit.section shouldBe Some(CommandCategory.Settings.label))
+  }
+
+  it should "list a command matched only by its hidden id under Other matches" in {
+    val tog      = choices(searched("tog"))
+    val idOnly   = tog.filter(choice => choice.action.name.startsWith("toggle-") && !choice.label.toLowerCase.contains("tog"))
+    val labelled = tog.filter(_.label.toLowerCase.startsWith("toggle"))
+
+    idOnly should not be empty
+    idOnly.foreach(choice => choice.section shouldBe Some(CommandPicker.OtherMatches))
+    labelled should not be empty
+    labelled.foreach(choice => choice.section should not be Some(CommandPicker.OtherMatches))
   }
 
   it should "keep a weak match's category in its hint, as Other matches does not name it" in {
