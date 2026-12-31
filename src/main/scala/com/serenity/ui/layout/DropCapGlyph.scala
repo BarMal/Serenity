@@ -92,9 +92,9 @@ object DropCapGlyph:
     val baselinePx = extent.ascentPx + (key.lines - 1) * extent.heightPx
     def sizeFor(lines: Int): Float =
       RichTextStyling.dropCapGlyphFontSize(
-        bodyCapHeightPx = capHeightPx(bodyFont, measurer),
+        bodyCapHeightPx = CapitalHeight.of(bodyFont, measurer),
         lineHeightPx = extent.heightPx.toFloat,
-        glyphCapHeightEm = capHeightPx(template, measurer) / ReferenceSizePx,
+        glyphCapHeightEm = CapitalHeight.of(template, measurer) / ReferenceSizePx,
         lines = lines
       )
     def styleAt(sizePx: Float): TextStyle = key.glyphTemplate.copy(fontSize = Some(sizePx))
@@ -124,19 +124,10 @@ object DropCapGlyph:
 
   private def aboveBaselinePx(font: FontSpec, text: String, measurer: TextMeasurer): Int =
     val inkTop = measurer.inkBounds(font, text).top
-    math.max(math.ceil(capHeightPx(font, measurer).toDouble), math.ceil((-inkTop).toDouble)).toInt
+    math.max(math.ceil(CapitalHeight.of(font, measurer).toDouble), math.ceil((-inkTop).toDouble)).toInt
 
   /** How far above the first line's top a letter standing on `baselinePx` reaches: its capitals, or its ink if that
     * goes higher, so every letter of a font leaves the same room.
     */
   private def riseAbove(baselinePx: Int, font: FontSpec, text: String, measurer: TextMeasurer): Int =
     (aboveBaselinePx(font, text, measurer) - baselinePx).max(0)
-
-  /** The height of a capital `H`, read off its ink rather than the font's ascent, which is taller than any letter. A
-    * font with no `H` has its ascent's usual share.
-    */
-  private def capHeightPx(font: FontSpec, measurer: TextMeasurer): Float =
-    val outline = -measurer.inkBounds(font, "H").top
-    if outline > 0.0f then outline else measurer.cellMetrics(font).ascent * FallbackCapShareOfAscent
-
-  private val FallbackCapShareOfAscent = 0.7f

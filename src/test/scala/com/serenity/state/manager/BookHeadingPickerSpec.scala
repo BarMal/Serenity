@@ -7,6 +7,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.core.EditorState
 import com.serenity.state.models.*
+import com.serenity.testkit.TestPaths
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 import com.serenity.ui.widget.Loadable
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +21,7 @@ class BookHeadingPickerSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val dir    = Path.of("/books/night")
+  private val dir    = TestPaths.absolute("books/night")
   private val first  = dir.resolve("01-arrival.md")
   private val second = dir.resolve("02-night.md")
   private val third  = dir.resolve("03-dawn.md")
@@ -91,7 +92,7 @@ class BookHeadingPickerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "list only the document when it is not one of the book's sources" in {
-    val (state, _) = editing(Path.of("/elsewhere/notes.md"), "# Notes\n", Some(book))
+    val (state, _) = editing(TestPaths.absolute("elsewhere/notes.md"), "# Notes\n", Some(book))
 
     choices(HeadingPicker.withPickerOpened(state).getOrElse(fail("expected a picker"))).map(_.label) shouldBe
       List("Notes")

@@ -114,7 +114,7 @@ final class SkiaRenderSurface(
   protected val painted     = PaintedPixels(caches.touchedPixels)
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
-  private val fontSpacing   = AtomicBoolean(false)
+  private val gridText      = GridTextScope(metrics.ascent)
   private val userClipDepth = AtomicInteger(0)
   private val pixelMover =
     SkiaPixelMover(canvas, retainedSurface, changes, phases, deviceScaleX, deviceScaleY, userClipDepth)
@@ -249,10 +249,9 @@ final class SkiaRenderSurface(
     try draw
     finally currentFontRef.set(surfaceFont)
 
-  override def withFontSpacing(draw: => Unit): Unit =
-    val before = fontSpacing.getAndSet(true)
-    try draw
-    finally fontSpacing.set(before)
+  override def withFontSpacing(draw: => Unit): Unit = gridText.spacedByFont(draw)
+
+  override def withBaseline(ascentPx: Int)(draw: => Unit): Unit = gridText.withAscent(ascentPx)(draw)
 
   override def shapesStretchesOf(text: String): Boolean =
     SkiaShapedTextCache.worthShaping(baseFontRef.get(), text)
@@ -353,13 +352,13 @@ final class SkiaRenderSurface(
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
-        if fontSpacing.get() || CellRuns.isNarrow(s) then
-          drawText(s, 0, s.length, px.toFloat, (py + metrics.ascent).toFloat)
+        if gridText.isSpacedByFont || CellRuns.isNarrow(s) then
+          drawText(s, 0, s.length, px.toFloat, (py + gridText.ascent).toFloat)
         else
           CellRuns.pieces(s).foreach { (cell, piece) =>
-            drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
+            drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + gridText.ascent).toFloat)
           }
-      drawRules(px, width, py + metrics.ascent)
+      drawRules(px, width, py + gridText.ascent)
 
   def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit =
     val px = metrics.toPixelX(x)

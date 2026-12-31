@@ -138,6 +138,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-group-previews",
       "palette-result-count",
       "palette-underline-matches",
+      "palette-section-headings",
       "settings-summon",
       "setting-ui.start_page",
       "setting-ui.panel_title_style",

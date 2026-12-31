@@ -4,18 +4,19 @@ import java.nio.file.Path
 
 import com.serenity.config.{AppConfig, StartPageStyle}
 import com.serenity.state.models.{RecentPlace, StartupPage, StartupPageContent}
+import com.serenity.testkit.TestPaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class StartPageLayoutSpec extends AnyFlatSpec with Matchers:
 
-  private val home     = Path.of("/home/reader")
+  private val home     = TestPaths.absolute("home/reader")
   private val pixels   = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 13)
   private val terminal = CellMetrics(charWidth = 1, lineHeight = 1, ascent = 0)
   private val window   = ViewportSize(120, 44)
 
   private val files   = (1 to 5).map(n => home.resolve(s"writing/chapter-$n.md")).toList
-  private val folders = List(home.resolve("writing"), home.resolve("code/tidewatch"), Path.of("/srv/notes"))
+  private val folders = List(home.resolve("writing"), home.resolve("code/tidewatch"), TestPaths.absolute("srv/notes"))
 
   private def pageOf(files: List[Path] = files, folders: List[Path] = folders): StartupPage =
     StartupPageContent.createStartPage(
@@ -53,11 +54,11 @@ class StartPageLayoutSpec extends AnyFlatSpec with Matchers:
   "A recent entry" should "be named apart from its folder, with the home folder written short" in {
     pageOf().launchActions.flatMap(_.recent).filter(_.isFolder) shouldBe List(
       RecentPlace("writing", "~", isFolder = true),
-      RecentPlace("tidewatch", "~/code", isFolder = true),
-      RecentPlace("notes", "/srv", isFolder = true)
+      RecentPlace("tidewatch", s"~${TestPaths.separator}code", isFolder = true),
+      RecentPlace("notes", TestPaths.absolute("srv").toString, isFolder = true)
     )
     pageOf().launchActions.flatMap(_.recent).find(!_.isFolder) shouldBe
-      Some(RecentPlace("chapter-1.md", "~/writing", isFolder = false))
+      Some(RecentPlace("chapter-1.md", s"~${TestPaths.separator}writing", isFolder = false))
   }
 
   "Bands" should "not overlap, and stay inside the window, in pixels and in a terminal" in

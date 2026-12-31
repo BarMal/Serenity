@@ -23,7 +23,9 @@ final case class ListChoice(
     // Laid out in label/detail/hint columns even without a hint, as every row of the command picker is.
     columns: Boolean = false,
     // The indices in `label` the query matched, underlined when shown.
-    matched: Vector[Int] = Vector.empty
+    matched: Vector[Int] = Vector.empty,
+    // The heading this choice is listed under; choices without one are listed without headings.
+    section: Option[String] = None
 )
 
 /** What a picker's choices are recomputed from each time its query changes -- see [[ListPickerSearch.refreshed]]. Data
