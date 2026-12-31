@@ -12,6 +12,12 @@ object AppConfigOps:
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
 
+    def withPaletteResultCount(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteResultCount = enabled))
+
+    def withPaletteUnderlineMatches(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteUnderlineMatches = enabled))
+
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
 
@@ -76,6 +82,9 @@ object AppConfigOps:
 
     def withPanelTitleStyle(style: PanelTitleStyle): AppConfig =
       appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(panelTitleStyle = style))
+
+    def withStartPageStyle(style: StartPageStyle): AppConfig =
+      appConfig.withInterfaceConfig(appConfig.interfaceConfig.copy(startPage = style))
 
     def withFileNamePlaces(change: FileNamePlaces => FileNamePlaces): AppConfig =
       appConfig.withInterfaceConfig(

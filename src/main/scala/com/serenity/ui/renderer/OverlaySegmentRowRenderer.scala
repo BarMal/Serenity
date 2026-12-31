@@ -1,5 +1,7 @@
 package com.serenity.ui.renderer
 
+import scala.annotation.tailrec
+
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.{TextStyle, Theme}
@@ -278,6 +280,19 @@ object OverlaySegmentRowRenderer:
     defaultBackground: RenderColor,
     font: FontSpec
   ): Unit =
+    renderCellInlineSegments(surface, x, y, width, row, theme, defaultForeground, defaultBackground, font)
+
+  private def renderCellInlineSegments(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    row: OverlayRow,
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor,
+    font: FontSpec
+  ): Unit =
     val rightEdge = x + width
     val _ = row.segments.foldLeft(x) { (cursorX, segment) =>
       val remainingWidth = math.max(0, rightEdge - cursorX)
@@ -297,6 +312,91 @@ object OverlaySegmentRowRenderer:
       val nextX = cursorX + text.length
       if nextX < rightEdge then nextX + 1 else nextX
     }
+
+  /** Each segment one measured space after the measured end of the one before, the spacing the row's own text and its
+    * measured caret have, cut by pixels at the row's right edge. A segment's background fills as many cells as it has
+    * characters, past its narrower glyphs, so each segment is clipped to its own measured width.
+    */
+  def renderMeasuredInlineSegments(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    width: Int,
+    row: OverlayRow,
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor,
+    font: FontSpec,
+    advances: MeasuredTextAdvances,
+    cellMetrics: CellMetrics,
+    rowTopPx: Int
+  ): Unit =
+    val cellPx  = cellMetrics.charWidth.toDouble
+    val rightPx = width * cellPx
+    val leftPx  = cellMetrics.toPixelX(x)
+    val spacePx = advances.advanceOf(" ", font).toDouble
+    val padPx   = spacePx / 2
+    @tailrec def paintFrom(segments: List[OverlaySegment], offsetPx: Double): Unit =
+      segments match
+        case Nil => ()
+        case segment :: rest =>
+          val text   = fittingPrefix(segment.text, rightPx - offsetPx, font, advances)
+          val textPx = advances.advanceOf(text, font).toDouble
+          if text.nonEmpty then
+            val column = math.floor(offsetPx / cellPx).toInt
+            def paint(): Unit =
+              surface.pixels.withPixelTranslation(offsetPx - column * cellPx, 0.0) {
+                renderSegmentText(
+                  surface,
+                  x + column,
+                  y,
+                  text.length,
+                  text,
+                  segment,
+                  theme,
+                  defaultForeground,
+                  defaultBackground,
+                  font
+                )
+              }
+            // The segment's box: its glyphs and half a measured space either side, so neighbouring selected
+            // segments meet and a highlight keeps a margin round its text.
+            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padPx)).toInt
+            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padPx)).toInt
+            val boxColor   = segmentBackground(segment, theme, defaultBackground)
+            def paintBox(): Unit =
+              if boxColor != defaultBackground then
+                surface.pixels.fillPixelRect(
+                  boxLeftPx,
+                  rowTopPx,
+                  boxRightPx - boxLeftPx,
+                  cellMetrics.lineHeight,
+                  boxColor
+                )
+              paint()
+            surface.panelOutlines match
+              case Some(outlines) =>
+                outlines.withPixelClip(boxLeftPx, rowTopPx, boxRightPx - boxLeftPx, cellMetrics.lineHeight)(
+                  paintBox()
+                )
+              case None => paintBox()
+          paintFrom(rest, offsetPx + textPx + spacePx)
+    if cellPx > 0 then paintFrom(row.segments, 0.0)
+
+  private def segmentBackground(segment: OverlaySegment, theme: Theme, defaultBackground: RenderColor): RenderColor =
+    segment.backgroundColor
+      .map(_.withAlpha(defaultBackground.alpha))
+      .getOrElse(
+        if segment.selected then theme.selection.background.withAlpha(defaultBackground.alpha)
+        else toneBackground(segment.tone, theme).fold(defaultBackground)(_.withAlpha(defaultBackground.alpha))
+      )
+
+  /** The longest start of `text` whose measured width fits `roomPx`. */
+  private def fittingPrefix(text: String, roomPx: Double, font: FontSpec, advances: MeasuredTextAdvances): String =
+    @tailrec def shorten(length: Int): Int =
+      if length <= 0 || advances.advanceOf(text.substring(0, length), font) <= roomPx then math.max(0, length)
+      else shorten(length - 1)
+    if roomPx <= 0 then "" else text.substring(0, shorten(text.length))
 
   def renderSegmentCell(
     surface: RenderSurface,
@@ -384,13 +484,7 @@ object OverlaySegmentRowRenderer:
     font: FontSpec
   ): Unit =
     if width > 0 then
-      val segmentBackground =
-        segment.backgroundColor
-          .map(_.withAlpha(defaultBackground.alpha))
-          .getOrElse(
-            if segment.selected then theme.selection.background.withAlpha(defaultBackground.alpha)
-            else toneBackground(segment.tone, theme).fold(defaultBackground)(_.withAlpha(defaultBackground.alpha))
-          )
+      val background = segmentBackground(segment, theme, defaultBackground)
       val segmentForeground =
         segment.foregroundColor
           .map(_.withAlpha(defaultForeground.alpha))
@@ -399,7 +493,7 @@ object OverlaySegmentRowRenderer:
             else toneForeground(segment.tone, theme).fold(defaultForeground)(_.withAlpha(defaultForeground.alpha))
           )
       surface.setForegroundColor(segmentForeground)
-      surface.setBackgroundColor(segmentBackground)
+      surface.setBackgroundColor(background)
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
         segment.inlineIconFontFamily.foreach(family => surface.text.setFont(font.inFamily(family)))
