@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import com.serenity.config.AppConfig
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, Buffer, BufferId}
+import com.serenity.state.models.{AppState, Buffer, BufferId, MenuBarState}
 import com.serenity.testkit.ActivePane
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -70,4 +70,13 @@ class ChromeLayoutMemoSpec extends AnyFlatSpec with Matchers:
 
     ActivePane.of(long, longLayout).lineNumberRect.map(_.width) should not be
       ActivePane.of(short, shortLayout).lineNumberRect.map(_.width)
+  }
+
+  it should "give the menu bar its row once Alt reveals it" in {
+    val hidden   = AppState.initial(AppConfig.default)
+    val onAlt    = hidden.copy(runtime = hidden.runtime.copy(menuBar = MenuBarState(MenuBarState.Presence.OnAlt)))
+    val revealed = onAlt.copy(runtime = onAlt.runtime.copy(menuBar = onAlt.runtime.menuBar.revealed))
+
+    layoutOf(onAlt, viewport).menuBarRect shouldBe None
+    layoutOf(revealed, viewport).menuBarRect shouldBe Some(LayoutRect(0, 0, viewport.width, 1))
   }

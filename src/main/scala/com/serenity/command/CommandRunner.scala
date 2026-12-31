@@ -42,6 +42,10 @@ final case class CommandRunner(
     statusSegments: List[StatusSegment] = Nil,
     // `ui.settings.group_previews`, refreshed with `optionSelections` in `activate`/`updateInputItems`.
     groupPreviews: Boolean = false,
+    // `ui.palette.result_count`, refreshed alongside `groupPreviews`.
+    resultCount: Boolean = false,
+    // `ui.palette.underline_matches`, refreshed alongside `groupPreviews`.
+    underlineMatches: Boolean = false,
     // `ui.list_rows` resolved against the density, refreshed alongside `groupPreviews`.
     listRowShape: ListRowShape = ListRowShape.TwoLine,
     context: CommandRunnerContext = CommandRunnerContext.empty,
