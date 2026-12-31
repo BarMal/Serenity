@@ -115,7 +115,7 @@ private[perf] object ProseTypingBenchmarks:
         BenchmarkIterationCounts.Reducer,
         verify,
         () => typed(state),
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 12000, batch = 64))
       )
     )
 
@@ -135,7 +135,7 @@ private[perf] object ProseTypingBenchmarks:
         BenchmarkIterationCounts.Reducer,
         verify,
         run,
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 400, batch = 4))
       )
     )
 
@@ -157,7 +157,7 @@ private[perf] object ProseTypingBenchmarks:
         BenchmarkIterationCounts.Reducer,
         verify,
         run,
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 80000, batch = 512))
       )
     )
 
@@ -178,7 +178,7 @@ private[perf] object ProseTypingBenchmarks:
         BenchmarkIterationCounts.Reducer,
         verify,
         () => state.updateAndGet(entered),
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 150))
       )
     )
 

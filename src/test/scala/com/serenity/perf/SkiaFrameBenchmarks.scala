@@ -153,7 +153,7 @@ private[perf] object SkiaFrameBenchmarks:
           BenchmarkIterationCounts.RandomTyping,
           () => assert(hasPixels(typeAndShow()), "typing a letter drew nothing"),
           () => typeAndShow(),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 150))
         )
       )
     )

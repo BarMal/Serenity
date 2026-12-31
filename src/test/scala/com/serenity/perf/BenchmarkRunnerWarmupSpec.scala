@@ -39,6 +39,82 @@ class BenchmarkRunnerWarmupSpec extends AnyFlatSpec with Matchers:
     session.budget.spentNanos shouldBe 0L
   }
 
+  /** Which calls, counted from the first, a row's samples covered: what it timed, when each call grows its text. */
+  private def timedCalls(callNanos: Long): List[Int] =
+    val calls = new java.util.concurrent.atomic.AtomicInteger
+    val row = BenchmarkRunner.Benchmark(
+      "laptop.test.grows",
+      2,
+      3,
+      () => (),
+      () =>
+        val started = System.nanoTime()
+        val _       = Iterator.continually(System.nanoTime()).find(_ - started >= callNanos)
+        calls.incrementAndGet()
+      ,
+      growing = Some(BenchmarkRunner.Growing(warmups = 10, batch = 2))
+    )
+    val result = BenchmarkRunner.runBenchmark(row, WarmupExtension.Session.sized(quick, rows = 1))
+    List(result.warmupInvocations, result.batch, result.iterations, calls.get)
+
+  "A benchmark whose calls grow what it measures" should "time the same calls however fast they are" in {
+    val slow = timedCalls(callNanos = 3_000_000L)
+    val fast = timedCalls(callNanos = 0L)
+
+    slow shouldBe fast
+    // Ten to warm up, three samples of two to time, and three of two more to count what they allocate.
+    fast shouldBe List(10, 2, 3, 22)
+  }
+
+  /** Rows named after an edit that leave the text as they found it: they undo what they type, or draw two fixed states
+    * in turn.
+    */
+  private val leavesTextAsItWas = Set(
+    "command_runner.palette.keystroke",
+    "command_runner.settings.keystroke",
+    "find_replace.large_query_keystroke",
+    "laptop.damage.typing_transition",
+    "laptop.input.state_manager.type_and_delete",
+    "laptop.input.state_manager.typewriter_keystroke",
+    "laptop.render.line_number_divider_hairline.typing_frame_2x.skia_raster",
+    "laptop.render.line_number_divider_none.typing_frame_2x.skia_raster",
+    "laptop.render.line_number_divider_stripe.typing_frame_2x.skia_raster",
+    "laptop.render.minimal_panel_floating.typing_frame_2x.skia_raster",
+    "laptop.render.minimal_panel_flush.typing_frame_2x.skia_raster",
+    "laptop.render.pinned_panel.typing_frame_2x.skia_raster",
+    "laptop.render.typing_frame_2x.chapter_ghosts.skia_raster",
+    "laptop.render.typing_frame_2x.diagnostics_gutter_cells.skia_raster",
+    "laptop.render.typing_frame_2x.diagnostics_gutter_measured.skia_raster",
+    "laptop.render.typing_frame_2x.ereader_railed.skia_raster",
+    "laptop.render.typing_frame_2x.ereader_railed_fresh_text.skia_raster",
+    "laptop.render.typing_frame_2x.ereader_railed_ghosts.skia_raster",
+    "laptop.render.typing_frame_2x.spell_marks_every_word.skia_raster",
+    "laptop.render.typing_frame_floating_2x.skia_raster",
+    "novel.outline.after_edit",
+    "novel.typing_frame_2x.mid_chapter_page.skia_raster",
+    "outline.section_words.after_edit.novel_120k",
+    "panes.split1.typing_frame.skia_raster",
+    "panes.split2.typing_frame.skia_raster",
+    "panes.split4.typing_frame.skia_raster",
+    "readout.typing_frame_2x.skia_raster",
+    "readout_off.typing_frame_2x.skia_raster",
+    "skia.compare.skia_raster.bundled_ligature_font.typing_frame_2x",
+    "skia.compare.skia_raster.system_monospace.typing_frame_2x",
+    "skia.laptop.render.typing_frame_2x",
+    "tui.flush.typing_frame.200x60",
+    "tui.frame.typing.200x60"
+  )
+
+  "Every row named after an edit" should "say that it grows its text, or be known to leave it as it was" in {
+    val edits = PerformanceBenchmarks
+      .declared(row => row.name -> row.growing.isDefined)
+      .filter((name, _) =>
+        List("typing", "type_", "keystroke", "two_runtimes", "_enter", "after_edit").exists(name.contains)
+      )
+
+    edits.collect { case (name, false) => name }.toSet shouldBe leavesTextAsItWas
+  }
+
   "runMatching" should "not extend anything unless it is given a session" in {
     val calls = new java.util.concurrent.atomic.AtomicInteger
     val _     = BenchmarkRunner.runMatching(Nil, List(benchmark("plain", false, calls)))

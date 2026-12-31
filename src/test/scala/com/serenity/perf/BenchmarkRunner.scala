@@ -84,6 +84,12 @@ object BenchmarkRunner:
   /** What a benchmark verifies and times. */
   final private[perf] case class Body(verify: () => Unit, run: () => Any)
 
+  /** How a benchmark is run when its every call changes what the next one measures, as typing without deleting does.
+    * Which calls are timed must not depend on how fast they are, or a faster build times a longer document: so their
+    * number is fixed, `warmups` before the first sample and `batch` in each.
+    */
+  final private[perf] case class Growing(warmups: Int, batch: Int = 1)
+
   /** `prepare` builds whatever `verify` and `run` measure; see [[Benchmark.sharing]]. A benchmark made without one is
     * built where it is declared. `strict`, when there is one, is the body the runner times instead of `verify` and
     * `run`, which then only stand in for it; see [[Benchmark.lazily]].
@@ -101,8 +107,12 @@ object BenchmarkRunner:
       strict: Option[() => Body] = None,
       allThreads: Boolean = false,
       freshFixture: Option[() => Unit] = None,
-      releaseFixture: Option[() => Unit] = None
+      releaseFixture: Option[() => Unit] = None,
+      growing: Option[Growing] = None
   ):
+
+    /** Whether more samples than `iterations` would change what the median measures. */
+    def hasFixedSamples: Boolean = fixedSampleCount || growing.isDefined
 
     /** Builds the next call's own fixture, for a benchmark made by [[Benchmark.fresh]]; nothing for any other. */
     def prepareCall(): Unit = freshFixture.foreach(_())
@@ -237,8 +247,7 @@ object BenchmarkRunner:
   /** A benchmark of a few milliseconds per sample finishes its 8 to 60 samples inside 20 to 200 ms, so one stall that
     * long -- a GC pause, a noisy neighbour on a shared runner -- moves every sample and with them the median. Sampling
     * on past the configured count until the samples span this window lets the median ride out a stall shorter than half
-    * of it. A benchmark that types without deleting opts out with `fixedSampleCount`: each extra sample would grow its
-    * document and so change what the median measures.
+    * of it. A benchmark whose calls change what later ones measure opts out ([[Growing]], or `fixedSampleCount`).
     */
   private[perf] val MinSamplingWindowNanos = 400_000_000L
   private[perf] val MaxSamples             = 1_000
@@ -275,6 +284,16 @@ object BenchmarkRunner:
     */
   private def repeat(times: Int, run: () => Any): Long =
     (0 until times).foldLeft(0L)((acc, _) => acc + System.identityHashCode(run()))
+
+  /** Warms `benchmark` up for as long as its code takes to settle, and finds a batch long enough to time. */
+  private def warmedByTime(benchmark: Benchmark, warmup: WarmupExtension.Session): (Int, Int) =
+    val (invocations, observed) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
+    sink.addAndGet(observed)
+    sink.addAndGet(warmup.extend(benchmark.name, benchmark.run, invocations, benchmark.fixedSampleCount))
+    if benchmark.settleJit || BenchmarkIterationCounts.JitSettled.contains(benchmark.name) then
+      sink.addAndGet(settle(benchmark.run, System.nanoTime() + MaxSettleNanos, Vector.empty, 0L))
+    val batch = if benchmark.freshFixture.isDefined then 1 else calibrate(benchmark.run, 1).max(benchmark.minBatch)
+    (invocations, batch)
 
   @annotation.tailrec
   private def warmUp(benchmark: Benchmark, deadline: Long, done: Int, acc: Long): (Int, Long) =
@@ -323,7 +342,7 @@ object BenchmarkRunner:
   private def sample(benchmark: Benchmark, batch: Int): Vector[Double] =
     @annotation.tailrec
     def loop(collected: Vector[Double], elapsedNanos: Long, observed: Long): (Vector[Double], Long) =
-      if enoughSamples(collected.length, benchmark.iterations, elapsedNanos, !benchmark.fixedSampleCount) then
+      if enoughSamples(collected.length, benchmark.iterations, elapsedNanos, !benchmark.hasFixedSamples) then
         (collected, observed)
       else
         benchmark.prepareCall()
@@ -392,12 +411,11 @@ object BenchmarkRunner:
     benchmark.prepareCall()
     benchmark.verify()
     benchmark.finishCall()
-    val (warmupInvocations, warmupAcc) = warmUp(benchmark, System.nanoTime() + WarmupBudgetNanos, 0, 0L)
-    sink.addAndGet(warmupAcc)
-    sink.addAndGet(warmup.extend(benchmark.name, benchmark.run, warmupInvocations, benchmark.fixedSampleCount))
-    if benchmark.settleJit || BenchmarkIterationCounts.JitSettled.contains(benchmark.name) then
-      sink.addAndGet(settle(benchmark.run, System.nanoTime() + MaxSettleNanos, Vector.empty, 0L))
-    val batch   = if benchmark.freshFixture.isDefined then 1 else calibrate(benchmark.run, 1).max(benchmark.minBatch)
+    val (warmupInvocations, batch) =
+      benchmark.growing.fold(warmedByTime(benchmark, warmup)) { growing =>
+        sink.addAndGet(repeat(growing.warmups, benchmark.run))
+        (growing.warmups, growing.batch)
+      }
     val samples = sample(benchmark, batch)
     val tracked = tracksAllocation(benchmark.name)
     val allocationPasses =

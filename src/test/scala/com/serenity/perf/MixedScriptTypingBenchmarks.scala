@@ -102,7 +102,7 @@ private[perf] object MixedScriptTypingBenchmarks:
             assert(current.persisted.buffers != before.persisted.buffers, "typing a letter changed nothing")
           ,
           () => typeAndShow(),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 40))
         )
       )
     )

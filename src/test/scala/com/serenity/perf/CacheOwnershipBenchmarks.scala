@@ -92,7 +92,7 @@ private[perf] object CacheOwnershipBenchmarks:
           () =>
             assert(caretCell(withLookup.updateAndGet(typed(letters.next(), _))).nonEmpty, "edited caret has no cell"),
           () => caretCell(withLookup.updateAndGet(typed(letters.next(), _))),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 1500, batch = 32))
         ),
         BenchmarkRunner.Benchmark(
           "layout.anchor_wrap.after_edit.reduce_only",
@@ -100,7 +100,7 @@ private[perf] object CacheOwnershipBenchmarks:
           Iterations,
           () => assert(reduceOnly.updateAndGet(typed(letters.next(), _)) ne unchanged, "typing changed nothing"),
           () => reduceOnly.updateAndGet(typed(letters.next(), _)),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 100000, batch = 512))
         )
       )
     )
@@ -226,7 +226,7 @@ private[perf] object CacheOwnershipBenchmarks:
           )
         ,
         () => keystroke(),
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 200, batch = 2))
       )
     )
 

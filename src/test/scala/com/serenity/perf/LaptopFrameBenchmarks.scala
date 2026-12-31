@@ -289,7 +289,7 @@ private[perf] object LaptopFrameBenchmarks:
             )
           ,
           () => stateManager.applyEvent(InsertChar(typedLetters.next())).unsafeRunSync(),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 400, batch = 4))
         ),
         BenchmarkRunner.Benchmark(
           "laptop.input.state_manager.page_down_up",
@@ -350,7 +350,7 @@ private[perf] object LaptopFrameBenchmarks:
           assert(length == before.map(_ + 1) && cursorOnScreen, s"typing did not grow the document: $before -> $length")
         ,
         () => stateManager.applyEvent(InsertChar(letters.next())).unsafeRunSync(),
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 400, batch = 4))
       )
     )
 

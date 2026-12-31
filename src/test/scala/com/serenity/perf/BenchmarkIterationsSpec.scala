@@ -87,7 +87,7 @@ class BenchmarkIterationsSpec extends AnyFlatSpec with Matchers with ReleasesSta
     val growers = LaptopFrameBenchmarks.typingBenchmarks ++
       LaptopFrameBenchmarks.inputBenchmarks.filter(_.name == "laptop.input.state_manager.continuous_typing")
     growers should have size 3
-    all(growers.map(_.fixedSampleCount)) shouldBe true
+    all(growers.map(_.hasFixedSamples)) shouldBe true
   }
 
   "the chosen iteration counts" should "actually be larger than the previous, false-positive-prone counts" in {

@@ -205,6 +205,16 @@ Every `text.boundary.*` and `text.counts.*` row has allocation columns. Three co
 
 The run-to-run spread on the sub-millisecond boundary rows is up to about 12%, so a change on them needs the ABBA protocol below, not a single before/after pair.
 
+### Rows whose text grows
+
+A row that types without deleting measures a longer document with every call. Its warm-up used to last 500 ms and its
+batch was chosen by time, so a faster build or machine timed a different stretch of the text:
+`novel.typing.mid_chapter` cost about 650 KB a key up to its 200th and 240 KB after, and a launch reported one or the
+other. Such a row now declares `Growing(warmups, batch)`, and every launch times the same calls. The numbers are about
+what the 4-core container reached in 500 ms. `BenchmarkRunnerWarmupSpec` fails for a row named after an edit that neither
+declares it nor is listed as leaving its text as it was. Figures of these rows from before the change are not comparable
+with later ones.
+
 ## Warm-up extension -- issue #2443
 
 **Problem.** A benchmark's p50 depends on how far the JIT had got when it was timed. `render.cell_grid.frame_emoji_clusters` took about 1.4 ms in one JVM and 3 to 7 ms in the next, because the 500 ms warm-up covers only the first 50 to 90 calls of a frame that takes about 3000 calls to settle. 55 of 140 rows differed by more than 1.5x between three full runs of one commit.
