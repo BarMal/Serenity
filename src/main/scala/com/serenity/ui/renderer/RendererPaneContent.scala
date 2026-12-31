@@ -43,6 +43,7 @@ object RendererPaneContent:
               pane,
               paneLayout,
               SharedSides.of(paneId, renderPlan.paneLayouts),
+              SharedSides.abutsPaneAbove(paneId, renderPlan.paneLayouts),
               state,
               context,
               renderPlan.snapshots.get(paneId),
@@ -112,6 +113,7 @@ object RendererPaneContent:
     pane: EditorPane,
     paneLayout: EditorPaneLayout,
     shared: SharedSides,
+    paneAbove: Boolean,
     state: AppState,
     context: RenderContext,
     preparedSnapshot: Option[TextLayoutSnapshot],
@@ -134,7 +136,7 @@ object RendererPaneContent:
 
     val contentRect = paneLayout.contentRect
 
-    withinColumns(contentRect, shared, context) {
+    withinColumns(contentRect, shared, paneAbove, context) {
       val bufferSnapshot =
         preparedSnapshot.orElse(buffer.map(RendererPaneSetup.snapshotForBuffer(_, contentRect, state, context)))
       // Multi-column e-reader layout (issue #1338, Phase 2 / slice 1): a column-mode pane paints each column's own
@@ -310,13 +312,11 @@ object RendererPaneContent:
                 screenX < rect.right
             then
               val lineTheme = state.persisted.theme
-              // `Pending` renders as `Some(Nil)`, not `None` -- a request still in flight (or one not yet sent) must
-              // not flash the muted "unavailable" style a confirmed `Unavailable` gets; it renders exactly like a
-              // connected document whose visible lines just don't have tokens yet.
-              val lineSemanticTokens = annotations.semanticTokensAvailability match
-                case SemanticTokensAvailability.Available(tokens) => Some(tokens.onLine(visualLine.bufferLine))
-                case SemanticTokensAvailability.Pending           => Some(Nil)
-                case SemanticTokensAvailability.Unavailable       => None
+              val lineSemanticTokens = MissingHighlighting.lineTokens(
+                annotations.semanticTokensAvailability,
+                visualLine.bufferLine,
+                state.persisted.config.languageToolsConfig.unhighlightedCode
+              )
               val styledSegments = RendererLineSegments.forLine(
                 visualLine,
                 lineTheme,

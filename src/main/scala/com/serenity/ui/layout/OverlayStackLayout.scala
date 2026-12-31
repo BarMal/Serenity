@@ -1,5 +1,6 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.CornerPosition
 import com.serenity.state.models.*
 
@@ -348,6 +349,62 @@ object OverlayStackLayout:
         val x      = math.max(0, math.min(column, viewport.width - width))
         id -> LayoutRect(x, top, width, math.min(height, window.height))
     }
+
+  /** Each open submenu beside the row that opened it, in the order the chain opened them, so every parent is placed
+    * before its child: to the parent's right, or to its left where the window ends first, its first row level with that
+    * row, and moved up where it would leave the window. `placed` holds the rects already given to other surfaces.
+    */
+  private[layout] def calculateBesideRowOverlays(
+    state: AppState,
+    viewport: ViewportSize,
+    placed: List[(SurfaceId, LayoutRect)]
+  ): List[(SurfaceId, LayoutRect)] =
+    val chain = ContextMenuChain.of(state)
+    chain
+      .zip(chain.drop(1))
+      .foldLeft((placed.toMap, List.empty[(SurfaceId, LayoutRect)])) {
+        case ((known, beside), ((parent, parentMenu), (surface, menu))) =>
+          surface.presentation match
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) =>
+              val rect = for
+                parentRect <- known.get(parent.id)
+                rowTop     <- itemTop(parentMenu, parentRect, row, state)
+              yield besideRow(surface.content, menu, parentRect, rowTop, viewport, state)
+              rect.fold((known, beside))(r => (known + (surface.id -> r), beside :+ (surface.id -> r)))
+            case _ => (known, beside)
+      }
+      ._2
+
+  private def besideRow(
+    content: SurfaceContent,
+    menu: ContextMenu,
+    parent: LayoutRect,
+    rowTop: Double,
+    viewport: ViewportSize,
+    state: AppState
+  ): LayoutRect =
+    val window = LayoutRect(0, 0, viewport.width, viewport.height)
+    val width  = math.max(1, FloatingSurfaceSizing.width(content, state, window))
+    val height =
+      math.min(math.max(1, FloatingSurfaceSizing.height(content, width, window.height, state)), window.height)
+    val right          = parent.x + parent.width
+    val x              = if right + width <= viewport.width then right else math.max(0, parent.x - width)
+    val firstRowOffset = itemTop(menu, LayoutRect(0, 0, width, height), 0, state).fold(0)(_.toInt)
+    val y              = math.max(0, math.min(rowTop.toInt - firstRowOffset, viewport.height - height))
+    LayoutRect(x, y, width, height)
+
+  private def itemTop(menu: ContextMenu, rect: LayoutRect, row: Int, state: AppState): Option[Double] =
+    val content = SurfaceContent.ContextMenu(menu)
+    ContextMenuSurfaceComposition
+      .forMenu(
+        menu,
+        rect,
+        state.persisted.config.effectiveCommandRunnerItemGapRows,
+        SurfaceFrameLayout.itemTargetRowsFor(content, state)
+      )
+      .paintBoxes
+      .find(_.focusId.contains(ContextMenuSurfaceComposition.itemFocusId(row)))
+      .map(_.rect.y)
 
   /** Lays out every panel assigned to one screen corner as a vertical list (issue #1310, mode 3), stacking from the
     * corner outward -- the first slot sits closest to the corner itself. Unlike `stackBelowCursorSurfaces`, which

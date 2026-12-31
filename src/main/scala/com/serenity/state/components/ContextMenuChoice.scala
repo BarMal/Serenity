@@ -22,6 +22,10 @@ object ContextMenuChoice:
       case _                              => None
 
   /** The enabled item nearest `from` going `step` (1 or -1), wrapping, or `from` itself when none is. */
+  /** The enabled item whose underlined letter is `char`, in either case. */
+  def lettered(menu: ContextMenu, char: Char): Option[ContextMenuItem] =
+    menu.items.find(item => item.enabled && item.mnemonic.flatMap(item.label.lift).exists(_.toLower == char.toLower))
+
   def nearestEnabled(menu: ContextMenu, from: Int, step: Int): Int =
     val count = menu.items.size
     (0 until count).iterator

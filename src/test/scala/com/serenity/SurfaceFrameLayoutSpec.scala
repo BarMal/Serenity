@@ -40,12 +40,27 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
     val toolbar = SurfaceContent.ContextualToolbar(ContextualToolbarState())
 
     List(menu, toolbar).foreach { content =>
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Compact, ListRows.Auto) shouldBe 1
-      SurfaceFrameLayout.itemTargetRowsFor(content, InterfaceDensity.Spacious, ListRows.Auto) shouldBe 2
+      SurfaceFrameLayout.itemTargetRowsFor(
+        content,
+        InterfaceDensity.Compact,
+        ListRows.Auto,
+        cellGrid = false
+      ) shouldBe 1
+      SurfaceFrameLayout.itemTargetRowsFor(
+        content,
+        InterfaceDensity.Spacious,
+        ListRows.Auto,
+        cellGrid = false
+      ) shouldBe 2
     }
-    SurfaceFrameLayout.itemTargetRowsFor(toolbar, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 2
+    SurfaceFrameLayout.itemTargetRowsFor(
+      toolbar,
+      InterfaceDensity.Comfortable,
+      ListRows.Auto,
+      cellGrid = false
+    ) shouldBe 2
     // #2389 (owner decision): a context menu item is its own one-row target at Comfortable.
-    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable, ListRows.Auto) shouldBe 1
+    SurfaceFrameLayout.itemTargetRowsFor(menu, InterfaceDensity.Comfortable, ListRows.Auto, cellGrid = false) shouldBe 1
   }
 
   it should "calculate visible item rows after header, footer, and reserved detail rows" in {
@@ -324,4 +339,22 @@ class SurfaceFrameLayoutSpec extends AnyFlatSpec with Matchers:
       .collect { case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), _) => index } shouldBe List(0, 1, 2)
     geometry.itemRects.map(_.y) shouldBe List(20.0, 50.0, 80.0)
     geometry.itemIndexAt(10, 105) shouldBe None
+  }
+
+  "A header gap" should "take a whole row of the budget after the header, so items start two rows down" in {
+    def items(headerGap: Boolean) = SurfaceFrameLayout
+      .contentRowSlotsFor(
+        LayoutRect(0, 0, 40, 10),
+        itemCount = 20,
+        hasHeader = true,
+        hasFooter = false,
+        hasKeyHint = true,
+        headerGap = headerGap
+      )
+      .collect { case SurfaceContentRowSlot(SurfaceContentRowKind.Item(_), y) => y }
+
+    items(headerGap = true).headOption shouldBe Some(2)
+    items(headerGap = true).size shouldBe items(headerGap = false).size - 1
+    SurfaceFrameLayout.contentChromeRows(hasHeader = true, hasFooter = false, headerGap = true) shouldBe 2
+    SurfaceFrameLayout.contentChromeRows(hasHeader = false, hasFooter = false, headerGap = true) shouldBe 0
   }

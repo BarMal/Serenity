@@ -72,6 +72,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     */
   private val mutated: AppConfig = AppConfig.default
     .withSyntaxHighlighting(true)
+    .withUnhighlightedCode(UnhighlightedCode.Muted)
     .withSmartPunctuation(true)
     .withLargeFilePolicy(LargeFilePolicy(warnAboveChars = 1234, toolingOffAboveChars = 5678, optimizations = false))
     .withIndentation(IndentationSettings(tabSize = 2, insertSpaces = false))
@@ -145,10 +146,13 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withUiElementGap(Some(2.0))
     .withUiOutlineThicknessPx(3)
     .withUiCornerRadiusPx(20)
-    .withDockedCornerStyle(DockedCornerStyle.Floating)
+    .withDockedCornerStyle(DockedCornerStyle.Flush)
     .withPaneHeaderCorners(PaneHeaderCorners.Square)
     .withPaneHeaderStyle(PaneHeaderStyle.Filled)
+    .withPanelTitleStyle(PanelTitleStyle.Plain)
+    .withStartPageStyle(StartPageStyle.Plain)
     .withListRows(ListRows.OneLine)
+    .withFileNamePlaces(_ => FileNamePlaces(paneHeader = false, tab = false, windowTitle = false))
     .withReadoutEnabled(true)
     .withReadoutRestMillis(900L)
     .withFileDialogMode(FileDialogMode.Swing)
@@ -162,6 +166,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withMinimumPaneWidth(24)
     .withWindowChromeMode(WindowChromeMode.Native)
     .withMenuBarMode(MenuBarMode.Visible)
+    .withMenuLetterUnderline(MenuLetterUnderline.Always)
     .withSummon(
       SummonConfig(
         modifiers = Set(Modifier.Ctrl, Modifier.Alt),

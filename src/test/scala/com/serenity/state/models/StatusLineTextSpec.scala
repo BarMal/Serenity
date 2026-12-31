@@ -43,6 +43,55 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
     StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe Some("7 / 10 words (70%)")
   }
 
+  private def inBook(text: String, bookGoal: Option[Int], wordGoal: Option[Int]): AppState =
+    val folder  = java.nio.file.Path.of("/books/night")
+    val chapter = Buffer.fromString(bufferId, text)
+    val named   = chapter.copy(document = chapter.document.copy(filePath = Some(folder.resolve("01.md"))))
+    val book = BookOutline(
+      folder,
+      Vector(
+        BookSource(folder.resolve("01.md"), None, Right(Nil), words = Some(0)),
+        BookSource(folder.resolve("02.md"), None, Right(Nil), words = Some(84207))
+      ),
+      goal = bookGoal
+    )
+    val base = AppState.initial.copy(
+      persisted = AppState.initial.persisted.copy(buffers = Map(bufferId -> named)),
+      runtime = AppState.initial.runtime.copy(bookOutline = Some(book))
+    )
+    base.copy(persisted = base.persisted.copy(config = base.persisted.config.withWordGoal(wordGoal)))
+
+  it should "show the whole book's progress toward the book's goal in one of its sources" in {
+    val state = inBook("one two three", bookGoal = Some(120000), wordGoal = Some(10))
+
+    StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe Some("84,210 / 120,000 words (70%)")
+  }
+
+  it should "hold the book to the configured goal when the book sets none" in {
+    val state = inBook("one two three", bookGoal = None, wordGoal = Some(100000))
+
+    StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe Some("84,210 / 100,000 words (84%)")
+  }
+
+  it should "give the book's count when no goal is set anywhere" in {
+    val state = inBook("one two three", bookGoal = None, wordGoal = None)
+
+    StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe Some("84,210 words in the book, no goal set")
+  }
+
+  it should "say how many of the book's files it could not count" in {
+    val base = inBook("one two three", bookGoal = Some(120000), wordGoal = None)
+    val book = base.runtime.bookOutline.map(outline =>
+      outline.copy(sources =
+        outline.sources :+ BookSource(java.nio.file.Path.of("/books/night/03.md"), None, Left(BookSource.TooLarge))
+      )
+    )
+    val state = base.copy(runtime = base.runtime.copy(bookOutline = book))
+
+    StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe
+      Some("84,210 / 120,000 words (70%), 1 file not counted")
+  }
+
   "Language" should "show the work its language server reports as running" in {
     val scalaBuffer = Buffer.fromString(bufferId, "object A")
     val withLanguage =
@@ -96,4 +145,38 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
 
   it should "read the line the cursor is on" in {
     positionAt("one\n\u4f60\u597d", 1, 1) shouldBe Some("Line 2, Col 3")
+  }
+
+  private def codeWithNoServer(language: LanguageId, highlighting: Boolean, tasks: List[LspProgressTask]): AppState =
+    val plain   = Buffer.fromString(bufferId, "object A")
+    val buffer  = plain.copy(document = plain.document.copy(language = Some(language)))
+    val initial = AppState.initial
+    val config  = initial.persisted.config.withSyntaxHighlighting(highlighting)
+    val opened  = initial.copy(persisted = initial.persisted.copy(buffers = Map(bufferId -> buffer), config = config))
+    val uri     = opened.runtime.bufferIndexMemos.uriFor(buffer)
+    val services = LanguageServiceState(
+      semanticTokensState = SemanticTokensState(unavailableUris = Set(uri)),
+      progress = Map(language -> tasks)
+    )
+    opened.copy(runtime = opened.runtime.copy(languageService = services))
+
+  private def languageOf(state: AppState): Option[String] =
+    StatusLineText.render(state, List(StatusSegment.Language))
+
+  it should "say when highlighting is on but no server colours the language" in {
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = true, Nil)) shouldBe Some("Scala (no highlighting)")
+  }
+
+  it should "show the server's work rather than the missing highlighting while it reports any" in {
+    val indexing = LspProgressTask("index", "Indexing", None, Some(40))
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = true, List(indexing))) shouldBe
+      Some("Scala (Indexing 40%)")
+  }
+
+  it should "name the language alone when highlighting is off" in {
+    languageOf(codeWithNoServer(LanguageId.Scala, highlighting = false, Nil)) shouldBe Some("Scala")
+  }
+
+  it should "name Markdown alone, which the editor colours itself" in {
+    languageOf(codeWithNoServer(LanguageId.Markdown, highlighting = true, Nil)) shouldBe Some("Markdown")
   }

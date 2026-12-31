@@ -129,8 +129,11 @@ given Decoder[RenderDamageGranularity] =
 given Encoder[InterfaceDensity] = configKeyEncoder(_.configKey)
 given Decoder[InterfaceDensity] = configKeyDecoder("InterfaceDensity", InterfaceDensity.values, _.configKey)
 
-given Encoder[MenuBarMode]       = configKeyEncoder(_.configKey)
-given Decoder[MenuBarMode]       = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
+given Encoder[MenuBarMode]         = configKeyEncoder(_.configKey)
+given Decoder[MenuBarMode]         = configKeyDecoder("MenuBarMode", MenuBarMode.values, _.configKey)
+given Encoder[MenuLetterUnderline] = configKeyEncoder(_.configKey)
+given Decoder[MenuLetterUnderline] =
+  configKeyDecoder("MenuLetterUnderline", MenuLetterUnderline.values, _.configKey)
 given Encoder[UiLayout]          = configKeyEncoder(_.configKey)
 given Decoder[UiLayout]          = configKeyDecoder("UiLayout", UiLayout.values, _.configKey)
 given Encoder[TabStripMode]      = configKeyEncoder(_.configKey)
@@ -139,6 +142,10 @@ given Encoder[FileDialogMode]    = configKeyEncoder(_.configKey)
 given Decoder[FileDialogMode]    = configKeyDecoder("FileDialogMode", FileDialogMode.values, _.configKey)
 given Encoder[DockedCornerStyle] = configKeyEncoder(_.configKey)
 given Decoder[DockedCornerStyle] = configKeyDecoder("DockedCornerStyle", DockedCornerStyle.values, _.configKey)
+given Encoder[PanelTitleStyle]   = configKeyEncoder(_.configKey)
+given Decoder[PanelTitleStyle]   = configKeyDecoder("PanelTitleStyle", PanelTitleStyle.values, _.configKey)
+given Encoder[StartPageStyle]    = configKeyEncoder(_.configKey)
+given Decoder[StartPageStyle]    = configKeyDecoder("StartPageStyle", StartPageStyle.values, _.configKey)
 given Encoder[PaneHeaderStyle]   = configKeyEncoder(_.configKey)
 given Decoder[PaneHeaderStyle]   = configKeyDecoder("PaneHeaderStyle", PaneHeaderStyle.values, _.configKey)
 
@@ -161,6 +168,8 @@ given Encoder[DocumentConfig]  = deriveEncoder
 given Decoder[DocumentConfig]  = deriveDecoder
 given Encoder[ReadoutConfig]   = deriveEncoder
 given Decoder[ReadoutConfig]   = deriveDecoder
+given Encoder[FileNamePlaces]  = deriveEncoder
+given Decoder[FileNamePlaces]  = deriveDecoder
 given Encoder[InterfaceConfig] = deriveEncoder
 given Decoder[InterfaceConfig] = deriveDecoder
 

@@ -64,7 +64,8 @@ private[spellcheck] object ParagraphSpellCheck:
       lastEdited,
       base.regionChanges,
       lineShift,
-      dictionary
+      dictionary,
+      SpellChecker.remembering(SpellChecker.accepts(_, dictionary))
     )
     val resumedOld = window.line - lineShift
     val fresh      = window.words.reverse
@@ -95,7 +96,8 @@ private[spellcheck] object ParagraphSpellCheck:
     lastEdited: Int,
     oldChanges: Vector[ProseRegionChange],
     lineShift: Int,
-    dictionary: DictionaryContext
+    dictionary: DictionaryContext,
+    accepted: String => Boolean
   ): Reading =
     val resumes =
       reading.line > lastEdited && reading.region == regionOpeningAt(oldChanges, reading.line - lineShift)
@@ -103,7 +105,7 @@ private[spellcheck] object ParagraphSpellCheck:
     else
       val text          = lines.next()
       val (next, words) = ProseTokenizer.step(reading.region, text, reading.line)
-      val found         = SpellChecker.lineDiagnostics(ProseLine(reading.line, text, words), dictionary)
+      val found         = SpellChecker.lineDiagnostics(ProseLine(reading.line, text, words), dictionary, accepted)
       val read = Reading(
         reading.line + 1,
         next,
@@ -111,7 +113,7 @@ private[spellcheck] object ParagraphSpellCheck:
         else reading.changes :+ ProseRegionChange(reading.line, next),
         found.reverse ::: reading.words
       )
-      reread(lines, read, lastEdited, oldChanges, lineShift, dictionary)
+      reread(lines, read, lastEdited, oldChanges, lineShift, dictionary, accepted)
 
   /** The region `line` opens in: the one the last change before it left behind. */
   private def regionOpeningAt(changes: Vector[ProseRegionChange], line: Int): ProseRegion =

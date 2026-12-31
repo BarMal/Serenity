@@ -2,7 +2,9 @@ package com.serenity
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.keystroke.events.{MenuBarAltTapped, ResizeEvent}
+import com.serenity.keystroke.events.{Event, MenuBarAltTapped, ResizeEvent, UnhandledEvent}
+import com.serenity.keystroke.translators.PeekOverlayTranslator
+import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManager
 import com.serenity.state.models.{AppState, MenuBarState, SurfaceContent}
@@ -23,7 +25,9 @@ class StateManagerMenuBarAltTapSpec extends AnyFlatSpec with Matchers with Relea
 
   private val hiddenBar = MenuBarState(MenuBarState.Presence.OnAlt, titles = List("File", "Edit"))
 
-  private def afterTaps(count: Int): AppState =
+  private def afterTaps(count: Int): AppState = after(List.fill(count)(MenuBarAltTapped))
+
+  private def after(events: List[Event]): AppState =
     (for
       stateManager <- acquire(
         StateManager(
@@ -34,7 +38,7 @@ class StateManagerMenuBarAltTapSpec extends AnyFlatSpec with Matchers with Relea
       )
       _     <- stateManager.applyEvent(ResizeEvent(ViewportSize(100, 30)))
       _     <- stateManager.updateStateValidated(state => state.copy(runtime = state.runtime.copy(menuBar = hiddenBar)))
-      _     <- List.fill(count)(stateManager.applyEvent(MenuBarAltTapped)).foldLeft(IO.unit)(_ >> _)
+      _     <- events.map(stateManager.applyEvent).foldLeft(IO.unit)(_ >> _)
       state <- stateManager.getCurrentState
     yield state).unsafeRunSync()
 
@@ -49,4 +53,10 @@ class StateManagerMenuBarAltTapSpec extends AnyFlatSpec with Matchers with Relea
     val after = afterTaps(2)
     after.runtime.menuBar.shown shouldBe false
     after.contextMenuSurface shouldBe None
+  }
+
+  "Alt and E, which the keymap leaves to the menus" should "open the Edit menu" in {
+    val altE =
+      UnhandledEvent(KeyStrokeInfo(InputKey.Character, Some('e'), Set(Modifier.Alt)), new PeekOverlayTranslator())
+    after(List(altE)).runtime.menuBar.open shouldBe Some(1)
   }

@@ -98,6 +98,14 @@ Scenarios cover:
   the suite: `.github/workflows/perf-nightly-gl.yml` launches them eight times a night on one build of master
   (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
   they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
+- `skia_gl.novel.{gl,cpu_raster}.*` (#2489): the novel manuscript, as Markdown with its misspellings marked, in the
+  same GL rows: a key typed mid-chapter, a 3-line scroll (GL only) and a Page Down. Each GL row has a `.gpu_finished`
+  twin that also waits for the GPU to finish the frame (`submit(syncCpu = true)`), so the pair splits what the SDL
+  thread pays from what the GPU still owes. Run the GL rows outside the nightly with
+  `sbt "set app / Test / run / javaOptions += \"-Dserenity.sdl3.library.path=<dir>\"" "app/Test/runMain com.serenity.perf.SkiaGlFrameBenchmarks"`
+  (add `-Dserenity.sdl3.driver=wayland` the same way for a compositor), or from the perf jar with `java
+  -Dserenity.sdl3.library.path=<dir> -cp serenity-perf.jar com.serenity.perf.SkiaGlFrameBenchmarks`; a `-D` given to
+  sbt itself does not reach the forked JVM.
 - `tui.frame.{typing,scroll_3,page_down}.200x60` and `tui.input.typing_keystroke.200x60` (#2575): a whole frame of
   300-paragraph prose in a 200x60 terminal, from the renderer's plan to the bytes flushed (`tui.flush.*` times the
   terminal's diff and flush alone), and a whole keystroke, applying it included. Before timing, each frame row checks
@@ -626,6 +634,11 @@ B H). For each benchmark the verdict compares each side's **fastest p50** over i
 p50 exceeds the fastest base p50 by more than **1.3x** (1.5x until 22 Dec 2026, #2928) and by more than 50 us (the existing delta floor). Retained-heap
 and allocation checks run on the per-benchmark medians as before. `scripts/compare_perf_runs.py` is the gate;
 `scripts/study_perf_gate.py` scores it against recorded runs.
+
+**Rows on one side only.** A row the base or the head lacks has nothing to be compared with, so it does not block. The
+gate prints it as `(new)` or `(gone)` and names it in a notice and in the job summary, so a row dropped or renamed is
+seen. Each side cuts its own list of rows into shards, so adding or dropping rows can also move a row over a shard
+boundary: it then reads as gone in one shard and new in the next, and that pull request is not judged on it.
 
 **Why the fastest run (issue #2443).** A benchmark's p50 is bimodal from one JVM to the next: depending on how far the
 JIT had got when it was measured, the same code reads about 1.4 ms or 3 to 7 ms (`render.cell_grid.frame_emoji_clusters`

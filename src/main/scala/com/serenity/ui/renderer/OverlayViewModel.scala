@@ -148,16 +148,18 @@ object OverlayViewModel:
       cornerStack = cornerStack,
       modal = modal,
       tabBar = tabBar,
-      menuBar = menuBarView(state.runtime.menuBar, layout)
+      menuBar = menuBarView(state, layout)
     )
 
-  private def menuBarView(bar: MenuBarState, layout: CalculatedLayout): Option[TextOverlayView] =
+  private def menuBarView(state: AppState, layout: CalculatedLayout): Option[TextOverlayView] =
+    val bar     = state.runtime.menuBar
+    val letters = bar.underlinedLetters(state.persisted.config)
     layout.menuBarRect.map(rect =>
       TextOverlayView(
         rect = rect,
         borderCells = 0,
         surfaceId = Some(UiSurface.MenuBarSurfaceId),
-        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect))
+        composition = Some(MenuBarSurfaceComposition.forTitles(bar.titles, bar.open, rect, letters))
       )
     )
 
@@ -193,7 +195,7 @@ object OverlayViewModel:
                   footer = resolved.footer,
                   keyHintRow = resolved.keyHintRow,
                   itemGapRows = itemGapRowsFor(content, state),
-                  itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
+                  itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state),
                   verticalOffsetRows = verticalOffsetRows,
                   surfaceId = Some(surface.id),
                   noticeLevel = noticeLevelOf(content),
@@ -221,7 +223,7 @@ object OverlayViewModel:
           footer = resolved.footer,
           keyHintRow = resolved.keyHintRow,
           itemGapRows = itemGapRowsFor(content, state),
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state),
           verticalOffsetRows = 0.0,
           surfaceId = Some(dialog.id),
           composition = compositionFor(content, rect, state)
@@ -301,7 +303,7 @@ object OverlayViewModel:
               rect,
               SurfaceRenderMode.Floating,
               itemGapRowsFor(content, state),
-              SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
+              SurfaceFrameLayout.itemTargetRowsFor(content, state),
               showKeyHintsFor(content, state),
               noticeDisplayFor(state, focused)
             )
@@ -343,7 +345,9 @@ object OverlayViewModel:
       case SurfaceContent.Diagnostics(_, _, _)   => true
       case SurfaceContent.DirectoryTree(_, _, _) => true
       case SurfaceContent.Comments(_, _, _)      => true
-      case _                                     => false
+      // Its body is set by `RendererFloatingPanels` on the editor's own pipeline, so it resolves to a frame alone.
+      case SurfaceContent.VersionPreview(_, _, _) => true
+      case _                                      => false
 
   private def collapsedContentView(content: com.serenity.state.models.SurfaceContent): ResolvedSurfaceContent =
     content match
@@ -381,7 +385,7 @@ object OverlayViewModel:
             menu,
             rect,
             state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+            SurfaceFrameLayout.itemTargetRowsFor(content, state)
           )
         )
       case SurfaceContent.CommandPalette(runner) =>
@@ -390,8 +394,9 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
-            showKeyHintsFor(content, state)
+            SurfaceFrameLayout.itemTargetRowsFor(content, state),
+            showKeyHintsFor(content, state),
+            headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
           )
         )
       case SurfaceContent.CommandRunnerPeek(runner) =>
@@ -402,7 +407,7 @@ object OverlayViewModel:
             runner,
             rect,
             itemGapRowsFor(content, state),
-            SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config),
+            SurfaceFrameLayout.itemTargetRowsFor(content, state),
             showKeyHintsFor(content, state)
           )
         )

@@ -4,15 +4,16 @@ import com.serenity.keystroke.events.{Event, MoveLeft, MoveRight}
 import com.serenity.state.models.*
 import com.serenity.ui.layout.{LayoutEngine, MenuBarSurfaceComposition}
 
-/** A menu bar title's menu, open under the title as the one context menu there is. */
+/** A menu bar title's menu, open under the title as the outermost context menu. */
 object MenuBarDropdown:
 
-  val Id: SurfaceId = SurfaceId("context-menu")
+  val Id: SurfaceId = ContextMenuChain.RootId
 
-  /** `title`'s menu, from the bar's `menus`, open under it in place of any menu open now. Focus goes back on close to
-    * where it was before the first of them opened.
+  /** `title`'s menu, from the bar's `menus`, open under it in place of any menu open now, submenus included. Focus goes
+    * back on close to where it was before the first of them opened.
     */
-  def opened(state: AppState, title: Int): AppState =
+  def opened(before: AppState, title: Int): AppState =
+    val state    = ContextMenuChain.closingSubmenus(before)
     val bar      = state.runtime.menuBar
     val existing = state.contextMenuSurface.map(_.content).collect { case SurfaceContent.ContextMenu(menu) => menu }
     val returnTo = existing.fold(state.persisted.focus)(_.targetFocus)
@@ -24,13 +25,13 @@ object MenuBarDropdown:
     yield
       val surface = UiSurface(
         Id,
-        SurfaceContent.ContextMenu(menu.copy(targetFocus = returnTo)),
+        SurfaceContent.ContextMenu(ContextMenuChain.lettered(menu).copy(targetFocus = returnTo)),
         SurfacePresentation.Floating(None, SurfacePlacement.UnderTitle(at.x))
       )
       val others = state.runtime.uiSurfaces.filterNot(_.id == Id)
       val shown  = state.copy(runtime = state.runtime.copy(uiSurfaces = others :+ surface, menuBar = bar.opened(title)))
       if existing.isDefined then shown else shown.pushFocus(Focus.Surface(Id))
-    placed.getOrElse(state)
+    placed.getOrElse(before)
 
   /** Left and Right open the menu of the title beside the open one, wrapping at the ends, as in any menu bar. */
   def switched(event: Event, state: AppState): Option[AppState] =

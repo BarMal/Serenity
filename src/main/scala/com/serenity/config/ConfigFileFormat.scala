@@ -22,7 +22,7 @@ import com.typesafe.config.ConfigFactory
   * emits them without the library's own provenance lines -- so comments are not the reason; layout is. This is a file
   * people open and edit.
   */
-object ConfigFileFormat:
+object ConfigFileFormat extends ConfigFileEntrySyntax:
 
   enum Entry:
     case Comment(text: String)
@@ -130,32 +130,12 @@ object ConfigFileFormat:
       }
       .reverse
 
-  private def field(key: String, doc: String): Entry = Entry.Field(key, doc)
-  private def section(text: String): Entry           = Entry.Comment(text)
-  private def blank: Entry                           = Entry.Blank
-
   private def group(keys: String, doc: String)(settings: AppConfig => List[(String, HoconValue)]): Entry =
     Entry.Group(keys, doc, (config, _) => settings(config))
 
   private def platformGroup(keys: String, doc: String)(
     settings: (AppConfig, String) => List[(String, HoconValue)]
   ): Entry = Entry.Group(keys, doc, settings)
-
-  private val headingAttributes: List[(String, Int => String)] = List(
-    "size"         -> (level => s"Size of a level $level heading, as a multiple of the body size (1-8)"),
-    "bold"         -> (level => s"Whether a level $level heading is bold"),
-    "italic"       -> (level => s"Whether a level $level heading is italic"),
-    "family"       -> (level => s"Font family of a level $level heading; auto uses the body's font"),
-    "colour"       -> (level => s"Colour of a level $level heading"),
-    "align"        -> (level => s"Alignment of a level $level heading"),
-    "space_before" -> (level => s"Room above a level $level heading, in em of its own size (0-8)"),
-    "space_after"  -> (level => s"Room below a level $level heading, in em of its own size (0-8)"),
-    "underline"    -> (level => s"Whether a level $level heading is underlined"),
-    "rule"         -> (level => s"Whether a line is drawn under a level $level heading")
-  )
-
-  private def headingLevel(level: Int): List[Entry] =
-    headingAttributes.map((attribute, doc) => field(s"headings.h$level.$attribute", doc(level)))
 
   private val keymapDocs: Map[String, String] = Map(
     "keymap.editor.page_down"              -> "Key that moves the cursor down a page in the editor",
@@ -204,6 +184,7 @@ object ConfigFileFormat:
     blank,
     section("Editor: what the text area shows"),
     field("editor.syntax_highlighting", "Colour code by its syntax"),
+    field("editor.unhighlighted_code", "Code no language server colours: plain, or muted (grey italic)"),
     field(
       "editor.smart_punctuation",
       "In prose, turn straight quotes, double hyphens and three periods into curly quotes, dashes and an ellipsis as " +
@@ -381,48 +362,8 @@ object ConfigFileFormat:
     field("export.typography.line_spacing", "Line spacing, as a multiple of the font size"),
     field("export.typography.margin", "Page margin, in points"),
     field("export.typography.first_line_indent", "Indent of a paragraph's first line, in points"),
-    blank,
-    section(
-      "Headings: every setting is auto (the default look) unless set. Bold, italic, underline and rule take auto, " +
-        "true or false; align takes auto, left, centre, right or justify; colour takes auto (follow headings.colour), " +
-        "text, heading (the theme's heading colour), accent, secondary, muted or #RRGGBB. A paragraph's own " +
-        "alignment still wins. No space is added above the first line of a document or a page. A terminal has no " +
-        "sizes and rounds space to whole rows, so auto there climbs a ladder: level 1 bold and underlined, 2 bold, " +
-        "3 bold italic, and levels 4 to 6 bold in the accent, string and muted colours; set a key to take a level " +
-        "off it. A rule in a terminal is a line of box-drawing cells in the row below the heading, which " +
-        "space_after auto reserves"
-    )
-  ) ++ (1 to 6).toList.flatMap(headingLevel) ++ List(
-    field(
-      "headings.colour",
-      "Colour of every heading: auto (rich-text headings in the text colour, Markdown headings in the heading " +
-        "colour), text, heading, accent, secondary or muted, for both kinds of document"
-    ),
-    field("headings.damping", "Grow heading sizes more slowly above a body of damping_threshold points"),
-    field("headings.damping_threshold", "Body size, in points before any device scale, above which damping starts"),
-    blank,
-    section(
-      "Chapter openings: the first paragraph after each chapter title (and, per scene_break, after a scene break) " +
-        "can be set off. A document can override every one of these"
-    ),
-    field("openings.enabled", "Set off chapter openings"),
-    field(
-      "openings.letter",
-      "The opening letter: drop, raised or hybrid (a raised letter that sinks hybrid_sink_lines lines)"
-    ),
-    field("openings.hybrid_sink_lines", "Lines a hybrid opening letter sinks (2-6)"),
-    field("openings.small_caps", "Set an opening's first line in small capitals"),
-    field(
-      "openings.epigraph",
-      "Which paragraphs count as an epigraph before the opening: auto, never or marker (only paragraphs carrying " +
-        "epigraph_marker)"
-    ),
-    field("openings.epigraph_marker", "The marker that makes a paragraph an epigraph when epigraph is marker"),
-    field("openings.scene_break", "How the paragraph after a scene break is set off: none, small-caps or full"),
-    field(
-      "openings.hand_drop_cap",
-      "For an opening that already has a hand-made drop cap: hand, hand-small-caps or opening"
-    ),
+    blank
+  ) ++ ConfigFileTextEntries.headingsAndOpenings ++ List(
     blank,
     section("Look"),
     field("ui.density", "Interface density: compact, comfortable or spacious"),
@@ -447,23 +388,36 @@ object ConfigFileFormat:
         "corner rounds; flush keeps them against the window and rounds only the corners facing the workspace"
     ),
     field("ui.pane_header_corners", "Whether the editor pane header's top corners are rounded or square"),
+    field("ui.panel_title_style", "Weight of a docked panel's title: bold or plain"),
+    field(
+      "ui.start_page",
+      "Start page, in groups under headings: justified puts names at the left and folders and keys at the right, left " +
+        "puts folders beside their names, centred centres every row; list is one centred list of whole paths"
+    ),
     field("ui.pane_header_style", "quiet marks the active pane's header with bold and a line; filled colours it in"),
     field("ui.list_rows", "Palette and settings rows: two-line, one-line, or auto (one-line at Compact)"),
+    field("ui.file_name.pane_header", "Show the file's name in its pane header; off, the header says only unsaved"),
+    field("ui.file_name.tab", "Show the file's name on its tab; off, tabs are numbered"),
+    field(
+      "ui.file_name.window_title",
+      "Show the file's name in the window title. The status line shows it when status.segments has title"
+    ),
     field("ui.readout.enabled", "Show a quiet line after the cursor's line saying where the resting caret is"),
     field("ui.readout.rest_ms", "Milliseconds the caret rests before the readout shows"),
     field(
       "ui.layout",
       "minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, " +
-        "docked chrome flush against the window and a margin at each side of the text; conventional with all of them " +
-        "on, docked chrome floating and no margin. It only chooses what those start as: any of their own keys " +
-        "(editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, " +
-        "ui.docked_corner_style, editor.text_area.left, editor.text_area.right) set anywhere in this file wins"
+        "and a margin at each side of the text; conventional with all of them on and no margin. It only chooses what " +
+        "those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, " +
+        "editor.tab_strip, editor.scrollbar, editor.text_area.left, editor.text_area.right) set anywhere in this " +
+        "file wins"
     ),
     field(
       "ui.menu_bar",
       "Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is " +
         "tapped on its own) or visible (always shown). Applies after restart"
     ),
+    field("ui.menu_bar_letters", "Underline menu letters: on-alt (Alt held, bar shown by Alt, menu open) or always"),
     section(
       "Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the " +
         "element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. " +
@@ -563,8 +517,8 @@ object ConfigFileFormat:
         "picking a theme by hand turns following off"
     ),
     field("theme.follow_system", "Follow the operating system's light, dark or high-contrast setting"),
-    field("theme.light", "Theme used while the operating system is in light mode"),
-    field("theme.dark", "Theme used while the operating system is in dark mode"),
+    field("theme.light", "Theme used while the operating system is in light mode, and by Toggle Theme from a dark one"),
+    field("theme.dark", "Theme used while the operating system is in dark mode, and by Toggle Theme from a light one"),
     field("theme.high_contrast", "Theme used while the operating system is in high-contrast mode"),
     blank,
     group(

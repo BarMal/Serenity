@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
@@ -130,7 +131,7 @@ private[perf] object LaptopFrameBenchmarks:
     lazy val transitions = interactionTransitions
     renderBenchmarks ++ interactionBenchmarks(
       transitions
-    ) ++ LigatureTypingBenchmarks.benchmarks ++ MixedScriptTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
+    ) ++ LigatureTypingBenchmarks.benchmarks ++ MixedScriptTypingBenchmarks.benchmarks ++ PinnedPanelBenchmarks.benchmarks ++ MinimalPanelBenchmarks.benchmarks ++ StartPageBenchmarks.benchmarks ++ EreaderTypingBenchmarks.benchmarks ++ DiagnosticGutterBenchmarks.benchmarks ++ inputBenchmarks ++ typingBenchmarks ++
       LaptopPresentBenchmarks.benchmarks(presentWindow) ++ skiaInteractionBenchmarks(transitions) ++
       FreshPageDownFrames.benchmarks ++ GuiColdFrames.benchmarks
 
@@ -194,10 +195,10 @@ private[perf] object LaptopFrameBenchmarks:
     grid: ViewportSize = viewport,
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
-    language: Option[LanguageId] = None
+    language: Option[LanguageId] = None,
+    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks")
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
-    val sessionRoot         = TestTemp.directory("serenity-laptop-benchmarks")
     val stateManager = summon[StateManagerOwner].own(
       StateManager(
         NoOpLogger[IO],
@@ -522,7 +523,7 @@ private[perf] object LaptopFrameBenchmarks:
     stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
     InteractionTransitions(beforeTyping, afterTyping, stateManager.getCurrentState.unsafeRunSync())
 
-  private def typingFrameRow(name: String, transition: => AlternatingTransition): BenchmarkRunner.Benchmark =
+  private[perf] def typingFrameRow(name: String, transition: => AlternatingTransition): BenchmarkRunner.Benchmark =
     lazy val typing = transition
     BenchmarkRunner.Benchmark.building(typing)(
       BenchmarkRunner.Benchmark(
@@ -537,7 +538,7 @@ private[perf] object LaptopFrameBenchmarks:
       )
     )
 
-  private def scrollFrameRow(name: String, transition: => AlternatingTransition): BenchmarkRunner.Benchmark =
+  private[perf] def scrollFrameRow(name: String, transition: => AlternatingTransition): BenchmarkRunner.Benchmark =
     lazy val scroll = transition
     BenchmarkRunner.Benchmark.building(scroll)(
       BenchmarkRunner.Benchmark(

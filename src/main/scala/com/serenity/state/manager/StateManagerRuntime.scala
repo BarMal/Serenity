@@ -167,7 +167,9 @@ final private[manager] case class StateManagerRuntime(
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    windowFullScreen: WindowFullScreen = WindowFullScreen.none
+    windowFullScreen: WindowFullScreen = WindowFullScreen.none,
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
 )
 
 private[manager] object StateManagerRuntime:
@@ -199,7 +201,9 @@ private[manager] object StateManagerRuntime:
     configOnDisk: Option[AppConfig] = None,
     sessionDecodes: SessionDecodes = SessionDecodes(),
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
-    versionKeeper: VersionKeeper = VersionKeeper.disabled
+    versionKeeper: VersionKeeper = VersionKeeper.disabled,
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance): StateManagerRuntime =
     val sessionManager = sessionRootOverride
       .map(root => SessionManager.create(root, themeManager, logger, policy, sessionDecodes))
@@ -224,7 +228,7 @@ private[manager] object StateManagerRuntime:
       runProjectTask =
         if projectTasksEnabled then (command, onOutput) => ProjectTaskRunner.runStreaming(command)(onOutput)
         else (_, _) => IO.raiseError(new IllegalStateException(ProjectTasksDisabledMessage)),
-      fileManager = new FileManager(LocalDocumentStorageProvider(), versionKeeper.saved),
+      fileManager = new FileManager(LocalDocumentStorageProvider(), versionKeeper.saved, versionKeeper.opened),
       sessionManager = sessionManager,
       sessionPersistence = new SessionPersistence(sessionManager, policy),
       discardedCopies = DiscardedCopies.create(sessionRoot.resolve(DiscardedCopies.DirectoryName), logger),
@@ -234,5 +238,7 @@ private[manager] object StateManagerRuntime:
       dictionaryCache = dictionaryCache,
       appearanceDetector = appearanceDetector,
       configOnDisk = configOnDisk,
-      windowFullScreen = windowFullScreen
+      windowFullScreen = windowFullScreen,
+      delayClock = delayClock,
+      keyClock = keyClock
     )

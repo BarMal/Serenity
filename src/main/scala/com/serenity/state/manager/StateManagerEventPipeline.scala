@@ -49,7 +49,9 @@ final private[manager] class StateManagerEventPipeline(
     resizePinnedPanel: (com.serenity.ui.layout.PanelTarget, Int) => cats.effect.IO[Unit],
     operations: StateManagerOperationBoundary,
     undoRecording: UndoRecording,
-    detectProjectPresence: AppState => cats.effect.IO[ProjectPresence] = ProjectTaskStart.presence
+    detectProjectPresence: AppState => cats.effect.IO[ProjectPresence] = ProjectTaskStart.presence,
+    // When each event is stamped as having arrived: what undo grouping (`EditClock`) and the typing quiet window read.
+    val keyClock: cats.effect.IO[scala.concurrent.duration.FiniteDuration] = cats.effect.IO.monotonic
 )(using balance: com.serenity.rope.Balance):
 
   import state.*
@@ -107,7 +109,8 @@ final private[manager] class StateManagerEventPipeline(
   private val editorMouseTargeting = new EditorMouseTargeting(
     EditorMouseTargetingPort(
       mouseTargetCacheRef = state.mouseTargetCacheRef,
-      authoritativeScene = state.authoritativeScene
+      authoritativeScene = state.authoritativeScene,
+      shownFor = operations.shownState.forWindowOf
     )
   )
 
@@ -205,7 +208,7 @@ final private[manager] class StateManagerEventPipeline(
     given org.typelevel.log4cats.Logger[cats.effect.IO] = logger
     def eventLabel                                      = s"event.${event.getClass.getSimpleName}"
     Trace.timed(eventLabel) {
-      cats.effect.IO.monotonic.product(modelCommit.model).flatMap { (now, model) =>
+      keyClock.product(modelCommit.model).flatMap { (now, model) =>
         typedRunStep(event, model, now.toNanos) match
           case Some(typed) => commitTypedRun(model, typed, typedRunStep(event, _, now.toNanos)).flatten
           case None        => dispatchGeneral(event, eventLabel, now.toNanos, model.app)
@@ -328,6 +331,13 @@ final private[manager] class StateManagerEventPipeline(
       case Redo                     => undoRecording.applyRedo(prevState)
       case resize: ResizeEvent      => resizeEvents.apply(resize)
       case appEvent: GlobalAppEvent => dispatchGlobalAppEvent(appEvent, prevState)
+      case unhandled: UnhandledEvent[?] if unhandled.info.modifiers == Set(com.serenity.keystroke.Modifier.Alt) =>
+        modelCommit.model.flatMap: model =>
+          val menus = MenuBarCatalog.forThisOs.menusOf(model)
+          reductions.commitReduced: state =>
+            MenuBarAltTap
+              .lettered(state, unhandled.info, menus)
+              .fold(SystemEventReducer.reduce(unhandled, state))(ReducerResult.noEffects)
       case systemEvent: SystemEvent =>
         reductions.commitReduced(SystemEventReducer.reduce(systemEvent, _))
       case themeEvent: ThemeEvent =>
@@ -498,7 +508,7 @@ final private[manager] class StateManagerEventPipeline(
           _: CloseTabById | MoveTabLeft | MoveTabRight | _: FocusInDirection | ToggleChapterGhosts | OpenChapterNote |
           OpenKeywordNote | ToggleNotesPin | _: RunCommand | SettingsPreviewAbandoned | _: ActivateBuffer |
           _: OpenRecentPath | _: OpenRecentFolder | _: ChromeSummonPressed | _: ChromeSummonReleased |
-          ChromeSummonLocked | _: ChromeSummonToggled =>
+          ChromeSummonLocked | _: ChromeSummonToggled | _: MenuBarAltHeld =>
         reduced
       case _: CursorPeekModifierPressed | _: CursorPeekModifierReleased | CursorPeekOtherKeyPressed =>
         reductions.commitReduced(state => EventPipelineTransitions.withCursorPeekAnchorResolved(result(state)))

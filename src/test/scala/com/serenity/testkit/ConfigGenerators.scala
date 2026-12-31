@@ -256,12 +256,18 @@ object ConfigGenerators:
       docked      <- oneOfEnum(DockedCornerStyle.values)
       header      <- oneOfEnum(PaneHeaderCorners.values)
       menuBar     <- oneOfEnum(MenuBarMode.values)
+      letters     <- oneOfEnum(MenuLetterUnderline.values)
       fileDialog  <- oneOfEnum(FileDialogMode.values)
       layout      <- oneOfEnum(UiLayout.values)
       readout     <- Gen.oneOf(true, false)
       rest        <- Gen.choose(0L, 5000L)
       headerStyle <- Gen.oneOf(PaneHeaderStyle.values.toSeq)
       listRows    <- oneOfEnum(ListRows.values)
+      inHeader    <- Gen.oneOf(true, false)
+      onTab       <- Gen.oneOf(true, false)
+      inTitle     <- Gen.oneOf(true, false)
+      titleStyle  <- oneOfEnum(PanelTitleStyle.values)
+      startPage   <- oneOfEnum(StartPageStyle.values)
     yield InterfaceConfig(
       density,
       gap,
@@ -270,11 +276,15 @@ object ConfigGenerators:
       docked,
       header,
       menuBar,
+      letters,
       fileDialog,
       layout,
       ReadoutConfig(readout, rest),
       headerStyle,
-      listRows
+      listRows,
+      FileNamePlaces(inHeader, onTab, inTitle),
+      titleStyle,
+      startPage
     )
 
   val genThemeFollowConfig: Gen[ThemeFollowConfig] =
@@ -486,6 +496,7 @@ object ConfigGenerators:
       smartPunctuation <- Gen.oneOf(true, false)
       spell            <- genSpellCheckConfig
       largeFile        <- genLargeFilePolicy
+      unhighlighted    <- Gen.oneOf(UnhighlightedCode.values.toList)
       appMode          <- genAppModeConfig
       status           <- genStatusLineConfig
       exportTypography <- genExportTypographyConfig
@@ -506,7 +517,8 @@ object ConfigGenerators:
         syntaxHighlightingEnabled = syntax,
         spellCheck = spell,
         smartPunctuationEnabled = smartPunctuation,
-        largeFile = largeFile
+        largeFile = largeFile,
+        unhighlightedCode = unhighlighted
       ),
       appModeConfig = appMode,
       statusLine = status,

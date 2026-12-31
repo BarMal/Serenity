@@ -13,12 +13,13 @@ import cats.syntax.all.*
 final private[effects] class DelayedSubmissions private (
     state: Ref[IO, DelayedSubmissions.State],
     wakeups: Queue[IO, Unit],
-    submit: (Lane.Keyed, IO[Unit]) => IO[Unit]
+    submit: (Lane.Keyed, IO[Unit]) => IO[Unit],
+    clock: DelayClock
 ):
   import DelayedSubmissions.{Entry, Step}
 
   def schedule(lane: Lane.Keyed, delay: FiniteDuration, job: IO[Unit], maxWait: Option[FiniteDuration]): IO[Unit] =
-    IO.monotonic.flatMap { now =>
+    clock.now.flatMap { now =>
       state.modify(_.scheduled(lane, now, delay, job, maxWait)).flatMap(IO.whenA(_)(wakeups.offer(())))
     }
 
@@ -35,11 +36,11 @@ final private[effects] class DelayedSubmissions private (
   val run: IO[Nothing] = (wakeups.take >> serve).foreverM
 
   private def serve: IO[Unit] =
-    IO.monotonic.flatMap(now => state.modify(_.advance(now))).flatMap {
+    clock.now.flatMap(now => state.modify(_.advance(now))).flatMap {
       case Step.Fire(due) => due.traverse_((lane, entry) => submit(lane, entry.job)) >> forget(due) >> serve
       case Step.Wait(until, handed) =>
         handed.traverse_(_.complete(())) >> until
-          .traverse_(deadline => IO.monotonic.flatMap(now => IO.race(IO.sleep(deadline - now), wakeups.take)) >> serve)
+          .traverse_(deadline => IO.race(clock.sleepUntil(deadline), wakeups.take) >> serve)
     }
 
   private def forget(due: Vector[(Lane.Keyed, Entry)]): IO[Unit] =
@@ -47,8 +48,8 @@ final private[effects] class DelayedSubmissions private (
 
 object DelayedSubmissions:
 
-  def create(submit: (Lane.Keyed, IO[Unit]) => IO[Unit]): IO[DelayedSubmissions] =
-    (Ref.of[IO, State](State.empty), Queue.dropping[IO, Unit](1)).mapN(new DelayedSubmissions(_, _, submit))
+  def create(submit: (Lane.Keyed, IO[Unit]) => IO[Unit], clock: DelayClock = DelayClock.real): IO[DelayedSubmissions] =
+    (Ref.of[IO, State](State.empty), Queue.dropping[IO, Unit](1)).mapN(new DelayedSubmissions(_, _, submit, clock))
 
   final private[effects] case class Entry(seq: Long, due: FiniteDuration, job: IO[Unit], firstAsked: FiniteDuration)
 

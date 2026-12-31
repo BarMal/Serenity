@@ -154,8 +154,7 @@ cursor system would collide with these, so there is one system:
   docked item (status, tabs) sits over the document.
 
 **Decided:** islands throughout are the default, for small items and for list panels alike. Flush blocks remain
-available through the preset, for a conventional layout. `ui.docked_corner_style` defaults to `flush` today [15], so
-this changes a default.
+available through `ui.docked_corner_style = flush` [15]. A window with nothing docked keeps no margin.
 
 ## The command palette
 

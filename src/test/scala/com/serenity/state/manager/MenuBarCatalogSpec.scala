@@ -38,3 +38,22 @@ class MenuBarCatalogSpec extends AnyFlatSpec with Matchers:
   it should "have no menu for a title it does not offer" in {
     catalog.dropdown(app, title = 9, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true) shouldBe None
   }
+
+  it should "leave the letters to the menu as it opens, so the other menus cost nothing for them" in {
+    val menu = catalog
+      .dropdown(app, title = 1, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true)
+      .getOrElse(fail("expected the Edit menu"))
+    menu.items.flatMap(_.mnemonic) shouldBe Nil
+  }
+
+  it should "give the File menu its submenus: Open Recent, Open Recent Folder and Session" in {
+    val menu = catalog
+      .dropdown(app, title = 0, focus = Focus.EditorPane(PaneId(0)), canUndo = true, canRedo = true)
+      .getOrElse(fail("expected the File menu"))
+    val submenus = menu.items.collect {
+      case ContextMenuItem(_, label, ContextMenuAction.Open(items), _, _, _, _, _) =>
+        label -> items.map(_.label)
+    }
+    submenus.map(_._1) shouldBe List("Open Recent", "Open Recent Folder", "Session")
+    submenus.collectFirst { case ("Session", labels) => labels }.getOrElse(Nil) should contain("Save Session")
+  }

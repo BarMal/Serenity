@@ -1,5 +1,6 @@
 package com.serenity.ui.renderer
 
+import com.serenity.config.DockedCornerStyle
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
@@ -106,6 +107,31 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
       Set(AboveCursorStackFixtures.lensId(state), AboveCursorStackFixtures.peekId(state))
   }
 
+  it should "set a version preview's text inside its frame, from the line it starts at" in {
+    val surfaceId = SurfaceId("version-preview")
+    val version   = Buffer.fromString(BufferId(-1), "skipped line\nZanzibar opens the chapter")
+    val state = baseState().copy(runtime =
+      baseState().runtime.copy(uiSurfaces =
+        List(
+          UiSurface(
+            surfaceId,
+            SurfaceContent.VersionPreview("chapter.txt", version, firstLine = 1),
+            SurfacePresentation.Floating(None, SurfacePlacement.Corner(com.serenity.config.CornerPosition.TopRight))
+          )
+        )
+      )
+    )
+    val surface = new MockRenderSurface(100, 30, persistentContent = true)
+    val caches  = com.serenity.testkit.TestMeasure.renderCaches()
+
+    RendererEntryPoints.render(state, cursorVisible = false, surface, ViewportSize(100, 30), caches)
+
+    val drawn = surface.putStringCalls.map(_.s) ++ surface.drawRunPxCalls.map(_.s)
+    drawn.exists(_.contains("Zanzibar")) shouldBe true
+    drawn.exists(_.contains("skipped line")) shouldBe false
+    caches.frameState.previousFloatingSurfaceRectsFor(SurfaceContentIdentity(surface)).keySet should contain(surfaceId)
+  }
+
   "renderPinnedPanels" should "not clip a docked panel to a sub-rect" in {
     val surfaceId = SurfaceId("diagnostics")
     val state = DockedPanelFixtures.dock(
@@ -116,7 +142,11 @@ class RendererFloatingPanelsSpec extends AnyFlatSpec with Matchers:
       22
     )
     // Square corners: a rounded panel is clipped to its shape, which the mock surface records as a rect clip.
-    val squared = state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(0)))
+    val squared = state.copy(persisted =
+      state.persisted.copy(config =
+        state.persisted.config.withUiCornerRadiusPx(0).withDockedCornerStyle(DockedCornerStyle.Flush)
+      )
+    )
     val surface = new MockRenderSurface(100, 30)
 
     RendererEntryPoints.render(

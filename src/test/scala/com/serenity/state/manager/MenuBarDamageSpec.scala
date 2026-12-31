@@ -33,3 +33,14 @@ class MenuBarDamageSpec extends AnyFlatSpec with Matchers:
     damage(shown, shown) shouldBe Damage.Nothing
     damage(MenuBarState.Off, MenuBarState.Off) shouldBe Damage.Nothing
   }
+
+  it should "damage only its own row when Alt held down underlines its letters, and again when let go" in {
+    val shown = MenuBarState(MenuBarState.Presence.Always, titles = titles)
+    damage(shown, shown.withAltHeld(true)) shouldBe Damage.Surface(UiSurface.MenuBarSurfaceId)
+    damage(shown.withAltHeld(true), shown) shouldBe Damage.Surface(UiSurface.MenuBarSurfaceId)
+  }
+
+  it should "damage nothing when Alt is held with the bar hidden" in {
+    val hidden = MenuBarState(MenuBarState.Presence.OnAlt, titles = titles)
+    damage(hidden, hidden.withAltHeld(true)) shouldBe Damage.Nothing
+  }

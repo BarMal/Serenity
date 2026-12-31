@@ -2,13 +2,7 @@ package com.serenity.state.manager
 
 import cats.effect.IO
 import cats.syntax.all.*
-import com.serenity.command.{
-  CommandRegistry,
-  CommandRunner,
-  CommandRunnerSurface,
-  CommandSurfaceItem,
-  SettingsSurfaceState
-}
+import com.serenity.command.{CommandRegistry, CommandRunnerSurface}
 import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.models.*
@@ -72,12 +66,11 @@ private[manager] object CommandRunnerMouseHitTesting:
           .headOption
       }
 
-  /** Resolves a hover/click against the open command palette (or its drilled-in settings group). The sub-cell
-    * fractional-pixel path (`event.pixelX`/`pixelY` defined -- `CommandRunnerMouseSpec`'s "fractional floating pixel
-    * offset" tests) is a distinct, already-tested feature this migration does not touch, so it still goes through
-    * `MouseHitTestGeometry.overlayItemIndex`/`FloatingSurfaceGeometry` unchanged. Every other (cell-coordinate) hit
-    * resolves through `CommandRunnerSurfaceComposition`'s own `hitAt` instead -- the same resolved plan the renderer
-    * paints from (issue #819, slice 2), so a row can no longer be painted at one position and hit-tested at another.
+  /** Resolves a hover/click against the open command palette (or its drilled-in settings group) through
+    * `CommandRunnerSurfaceComposition`'s own `hitAt` -- the same resolved plan the renderer paints from (issue #819,
+    * slice 2), so a row can no longer be painted at one position and hit-tested at another. A pixel event is turned
+    * into fractional cells, less the floating offset the overlay is drawn at, rather than measured against a second,
+    * separately computed geometry.
     */
   private def commandRunnerSelectionForSurface(
     event: MouseInputEvent,
@@ -86,9 +79,9 @@ private[manager] object CommandRunnerMouseHitTesting:
     state: AppState
   ): Option[CommandRunnerEvent] =
     surface.content match
-      case SurfaceContent.CommandPalette(runner) if event.pixelX.isDefined && event.pixelY.isDefined =>
-        pixelCommandRunnerSelection(event, surface, runner, scene.calculatedLayout, scene.editorContract, state)
       case SurfaceContent.CommandPalette(runner) =>
+        val (col, row) =
+          pointerCells(event, state, scene.calculatedLayout.floatingOverlayOffsetRows.getOrElse(surface.id, 0.0))
         for
           node <- scene.nodesInPaintOrder.find(_.id == SceneNodeId.Surface(surface.id))
           hit <- CommandRunnerSurfaceComposition
@@ -96,10 +89,11 @@ private[manager] object CommandRunnerMouseHitTesting:
               runner,
               node.frameRect,
               state.persisted.config.effectiveCommandRunnerItemGapRows,
-              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config),
-              showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints
+              SurfaceFrameLayout.itemTargetRowsFor(surface.content, state),
+              showKeyHints = state.persisted.config.surfaceConfig.commandRunnerShowKeyHints,
+              headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
             )
-            .hitAt(event.col.toDouble, event.row.toDouble)
+            .hitAt(col, row)
           index <- CommandRunnerSurfaceComposition.absoluteIndexOf(hit.focusId)
         yield runner.surface match
           case CommandRunnerSurface.Settings(_, drilled) if drilled.nonEmpty => RunnerSelectSubmenuItem(index)
@@ -107,63 +101,13 @@ private[manager] object CommandRunnerMouseHitTesting:
       case _ =>
         None
 
-  private def pixelCommandRunnerSelection(
-    event: MouseInputEvent,
-    surface: UiSurface,
-    runner: com.serenity.command.CommandRunner,
-    layout: CalculatedLayout,
-    contract: EditorLayoutContract,
-    state: AppState
-  ): Option[CommandRunnerEvent] =
-    contract.overlayContentRect(surface.id).flatMap { contentRect =>
-      val rowSlots = contract.overlayRowSlots(surface.id)
-      runner.surface match
-        case CommandRunnerSurface.Settings(_, drilled) =>
-          val items = runner.settingsSurfaceItems
-          MouseHitTestGeometry
-            .overlayItemIndex(
-              event,
-              state,
-              layout.floatingOverlayOffsetRows.getOrElse(surface.id, 0.0),
-              contentRect,
-              rowSlots,
-              items.length,
-              runner.settingsSurfaceSelectedIndex,
-              hasHeader = true,
-              hasFooter = true,
-              reservedContentRows = groupPreviewRowCount(runner, items, runner.settingsSurfaceSelectedIndex),
-              itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
-            )
-            .map { index =>
-              if drilled.nonEmpty then RunnerSelectSubmenuItem(index)
-              else RunnerSelectVisibleItem(index)
-            }
-        case CommandRunnerSurface.Palette(_) | (_: CommandRunnerSurface.PresetDiffReview) =>
-          val items = runner.visibleItems
-          MouseHitTestGeometry
-            .overlayItemIndex(
-              event,
-              state,
-              layout.floatingOverlayOffsetRows.getOrElse(surface.id, 0.0),
-              contentRect,
-              rowSlots,
-              items.length,
-              runner.selectedIndex,
-              hasHeader = true,
-              hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
-              reservedContentRows = groupPreviewRowCount(runner, items, runner.selectedIndex),
-              itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-              itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(surface.content, state.persisted.config)
-            )
-            .map(RunnerSelectVisibleItem(_))
-    }
-
-  /** How many rows `SurfaceContentResolver`'s capped, expand-in-place group preview reserves under the selected row
-    * (issue #1059), so hit-testing lands on the right item despite those extra rows shifting everything after them.
-    * Only the pixel-mode fallback above still needs this -- `CommandRunnerSurfaceComposition` computes its own window
-    * and reservation internally, from the same inputs it paints with.
+  /** Where the pointer is in the composition's cell coordinates: the cell itself for a cell event, and for a pixel
+    * event the exact fractional position, with the overlay's floating offset taken back out.
     */
-  private def groupPreviewRowCount(runner: CommandRunner, items: List[CommandSurfaceItem], selectedIndex: Int): Int =
-    val preview = SettingsSurfaceState.shownPreviewRows(runner, items, selectedIndex)
-    preview.rows.size + (if preview.overflowCount > 0 then 1 else 0)
+  private def pointerCells(event: MouseInputEvent, state: AppState, floatingOffsetRows: Double): (Double, Double) =
+    (event.pixelX, event.pixelY) match
+      case (Some(pixelX), Some(pixelY)) =>
+        val metrics  = MouseHitTestGeometry.floatingCellMetrics(state)
+        val offsetPx = FloatingSurfaceGeometry.signedRowOffsetPixels(floatingOffsetRows, metrics)
+        (pixelX.toDouble / metrics.charWidth, (pixelY - offsetPx) / metrics.lineHeight)
+      case _ => (event.col.toDouble, event.row.toDouble)

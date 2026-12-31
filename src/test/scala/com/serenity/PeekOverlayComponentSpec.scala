@@ -50,6 +50,7 @@ class PeekOverlayComponentSpec extends AnyFlatSpec with Matchers:
     val component = PeekOverlayComponent()
 
     component.processEvent(PeekInputEvent.OtherInput, baseState).shouldBe(dismissedAndPassedOn)
+    component.processEvent(PeekInputEvent.Letter('a'), baseState).shouldBe(dismissedAndPassedOn)
     component.processEvent(PeekInputEvent.Accept, baseState).shouldBe(dismissedAndPassedOn)
   }
 

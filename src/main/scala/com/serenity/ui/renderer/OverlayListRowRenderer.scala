@@ -26,18 +26,31 @@ private[renderer] object OverlayListRowRenderer:
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
     pixelY: Option[Int],
-    textInsetPx: Double
+    textInsetPx: Double,
+    pixelHeight: Option[Int] = None
   ): Unit =
     val cellWidthPx = cellMetrics.charWidth.toDouble
     val measuring   = surface.text.measuresText && cellWidthPx > 0
     val placement =
       if measuring then
         // The glyph pass is shifted in by the inset, so the trailing part keeps the same margin on the right.
-        val roomPx = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
-        ListRowLayout.place(parts, shape, roomPx, cellWidthPx, text => measured(text, advances, font))
+        val roomPx    = math.max(0.0, width * cellWidthPx - 2 * textInsetPx)
+        val titleFont = if selected && theme.focusStyle.isBold then font.copy(bold = true) else font
+        ListRowLayout.place(
+          parts,
+          shape,
+          roomPx,
+          cellWidthPx,
+          text => measured(text, advances, font),
+          Some(text => measured(text, advances, titleFont))
+        )
       else ListRowLayout.place(parts, shape, width.toDouble, 1.0, _.length.toDouble)
     val unitPx    = if measuring then 1.0 else cellWidthPx
     val firstLine = pixelY.getOrElse(cellMetrics.toPixelY(y))
+    val heightPx  = pixelHeight.getOrElse(2 * cellMetrics.lineHeight)
+    def lineOffsetPx(line: Int): Double =
+      if measuring then ListRowLayout.lineOffsetPx(shape, heightPx.toDouble, cellMetrics.lineHeight.toDouble, line)
+      else 0.0
 
     def draw(piece: ListRowPiece, segment: OverlaySegment, bold: Boolean): Unit =
       val offsetPx = piece.x * unitPx
@@ -49,7 +62,7 @@ private[renderer] object OverlayListRowRenderer:
         surface.panelOutlines.fold(paint)(_.withRectClip(x, lineY, width, 1)(paint))
       // The glyph pass is shifted in by the text inset, so the clip steps back out to sit on the row itself.
       surface.text.withLogicalPixelRow(lineY, firstLine + piece.line * cellMetrics.lineHeight) {
-        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+        surface.pixels.withPixelTranslation(-textInsetPx, lineOffsetPx(piece.line)) {
           clipped {
             val inRow = if measuring then offsetPx - column * cellWidthPx else 0.0
             surface.pixels.withPixelTranslation(textInsetPx + inRow, 0.0) {
@@ -75,11 +88,22 @@ private[renderer] object OverlayListRowRenderer:
     if shape == ListRowShape.TwoLine then
       surface.setForegroundColor(rowForeground)
       surface.setBackgroundColor(rowBackground)
-      // The glyph pass is shifted in by the text inset; the blank is the row's background, so it starts at the row.
-      surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
-        surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
-          CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
-        }
+      // The glyph pass is shifted in by the text inset; the clear is the row's background, so it starts at the row.
+      // Every cell row below the first is cleared: the row painter clears only that first one. Pixels take one fill;
+      // a grid, whose two-line rows are 2 cells, blanks its second line with spaces.
+      surface.pixels.withPixelTranslation(-textInsetPx, 0.0) {
+        if measuring then
+          surface.pixels.fillPixelRect(
+            cellMetrics.toPixelX(x),
+            firstLine + cellMetrics.lineHeight,
+            width * cellMetrics.charWidth,
+            heightPx - cellMetrics.lineHeight,
+            rowBackground
+          )
+        else
+          surface.text.withLogicalPixelRow(y + 1, firstLine + cellMetrics.lineHeight) {
+            CharacterRenderer.renderStringPlain(surface, x, y + 1, " " * width)
+          }
       }
 
     val onSelection = Option.when(selected)(mutedOnSelection(theme, rowBackground))

@@ -62,6 +62,14 @@ private[config] object ConfigFieldsCursorAndWindow:
       _.paneHeaderCorners,
       (config, value) => config.withPaneHeaderCorners(value)
     ),
+    field("ui.panel_title_style")(enumerated(PanelTitleStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.panelTitleStyle,
+      (config, value) => config.withPanelTitleStyle(value)
+    ),
+    field("ui.start_page")(enumerated(StartPageStyle.fromConfigKey, _.configKey))(
+      _.interfaceConfig.startPage,
+      (config, value) => config.withStartPageStyle(value)
+    ),
     field("ui.pane_header_style")(enumerated(PaneHeaderStyle.fromConfigKey, _.configKey))(
       _.interfaceConfig.paneHeaderStyle,
       (config, value) => config.withPaneHeaderStyle(value)
@@ -69,6 +77,18 @@ private[config] object ConfigFieldsCursorAndWindow:
     field("ui.list_rows")(enumerated(ListRows.fromConfigKey, _.configKey))(
       _.listRows,
       (config, value) => config.withListRows(value)
+    ),
+    field("ui.file_name.pane_header")(boolean)(
+      _.interfaceConfig.fileNamePlaces.paneHeader,
+      (config, value) => config.withFileNamePlaces(_.copy(paneHeader = value))
+    ),
+    field("ui.file_name.tab")(boolean)(
+      _.interfaceConfig.fileNamePlaces.tab,
+      (config, value) => config.withFileNamePlaces(_.copy(tab = value))
+    ),
+    field("ui.file_name.window_title")(boolean)(
+      _.interfaceConfig.fileNamePlaces.windowTitle,
+      (config, value) => config.withFileNamePlaces(_.copy(windowTitle = value))
     ),
     field("ui.readout.enabled")(boolean)(
       _.interfaceConfig.readout.enabled,
@@ -88,6 +108,10 @@ private[config] object ConfigFieldsCursorAndWindow:
     field("ui.menu_bar")(
       enumerated(MenuBarMode.fromConfigKey, _.configKey, text => MenuBarMode.values.find(_.toString == text))
     )(_.menuBarMode, (config, value) => config.withMenuBarMode(value)),
+    field("ui.menu_bar_letters")(enumerated(MenuLetterUnderline.fromConfigKey, _.configKey))(
+      _.menuLetterUnderline,
+      (config, value) => config.withMenuLetterUnderline(value)
+    ),
     panelEscapeTarget(AppMode.Code),
     panelEscapeTarget(AppMode.Prose),
 

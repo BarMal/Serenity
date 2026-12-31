@@ -39,6 +39,7 @@ final case class EditorLayoutContract(
     floatingOverlayRowSlots: Map[SurfaceId, List[SurfaceContentRowSlot]],
     // Rows a question on the notice strip takes at the bottom edge; the status line sits above them, not on the edge.
     noticeBottomRows: Int = 0,
+    chromeInset: Int = 0,
     menuBarRect: Option[LayoutRect] = None
 ):
 
@@ -285,9 +286,9 @@ final case class EditorLayoutContract(
   private def gutterViolations: List[LayoutContractViolation] =
     workspace.gutterRect.toList
       .filterNot { gutter =>
-        gutter.x == viewportRect.x &&
-        gutter.width == viewportRect.width &&
-        gutter.bottom == viewportRect.bottom - noticeBottomRows &&
+        gutter.x == viewportRect.x + chromeInset &&
+        gutter.width == viewportRect.width - 2 * chromeInset &&
+        gutter.bottom == viewportRect.bottom - noticeBottomRows - chromeInset &&
         viewportRect.containsRect(gutter)
       }
       .map(gutter => LayoutContractViolation("viewport", "gutter", viewportRect, gutter))
@@ -425,7 +426,8 @@ object EditorLayoutContract:
       floatingOverlayContentRects = floatingOverlayContentRects,
       floatingOverlayHeaderRects = floatingOverlayHeaderRects,
       floatingOverlayRowSlots = floatingOverlayRowSlots,
-      noticeBottomRows = NoticeStripLayout.pushedRows(state, viewportSize, ChromeFrame.inset(state)).bottom
+      noticeBottomRows = NoticeStripLayout.pushedRows(state, viewportSize, ChromeFrame.inset(state)).bottom,
+      chromeInset = ChromeFrame.inset(state)
     )
 
   private def pinnedGeometry(
@@ -468,7 +470,7 @@ object EditorLayoutContract:
         SurfaceContentResolver.resolve(resolvedComments, frameRect, SurfaceRenderMode.Pinned)
       case content =>
         SurfaceContentResolver.resolve(content, frameRect, SurfaceRenderMode.Pinned)
-    surfaceGeometry(surface.content, frameRect, resolved, itemGapRows = 0.0, itemTargetRows = 1)
+    surfaceGeometry(surface.content, frameRect, resolved, itemGapRows = 0.0, itemTargetRows = 1, headerGap = false)
 
   private def floatingGeometry(
     surface: UiSurface,
@@ -505,9 +507,15 @@ object EditorLayoutContract:
         frameRect,
         resolved,
         itemGapRowsFor(surface.content, state),
-        itemTargetRowsFor(surface.content, state)
+        itemTargetRowsFor(surface.content, state),
+        headerGapFor(surface.content, state)
       )
     )
+
+  private def headerGapFor(content: SurfaceContent, state: AppState): Boolean =
+    content match
+      case SurfaceContent.CommandPalette(_) => SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
+      case _                                => false
 
   private def showKeyHintsFor(content: SurfaceContent, state: AppState): Boolean =
     content match
@@ -519,7 +527,8 @@ object EditorLayoutContract:
     frameRect: LayoutRect,
     resolved: ResolvedSurfaceContent,
     itemGapRows: Double,
-    itemTargetRows: Int
+    itemTargetRows: Int,
+    headerGap: Boolean
   ): SurfaceGeometry =
     val contentRect = SurfaceFrameLayout.forContent(frameRect, content).contentRect
     SurfaceGeometry(
@@ -532,7 +541,8 @@ object EditorLayoutContract:
         resolved.footer.nonEmpty,
         itemGapRows,
         itemTargetRows,
-        resolved.keyHintRow.nonEmpty
+        resolved.keyHintRow.nonEmpty,
+        headerGap
       ),
       headerRect = Option.when(resolved.header.nonEmpty && contentRect.height > 0)(
         LayoutRect(contentRect.x, contentRect.y, contentRect.width, 1)
@@ -559,4 +569,4 @@ object EditorLayoutContract:
       case _ => 0.0
 
   private def itemTargetRowsFor(content: SurfaceContent, state: AppState): Int =
-    SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+    SurfaceFrameLayout.itemTargetRowsFor(content, state)

@@ -30,6 +30,8 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_, _) |
           SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
         capWidth(contentRect.width)
+      // Half the window, beside the picker that opened it below the cursor.
+      case SurfaceContent.VersionPreview(_, _, _) => math.min(contentRect.width, math.max(24, contentRect.width / 2))
       // The command picker is the palette (#2577), so it keeps the palette's width.
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) if picker.isCommandPicker =>
         capWidth(contentRect.width)
@@ -91,13 +93,13 @@ private[layout] object FloatingSurfaceSizing:
           hasFooter = false,
           borderCells = borderCells,
           itemGapRows = state.effectiveUiElementGap,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.ContextMenu(menu) =>
         ContextMenuSurfaceComposition.frameHeight(
           menu,
           itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)
@@ -106,6 +108,8 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.Terminal(_, _) | SurfaceContent.Outline(_, _, _, _) | SurfaceContent.Comments(_, _, _) |
           SurfaceContent.Diagnostics(_, _, _) | SurfaceContent.MarkdownPreview(_, _) =>
         math.min(8, math.max(4, maxHeight - 1))
+      // A version is read like the document itself, so it takes all the height there is.
+      case SurfaceContent.VersionPreview(_, _, _)  => math.max(4, maxHeight - 1)
       case SurfaceContent.ShortcutsHelp(groups, _) =>
         // Wants enough rows for every group heading plus its entries, but never more than the viewport allows --
         // `resolveShortcutsHelp` clips to whatever height it is actually given.

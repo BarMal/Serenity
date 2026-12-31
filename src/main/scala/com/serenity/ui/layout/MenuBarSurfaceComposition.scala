@@ -18,17 +18,29 @@ object MenuBarSurfaceComposition:
   def titleRect(titles: List[String], index: Int, rect: LayoutRect): Option[LayoutRect] =
     placed(titles, rect).lift(index).map(_._2)
 
-  def forTitles(titles: List[String], open: Option[Int], rect: LayoutRect): ResolvedSurfaceComposition =
+  /** `letters` are the indices in each title of its letter for Alt, underlined; empty while none are shown. */
+  def forTitles(
+    titles: List[String],
+    open: Option[Int],
+    rect: LayoutRect,
+    letters: List[Option[Int]] = Nil
+  ): ResolvedSurfaceComposition =
     val shown = placed(titles, rect).zipWithIndex
     val boxes = shown.map {
       case ((title, at), index) =>
+        val selected = open.contains(index)
         SurfacePaintBox(
           kind = SurfacePaintKind.Text,
           rect = pixels(at),
           text = Some(padded(title)),
           focusId = Some(focusId(index)),
           semanticLabel = Some(s"$title menu"),
-          selected = open.contains(index)
+          selected = selected,
+          segments = letters
+            .lift(index)
+            .flatten
+            .toList
+            .map(letter => OverlaySegment(padded(title), selected = selected, mnemonic = Some(letter + PaddingCells)))
         )
     }
     val bounds = pixels(rect)

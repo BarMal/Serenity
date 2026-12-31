@@ -44,13 +44,17 @@ enum StartupActionSection:
   case Session
   case Workflow
 
+/** A recent file or folder as the start page's sections show it: its name, and the folder holding it. */
+final case class RecentPlace(name: String, folder: String, isFolder: Boolean)
+
 final case class StartupAction(
     id: String,
     label: String,
     command: Command,
     shortcut: Option[Char] = None,
     detail: Option[String] = None,
-    section: StartupActionSection = StartupActionSection.Session
+    section: StartupActionSection = StartupActionSection.Session,
+    recent: Option[RecentPlace] = None
 ):
 
   def renderedLabel: String =
@@ -199,7 +203,7 @@ object StartupPage:
   // Cells kept clear on each side of a wrapped status message.
   private val StatusMarginCells = 2
 
-  private[models] def statusRows(message: String, widthCells: Int): List[String] =
+  private[serenity] def statusRows(message: String, widthCells: Int): List[String] =
     val rows = CellWrapping.wrapCells(message, math.max(1, widthCells - 2 * StatusMarginCells))
     if rows.size == 1 then List(message) else rows
 
@@ -210,6 +214,9 @@ enum ContextMenuAction:
   case Run(command: Command)
   case SwitchTo(bufferId: BufferId)
   case Inert
+
+  /** A submenu: its items open in a menu of their own beside the row. */
+  case Open(items: List[ContextMenuItem])
 
 /** `startsGroup` marks the first item of a group; the group before it is set apart by a line, never by a row.
   * `accelerator` is the key that does the same, as a person reads it; a disabled item cannot be highlighted or chosen;
@@ -222,7 +229,9 @@ final case class ContextMenuItem(
     startsGroup: Boolean = false,
     accelerator: Option[String] = None,
     enabled: Boolean = true,
-    checked: Option[Boolean] = None
+    checked: Option[Boolean] = None,
+    // The index in `label` of the letter that chooses the item while its menu is open: menu bar menus only.
+    mnemonic: Option[Int] = None
 )
 
 object ContextMenuItem:
@@ -258,8 +267,18 @@ final case class ShortcutHelpGroup(title: String, entries: List[ShortcutHelpEntr
 /** One row of the mode/tab corner widget's tab list (issue #1307): `title` is the buffer's display name (a file's name,
   * or `Buffer <id>` for one not yet saved to disk) -- never the full path, matching `RendererPaneChrome.renderHeader`'s
   * existing per-pane header title.
+  *
+  * `label` is what the tab strip shows in place of the title when tabs carry no file names; `title` stays the name for
+  * menus and assistive technology.
   */
-final case class TabListEntry(bufferId: BufferId, title: String, isDirty: Boolean, isPreview: Boolean = false)
+final case class TabListEntry(
+    bufferId: BufferId,
+    title: String,
+    isDirty: Boolean,
+    isPreview: Boolean = false,
+    label: Option[String] = None
+):
+  def shown: String = label.getOrElse(title)
 
 enum SurfacePresentation:
   case Floating(anchor: Option[CursorPosition], placement: SurfacePlacement)
@@ -352,6 +371,11 @@ enum SurfaceContent:
   case ContextMenu(menu: com.serenity.state.models.ContextMenu)
   case CommentLens(state: CommentLensState)
   case MarkdownPreview(bufferId: BufferId, title: String)
+
+  /** A kept version of a document, shown read-only beside Version History from `firstLine` (#1208). `version` is a
+    * buffer of its own, never one of the open buffers.
+    */
+  case VersionPreview(title: String, version: Buffer, firstLine: Int)
   case ModalWorkflow(modal: Modal)
   case Terminal(buffer: String, cursor: Int)
 
@@ -421,6 +445,7 @@ final case class UiSurface(
       case SurfaceContent.Notice(notice, _) if notice.prompt.isDefined               => SurfaceFocusPolicy.Focusable
       case SurfaceContent.Notice(_, _)                                               => SurfaceFocusPolicy.Peek
       case SurfaceContent.FallbackHeader(_)                                          => SurfaceFocusPolicy.Peek
+      case SurfaceContent.VersionPreview(_, _, _)                                    => SurfaceFocusPolicy.Peek
       case SurfaceContent.CommandPalette(_) | SurfaceContent.ModalWorkflow(_) | SurfaceContent.ThemeCreator(_) =>
         SurfaceFocusPolicy.Modal
       case _ if isFloatingPeek => SurfaceFocusPolicy.Peek

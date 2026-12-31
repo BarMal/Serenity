@@ -27,7 +27,9 @@ final case class AccessibleNode(
     bounds: LayoutRect,
     // A control that cannot be used now, and one that is on or off: a menu's disabled and checked items.
     enabled: Boolean = true,
-    checked: Option[Boolean] = None
+    checked: Option[Boolean] = None,
+    // A control that opens a menu of its own, a submenu row, and whether that menu is open now.
+    expanded: Option[Boolean] = None
 )
 
 /** A polite, deduplicated update intended for an assistive technology bridge. */
@@ -189,14 +191,15 @@ object AccessibilitySnapshot:
     state: AppState
   ): List[AccessibleNode] =
     val frame      = SurfaceFrameLayout.forContent(frameRect, content)
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state.persisted.config)
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
     val itemWindow = frame.itemWindow(
       itemCount = items.size,
       selectedIndex = runner.selectedIndex,
       hasHeader = true,
       hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
       itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows = targetRows
+      itemTargetRows = targetRows,
+      headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
     )
     val visibleItems = itemWindow.slice(items)
     val itemBounds = frame
@@ -205,7 +208,8 @@ object AccessibilitySnapshot:
         hasHeader = true,
         hasFooter = items.nonEmpty || runner.statusMessage.nonEmpty,
         itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-        itemTargetRows = targetRows
+        itemTargetRows = targetRows,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
       )
       .collect { case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) => index -> y }
       .toMap
@@ -241,7 +245,7 @@ object AccessibilitySnapshot:
   ): List[AccessibleNode] =
     val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextMenu(menu))
     val targetRows =
-      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state.persisted.config)
+      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state)
     val window = frame.itemWindow(
       menu.items.size,
       menu.selectedIndex,
@@ -270,9 +274,26 @@ object AccessibilitySnapshot:
           state.persisted.focus == Focus.Surface(surfaceId) && selected,
           bound,
           enabled = item.enabled,
-          checked = item.checked
+          checked = item.checked,
+          expanded = item.action match
+            case ContextMenuAction.Open(_) => Some(openedRows(surfaceId, state).contains(window.offset + index))
+            case _                         => None
         )
     }
+
+  /** The rows of the menu `surfaceId` whose submenu is open now. */
+  private def openedRows(surfaceId: SurfaceId, state: AppState): Set[Int] =
+    val chain = ContextMenuChain.of(state).map(_._1)
+    chain
+      .zip(chain.drop(1))
+      .collect {
+        case (parent, child) if parent.id == surfaceId =>
+          child.presentation match
+            case SurfacePresentation.Floating(_, SurfacePlacement.BesideRow(row)) => Some(row)
+            case _                                                                => None
+      }
+      .flatten
+      .toSet
 
   private def modalControls(
     surfaceId: SurfaceId,
@@ -331,11 +352,8 @@ object AccessibilitySnapshot:
     frameRect: LayoutRect,
     state: AppState
   ): List[AccessibleNode] =
-    val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
-    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(
-      SurfaceContent.ContextualToolbar(toolbarState),
-      state.persisted.config
-    )
+    val frame      = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextualToolbar(toolbarState))
+    val targetRows = SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextualToolbar(toolbarState), state)
     val items      = ContextualToolbar.itemsFor(state)
     val normalized = toolbarState.normalized(items)
     val rows       = ContextualToolbarLayout.rowGroups(items, frame.contentRect.width.max(1), normalized.displayMode)
@@ -476,6 +494,7 @@ object AccessibilitySnapshot:
       case SurfaceContent.ModalWorkflow(modal)                    => modal.toString
       case SurfaceContent.StatusLine(_)                           => "Document status"
       case SurfaceContent.MarkdownPreview(_, title)               => s"Preview: $title"
+      case SurfaceContent.VersionPreview(title, _, _)             => s"Version: $title"
       case SurfaceContent.QuickInfo(_)                            => "Quick information"
       case SurfaceContent.FilePreview(path, _)                    => s"Preview: ${path.getFileName}"
       case SurfaceContent.SymbolDefinition(symbol, _)             => s"Symbol: $symbol"

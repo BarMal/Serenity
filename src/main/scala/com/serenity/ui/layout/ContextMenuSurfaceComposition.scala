@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.state.models.{ContextMenu, ContextMenuItem}
+import com.serenity.state.models.{ContextMenu, ContextMenuAction, ContextMenuItem}
 
 /** Declarative composition plan for the editor's right-click context menu (issue #819, slice 2). Mirrors
   * `ModalSurfaceComposition`'s pattern: one resolved plan produces both the paint boxes and the hit regions, from the
@@ -14,6 +14,7 @@ object ContextMenuSurfaceComposition:
 
   // The check mark's column, kept on every row of a menu with an item that is on or off, so the labels line up.
   private val CheckMark   = "✓ "
+  val SubmenuArrow        = "▸"
   private val CheckColumn = "  "
   private val KeyGapCells = 2
 
@@ -43,10 +44,12 @@ object ContextMenuSurfaceComposition:
   def preferredWidth(menu: ContextMenu): Int =
     val footer = Option.when(menu.items.nonEmpty)(s"${menu.items.length}/${menu.items.length}")
     val items = menu.items.map(item =>
-      CharWidth.ofText(shownLabel(menu, item)) + item.accelerator.fold(0)(key => KeyGapCells + CharWidth.ofText(key))
+      CharWidth.ofText(shownLabel(menu, item)) + keyOf(item).fold(0)(key => KeyGapCells + CharWidth.ofText(key))
     )
     val rows = (menu.title :: footer.toList).map(CharWidth.ofText) ++ items
     rows.maxOption.getOrElse(0) + (2 * RowPaddingCells)
+
+  def itemFocusId(index: Int): SurfaceFocusId = SurfaceFocusId(s"context-menu-item-$index")
 
   def forMenu(
     menu: ContextMenu,
@@ -87,11 +90,11 @@ object ContextMenuSurfaceComposition:
         val box = actionBox(
           shownLabel(menu, item),
           SurfaceActionId(s"context-menu-item-$absoluteIndex"),
-          SurfaceFocusId(s"context-menu-item-$absoluteIndex"),
+          itemFocusId(absoluteIndex),
           selected = absoluteIndex == menu.selectedIndex,
           rowRect(bounds, y - content.y)
         ).copy(dividerAbove = item.startsGroup && index > 0)
-        withKey(box, item)
+        withKey(box, item, letterAt(menu, item))
     }
 
     val footerBoxes = slots.collect {
@@ -117,19 +120,28 @@ object ContextMenuSurfaceComposition:
       focusOrder = hits.map(_.focusId)
     )
 
-  /** A key goes on the right of its row, muted; a disabled item is muted whole. */
-  private def withKey(box: SurfacePaintBox, item: ContextMenuItem): SurfacePaintBox =
+  /** What goes on the right of the row: the key that does the same, or the arrow of a row that opens a submenu. */
+  private def keyOf(item: ContextMenuItem): Option[String] =
+    item.action match
+      case ContextMenuAction.Open(_) => Some(SubmenuArrow)
+      case _                         => item.accelerator
+
+  /** Where the item's letter falls in the label as shown, after any check column. */
+  private def letterAt(menu: ContextMenu, item: ContextMenuItem): Option[Int] =
+    item.mnemonic.map(_ + shownLabel(menu, item).length - item.label.length)
+
+  /** A key goes on the right of its row, muted; a disabled item is muted whole; a letter is underlined in the label. */
+  private def withKey(box: SurfacePaintBox, item: ContextMenuItem, letter: Option[Int]): SurfacePaintBox =
     val labelTone = if item.enabled then OverlayTone.Normal else OverlayTone.Muted
-    item.accelerator match
+    val label     = OverlaySegment(box.text.getOrElse(""), selected = box.selected, tone = labelTone, mnemonic = letter)
+    keyOf(item) match
       case Some(key) =>
         box.copy(
-          segments = List(
-            OverlaySegment(box.text.getOrElse(""), selected = box.selected, tone = labelTone),
-            OverlaySegment(key, selected = box.selected, tone = OverlayTone.Muted)
-          ),
+          segments = List(label, OverlaySegment(key, selected = box.selected, tone = OverlayTone.Muted)),
           layout = SurfacePaintLayout.Split
         )
-      case None => box.copy(tone = labelTone)
+      case None if letter.isDefined => box.copy(segments = List(label))
+      case None                     => box.copy(tone = labelTone)
 
   private def textBox(text: String, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(SurfacePaintKind.Text, rect, text = Some(text), semanticLabel = Some(text))

@@ -106,7 +106,9 @@ final case class RuntimeLifecycle(
       */
     observeCommits: ((AppState, AppState) => IO[Unit]) => IO[Unit],
     /** Tells the state manager a frame showing the model at this many commits, or a later one, is on screen (#3225). */
-    framePresented: Long => IO[Unit]
+    framePresented: Long => IO[Unit],
+    /** Registers where to read the state the frame on screen was drawn from, which clicks aim at (#3297). */
+    followScreen: IO[Option[AppState]] => IO[Unit]
 )
 
 /** Supplies effects for the language-server interpreter.
@@ -252,6 +254,8 @@ object StateManager:
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
+    // Runs on the analysis lane ahead of each document analysis; a spec can make one slow to start.
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
@@ -260,7 +264,11 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    fullScreen: WindowFullScreen = WindowFullScreen.none
+    fullScreen: WindowFullScreen = WindowFullScreen.none,
+    // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
+    delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
+    // When each typed key is stamped, for undo grouping and the typing quiet window; a spec can drive it by hand.
+    keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
   )(using Balance, LoggerFactory[IO]): Resource[IO, StateManager] =
     val themeManager = AppThemeManager.create
     val renderCaches =
@@ -315,7 +323,9 @@ object StateManager:
         appearanceDetector = appearanceDetector,
         sessionDecodes = sessionDecodes,
         windowFullScreen = fullScreen,
-        versionKeeper = versionKeeper
+        versionKeeper = versionKeeper,
+        delayClock = delayClock,
+        keyClock = keyClock
       )
     yield runtime
     for
@@ -328,16 +338,19 @@ object StateManager:
       runtime <- Resource.eval(prepared(resolvedSessionRootOverride, versionKeeper))
       manager <- fromRuntime(
         runtime,
-        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches))
+        WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches)),
+        beforeDocumentAnalysisJob
       )
     yield manager
 
   /** Assembles a state manager over an already-built runtime -- the seam specs use to substitute infrastructure such as
     * a gated `FileManager`.
     */
-  private[manager] def fromRuntime(runtime: StateManagerRuntime, wrapAhead: WrapAhead = WrapAhead.none)(using
-    Balance
-  ): Resource[IO, StateManager] =
+  private[manager] def fromRuntime(
+    runtime: StateManagerRuntime,
+    wrapAhead: WrapAhead = WrapAhead.none,
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit
+  )(using Balance): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
         runtime.modelRef,
@@ -355,7 +368,9 @@ object StateManager:
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
         dictionaryCache = runtime.dictionaryCache,
-        wrapAhead = wrapAhead
+        beforeDocumentAnalysisJob = beforeDocumentAnalysisJob,
+        wrapAhead = wrapAhead,
+        delayClock = runtime.delayClock
       )
       .evalMap { operations =>
         val manager = new StateManagerImpl(runtime, operations)
@@ -430,7 +445,8 @@ object StateManager:
       runtime.appearanceDetector,
       runtime.configOnDisk,
       runtime.windowFullScreen,
-      runtime.versionKeeper
+      runtime.versionKeeper,
+      runtime.keyClock
     )
 
     export composition.*

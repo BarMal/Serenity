@@ -158,6 +158,18 @@ object MenuBarMode:
   def fromConfigKey(value: String): Option[MenuBarMode] =
     MenuBarMode.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** When the letters that open the menu bar's menus are underlined: only once Alt is in play (held, or the bar shown by
+  * it or a menu open), or whenever the bar shows.
+  */
+enum MenuLetterUnderline(val configKey: String):
+  case OnAlt  extends MenuLetterUnderline("on-alt")
+  case Always extends MenuLetterUnderline("always")
+
+object MenuLetterUnderline:
+
+  def fromConfigKey(value: String): Option[MenuLetterUnderline] =
+    MenuLetterUnderline.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 /** Which chrome the window starts from. A layout is a base the config file is read over: `Minimal` begins with line
   * numbers, pane headers, the status bar, the tab strip and the scrollbar all off, `Conventional` with all of them on,
   * and a key the user writes still wins over either.
@@ -337,3 +349,29 @@ object CornerPosition:
       case "bottom-left"  => Some(CornerPosition.BottomLeft)
       case "bottom-right" => Some(CornerPosition.BottomRight)
       case _              => None
+
+/** The weight a docked panel's title is drawn in. */
+enum PanelTitleStyle(val configKey: String):
+  case Bold  extends PanelTitleStyle("bold")
+  case Plain extends PanelTitleStyle("plain")
+
+object PanelTitleStyle:
+
+  def fromConfigKey(value: String): Option[PanelTitleStyle] =
+    PanelTitleStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
+/** How the start page is laid out: in groups under headings, with a row's folder or key at the column's right edge,
+  * beside its name, or with the whole row centred; or as the single centred list it was.
+  */
+enum StartPageStyle(val configKey: String):
+  case Justified extends StartPageStyle("justified")
+  case Left      extends StartPageStyle("left")
+  case Centred   extends StartPageStyle("centred")
+  case Plain     extends StartPageStyle("list")
+
+object StartPageStyle:
+
+  val Default: StartPageStyle = Justified
+
+  def fromConfigKey(value: String): Option[StartPageStyle] =
+    StartPageStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
