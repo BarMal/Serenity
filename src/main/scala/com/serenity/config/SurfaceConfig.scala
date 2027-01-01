@@ -30,6 +30,7 @@ final case class SurfaceConfig(
     noticeTint: NoticeTint = NoticeTint.Subtle,
     noticeAccentBar: Boolean = true,
     contextMenuDividers: Boolean = true,
+    contextMenuContents: ContextMenuContents = ContextMenuContents.Short,
     lineNumberDivider: LineNumberDivider = LineNumberDivider.Default,
     // E-reader-style column layout (issue #1338, Phase 1): global toggle, no per-document/per-pane settings
     // infrastructure exists today. Only takes effect while `wordWrapEnabled` is also on -- otherwise a no-op, falling

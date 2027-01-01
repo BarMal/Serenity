@@ -10,6 +10,10 @@ enum MenuTitle(val text: String):
   case Window  extends MenuTitle("Window")
   case Help    extends MenuTitle("Help")
   case Session extends MenuTitle("Session")
+  case Editor  extends MenuTitle("Editor")
+  case Format  extends MenuTitle("Format")
+  case GoTo    extends MenuTitle("Go To")
+  case More    extends MenuTitle("More")
 
 /** Menu content that depends on the running session, so the shell fills it in when the menu opens. */
 enum DynamicSource:
