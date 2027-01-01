@@ -13,7 +13,8 @@ class TuiSettingsSpec extends TuiSpec:
       _ <- openSettings
       _ <- verify("settings root") { screen =>
         screen.containsText("Settings") shouldBe true
-        screen.containsText("↑↓ move • Enter open • Esc back • ←→ change") shouldBe true
+        screen.containsText("↑↓ move • Enter open • Esc back") shouldBe true
+        screen.containsText("←→ change") shouldBe false
       }
       _ <- verifyState("surface")(current => current.runtime.uiSurfaces should have size 1)
     yield ()

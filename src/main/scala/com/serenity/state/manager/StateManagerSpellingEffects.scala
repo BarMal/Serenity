@@ -59,7 +59,9 @@ final private[manager] class StateManagerSpellingEffects(
     currentState.flatMap { state =>
       misspellingAtCursor(state).traverse_ { (paneId, found) =>
         spellingSuggestions(found.word).flatMap { suggestions =>
-          val menu = ContextMenu("spelling", Focus.EditorPane(paneId), SpellingMenu.items(found, suggestions))
+          val contents = state.persisted.config.surfaceConfig.contextMenuContents
+          val menu =
+            ContextMenu("Spelling", Focus.EditorPane(paneId), SpellingMenu.items(found, suggestions, contents))
           commitTransition(EditorContextMenuHitTesting.withMenu(_, menu, CursorPosition(found.line, found.start)))
         }
       }
