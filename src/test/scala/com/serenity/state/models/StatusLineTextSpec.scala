@@ -5,6 +5,7 @@ import com.serenity.config.StatusSegment
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.LspProgressTask
 import com.serenity.rope.Balance
+import com.serenity.testkit.TestPaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,7 +45,7 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
   }
 
   private def inBook(text: String, bookGoal: Option[Int], wordGoal: Option[Int]): AppState =
-    val folder  = java.nio.file.Path.of("/books/night")
+    val folder  = TestPaths.absolute("books/night")
     val chapter = Buffer.fromString(bufferId, text)
     val named   = chapter.copy(document = chapter.document.copy(filePath = Some(folder.resolve("01.md"))))
     val book = BookOutline(
@@ -83,13 +84,56 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
     val base = inBook("one two three", bookGoal = Some(120000), wordGoal = None)
     val book = base.runtime.bookOutline.map(outline =>
       outline.copy(sources =
-        outline.sources :+ BookSource(java.nio.file.Path.of("/books/night/03.md"), None, Left(BookSource.TooLarge))
+        outline.sources :+ BookSource(TestPaths.absolute("books/night/03.md"), None, Left(BookSource.TooLarge))
       )
     )
     val state = base.copy(runtime = base.runtime.copy(bookOutline = book))
 
     StatusLineText.render(state, List(StatusSegment.WordGoal)) shouldBe
       Some("84,210 / 120,000 words (70%), 1 file not counted")
+  }
+
+  private def today(text: String, tally: Option[DayTally], dailyGoal: Option[Int] = None): AppState =
+    val path    = TestPaths.absolute("books/night/01.md")
+    val chapter = Buffer.fromString(bufferId, text)
+    val named   = chapter.copy(document = chapter.document.copy(filePath = Some(path)))
+    val book    = BookOutline(path.getParent, Vector(BookSource(path, None, Right(Nil))), dailyGoal = dailyGoal)
+    AppState.initial.copy(
+      persisted = AppState.initial.persisted.copy(
+        buffers = Map(bufferId -> named),
+        writingDays = tally.map(path.getParent.toString -> _).toMap
+      ),
+      runtime = AppState.initial.runtime.copy(bookOutline = Some(book))
+    )
+
+  private val dayStartedAt = DayTally(java.time.LocalDate.of(2026, 12, 30), 2, 2, 0, 0L)
+
+  "WordsToday" should "show the words written since the day's tally started" in {
+    StatusLineText.render(today("one two three four five", Some(dayStartedAt)), List(StatusSegment.WordsToday)) shouldBe
+      Some("+3 today")
+  }
+
+  it should "show a net loss as a negative count" in {
+    StatusLineText.render(today("one", Some(dayStartedAt)), List(StatusSegment.WordsToday)) shouldBe Some("-1 today")
+  }
+
+  it should "show progress toward the book's daily goal" in {
+    val state = today("one two three four five", Some(dayStartedAt), dailyGoal = Some(1500))
+
+    StatusLineText.render(state, List(StatusSegment.WordsToday)) shouldBe Some("+3 / 1,500 today")
+  }
+
+  it should "read nothing written yet before the day's first count" in {
+    StatusLineText.render(today("one two", None), List(StatusSegment.WordsToday)) shouldBe Some("+0 today")
+  }
+
+  it should "ask for a save before it can count a document that has none" in {
+    StatusLineText.render(stateWith("one two", wordGoal = None), List(StatusSegment.WordsToday)) shouldBe
+      Some("Save to count today's words")
+  }
+
+  it should "be offered by its config key" in {
+    StatusSegment.fromConfigKey("words_today") shouldBe Some(StatusSegment.WordsToday)
   }
 
   "Language" should "show the work its language server reports as running" in {

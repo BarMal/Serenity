@@ -28,7 +28,18 @@ object JumpAhead:
 
   /** Lays pages out into `scene`, wrapping through `wrapCache`, and hands each to `warm`. */
   def into(wrapCache: WrappedLineCache, scene: AuthoritativeUiScene, warm: SceneAhead.Warmer): WrapAhead =
-    oneAtATime((state, current) => predicted(state, wrapCache).flatMap(scene.prepareAhead).foreach(warm(_, current)))
+    val failures = WrapAhead.PrepareFailures.logging()
+    def layOutView(target: AppState, current: () => Boolean): Unit =
+      scene.prepareAhead(target).foreach(warm(_, current))
+    val jumps = oneAtATime(
+      (state, current) => predicted(state, wrapCache).foreach(layOutView(_, current)),
+      failures = failures
+    )
+    new WrapAhead:
+      def after(state: AppState): Unit = jumps.after(state)
+
+      override def layOut(target: AppState): Unit =
+        WrapAhead.reporting(layOutView(_, () => true), target, failures)
 
   /** What has focus and would jump on Enter. Nothing else is ever answered ahead of Enter: any other prompt's or list's
     * answer does more than move the view.

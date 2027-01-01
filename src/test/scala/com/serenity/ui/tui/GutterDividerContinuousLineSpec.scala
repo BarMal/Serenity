@@ -1,5 +1,8 @@
 package com.serenity.ui.tui
 
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.LineNumberDivider
+
 import TuiScenarios.*
 
 /** #1483: the vertical divider between the line-number gutter and the document body rendered as short per-line dashes
@@ -14,8 +17,9 @@ class GutterDividerContinuousLineSpec extends TuiSpec:
     * gutter (see `TuiEditingSpec.ContentColumn`) -- so column index 2 is the boundary against the document body.
     */
   private val DividerColumn = 2
+  private val striped       = TuiEnvironment.default.withConfig(_.withLineNumberDivider(LineNumberDivider.Stripe))
 
-  "the gutter" should "paint one continuous divider colour down every body row" in runTui() {
+  "the gutter" should "paint one continuous divider colour down every body row" in runTui(striped) {
     for
       _ <- typeDocument("first line", "second line", "third line")
       _ <- verify("continuous divider") { screen =>
@@ -31,7 +35,7 @@ class GutterDividerContinuousLineSpec extends TuiSpec:
     yield ()
   }
 
-  it should "keep the same divider colour on rows with and without a line number" in runTui() {
+  it should "keep the same divider colour on rows with and without a line number" in runTui(striped) {
     for
       _ <- typeDocument(
         "a line long enough that word wrap folds it onto a continuation row down below",
