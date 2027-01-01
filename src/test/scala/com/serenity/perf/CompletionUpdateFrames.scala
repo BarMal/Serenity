@@ -26,7 +26,7 @@ private[perf] object CompletionUpdateFrames:
       manager.applyEvent(LspEvent.LspCompletionReceived(Listed, caret)).unsafeRunSync()
       val before = manager.getCurrentState.unsafeRunSync()
       manager.applyEvent(LspEvent.LspCompletionReceived(Narrowed, caret)).unsafeRunSync()
-      LaptopFrameBenchmarks.AlternatingTransition(backend, before, manager.getCurrentState.unsafeRunSync())
+      AlternatingTransition(backend, before, manager.getCurrentState.unsafeRunSync())
     BenchmarkRunner.Benchmark.building(update)(
       BenchmarkRunner.Benchmark(
         "laptop.render.completion_update_2x.skia_raster",

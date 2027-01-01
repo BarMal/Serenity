@@ -100,6 +100,19 @@ final case class OverlayViews(
   def all: List[TextOverlayView] =
     modal ++ aboveCursorStack ++ belowCursorStack ++ belowCursor ++ cornerStack ++ tabBar ++ menuBar
 
+  /** These without the floating panels `ids`. A dialog stays: it dims the page, so the page is not drawn without it. */
+  def without(ids: Set[SurfaceId]): OverlayViews =
+    def stays(view: TextOverlayView): Boolean = !view.surfaceId.exists(ids)
+    if ids.isEmpty then this
+    else
+      copy(
+        aboveCursor = aboveCursor.filter(stays),
+        aboveCursorStack = aboveCursorStack.filter(stays),
+        belowCursor = belowCursor.filter(stays),
+        belowCursorStack = belowCursorStack.filter(stays),
+        cornerStack = cornerStack.filter(stays)
+      )
+
 object OverlayViewModel:
   private val InactiveFloatingPanelAlphaMultiplier = 0.68f
 
