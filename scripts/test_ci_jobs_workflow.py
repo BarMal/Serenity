@@ -107,6 +107,16 @@ class JobLayoutTests(unittest.TestCase):
         # In the background, so the sampler can neither hold the step open nor fail it.
         self.assertTrue(line.rstrip().endswith("&"))
 
+    def test_the_test_job_warms_the_gl_stack_before_the_suite_without_being_able_to_fail_it(self) -> None:
+        steps = _steps(_job("test"))
+        warm = next(i for i, step in enumerate(steps) if "warm-page-cache.sh gl" in step)
+        suite = next(i for i, step in enumerate(steps) if "sbt -v test" in step)
+        self.assertLess(warm, suite)
+        self.assertIn("continue-on-error: true", steps[warm])
+
+    def test_the_warm_up_tests_run_with_the_other_script_tests(self) -> None:
+        self.assertIn("scripts.test_warm_page_cache", _CI)
+
     def test_the_linux_sampler_tests_run_with_the_other_script_tests(self) -> None:
         self.assertIn("scripts.test_sample_linux_memory", _CI)
 
