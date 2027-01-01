@@ -22,9 +22,19 @@ object InAppTrialWindow:
 
   private val Poll = 5.millis
 
-  def apply(driver: RendererTrialWindow.Driver, timings: FrameTimings, timeout: FiniteDuration): Window =
-    case Step.Type(char) => answered(clearKeys(timings), driver.typeCharacter(char), keyMs(timings), timeout)
-    case Step.PageDown   => answered(clearKeys(timings), driver.pressPageDown, keyMs(timings), timeout)
+  /** `keyTimed` is told each key a step was timed by, its stages and splits after the step's kind (`kind=type` or
+    * `kind=pagedown`), so a run can be read stage by stage and not only by its percentiles.
+    */
+  def apply(
+    driver: RendererTrialWindow.Driver,
+    timings: FrameTimings,
+    timeout: FiniteDuration,
+    keyTimed: String => IO[Unit] = _ => IO.unit
+  ): Window =
+    case Step.Type(char) =>
+      answered(clearKeys(timings), driver.typeCharacter(char), keyMs(timings, "type", keyTimed), timeout)
+    case Step.PageDown =>
+      answered(clearKeys(timings), driver.pressPageDown, keyMs(timings, "pagedown", keyTimed), timeout)
     case Step.FullRedraw(Redraw.ThemeToggle) =>
       answered(clearFrames(timings), driver.toggleTheme, frameMs(timings), timeout)
     case Step.FullRedraw(Redraw.Resize) => IO.pure(None)
@@ -62,8 +72,10 @@ object InAppTrialWindow:
   private def clearKeys(timings: FrameTimings): IO[Unit]   = IO(timings.keyLatency.drain()).void
   private def clearFrames(timings: FrameTimings): IO[Unit] = IO(timings.drain()).void
 
-  private def keyMs(timings: FrameTimings): IO[Option[Double]] =
-    IO(timings.keyLatency.drain().keys.map(_.keyToScreenNanos).maxOption.map(_ / 1_000_000.0))
+  private def keyMs(timings: FrameTimings, kind: String, keyTimed: String => IO[Unit]): IO[Option[Double]] =
+    IO(timings.keyLatency.drain().keys)
+      .flatTap(_.traverse_(key => keyTimed(s"kind=$kind ${key.logLine}")))
+      .map(keys => keys.map(_.keyToScreenNanos).maxOption.map(_ / 1_000_000.0))
 
   private def frameMs(timings: FrameTimings): IO[Option[Double]] =
     IO(timings.drain().phases.get(FramePhase.InputToPaint).map(_.maxMs))

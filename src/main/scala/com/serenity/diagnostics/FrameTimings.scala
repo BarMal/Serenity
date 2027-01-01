@@ -295,11 +295,17 @@ final class FrameTimings(
   final case class CanvasPaint(startedAt: Long, source: PaintSource):
     def finished(): Unit = paintFinished(startedAt, source)
 
-  /** `hopNanos` is how long the end of the paint took to reach this call, when the layer says so; it splits the paint.
+  /** `hopNanos` is how long the end of the paint took to reach this call, when the layer says so; `swapNanos` how long
+    * a GL window's swap took. Either splits the paint.
     */
-  def paintFinished(startedAt: Long, source: PaintSource = PaintSource.Canvas, hopNanos: Option[Long] = None): Unit =
+  def paintFinished(
+    startedAt: Long,
+    source: PaintSource = PaintSource.Canvas,
+    hopNanos: Option[Long] = None,
+    swapNanos: Option[Long] = None
+  ): Unit =
     update(_.paintFinished(startedAt, source, _, hopNanos))
-    keyLatency.paintFinished(source, hopNanos)
+    keyLatency.paintFinished(source, hopNanos, swapNanos)
 
   def timed[A](phase: FramePhase)(work: => A): A =
     if measuring then
