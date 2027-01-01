@@ -52,10 +52,19 @@ object FloatingSurfaceLayout:
     */
   private def placedWithoutCaret(surface: UiSurface, state: AppState): Boolean =
     surface.content match
-      case SurfaceContent.StartPage(_) | SurfaceContent.ContextualToolbar(_) => false
-      case SurfaceContent.CommandPalette(_)                                 => true
+      case SurfaceContent.StartPage(_) | SurfaceContent.ContextualToolbar(_)            => false
+      case SurfaceContent.CommandPalette(_)                                             => true
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) if list.isCommandPicker => true
       case _ => state.persisted.focus == Focus.Surface(surface.id)
+
+  /** Find, Replace and the line prompt are as wide as the text they act on; with no text they keep to the dialogs'
+    * width rather than spanning the window.
+    */
+  private def caretlessWidth(content: SurfaceContent, width: Int): Int =
+    content match
+      case SurfaceContent.ModalWorkflow(_: Modal.Find | _: Modal.ReplaceWorkflow | _: Modal.TextPrompt) =>
+        FloatingSurfaceSizing.capWidth(width)
+      case _ => width
 
   /** Centred across the window with its top a fifth of the way down. */
   private def caretlessRect(
@@ -66,7 +75,7 @@ object FloatingSurfaceLayout:
     forcedHeight: Option[Int]
   ): LayoutRect =
     val window = LayoutRect(0, 0, viewport.width, viewport.height)
-    val width  = FloatingSurfaceSizing.width(content, state, window)
+    val width  = caretlessWidth(content, FloatingSurfaceSizing.width(content, state, window))
     val top    = topYOverride.getOrElse(viewport.height / 5)
     val height = forcedHeight.getOrElse(
       calculateFloatingSurfaceHeight(content, width, viewport.height, state, viewport.height - top)
