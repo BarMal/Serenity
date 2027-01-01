@@ -16,9 +16,6 @@ private[command] object CommandRunnerSearch:
     val unquoted = term.trim.stripPrefix("\"").stripSuffix("\"").toLowerCase(Locale.ROOT)
     NonAlphanumericRun.matcher(unquoted).replaceAll(" ").trim
 
-  private[command] def isSpecificSettingQuery(term: String): Boolean =
-    term.split(" ").count(_.nonEmpty) > 1
-
   private[command] def isExactSettingsTarget(item: CommandSurfaceItem, term: String): Boolean =
     item match
       case item: CommandSurfaceItem.SettingSearchItem =>
@@ -40,10 +37,10 @@ private[command] object CommandRunnerSearch:
       isGenerated: Boolean
   )
 
-  /** A generated row found only in its explanation, or a group found only through a generated row. An explanation is
-    * the config file's own prose, long enough to hold most words, so it counts only when nothing else is found.
+  /** A generated row found only in its explanation. An explanation is the config file's own prose, long enough to hold
+    * most words, so it counts only when nothing else is found.
     */
-  private[command] val LastResortRank = 5
+  private[command] val LastResortRank = 8
 
   private[command] object SettingHaystack:
 
@@ -74,14 +71,20 @@ private[command] object CommandRunnerSearch:
     // for "command runner" match a wall of unrelated key bindings ahead of Interface Density, whose *hint* actually
     // describes the command runner/palette's visible-item count. A match against the human-facing label/hint is real
     // relevance; a match that only exists via id/breadcrumb namespacing is a weaker, tie-breaking signal.
+    //
+    // A name counts before an id, and both before a description. The path (id and breadcrumb) helps only a search of
+    // two or more words, and only once one of them is in the name: "look corner" narrows to UI Corner Radius, while
+    // "look" alone does not list every setting under Look.
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
-    if haystack.label == term || haystack.id == term then Some(0)
-    else if haystack.label.startsWith(term) || haystack.id.startsWith(term) then Some(1)
-    else if haystack.isGenerated then
-      if allMatch(haystack.label) then Some(4)
-      else Option.when(allMatch(haystack.everything))(LastResortRank)
-    else if allMatch(haystack.labelAndHint) then Some(2)
-    else if allMatch(haystack.everything) then Some(3)
+    def narrowedByPath         = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
+    if haystack.label == term then Some(0)
+    else if haystack.id == term then Some(1)
+    else if haystack.label.startsWith(term) then Some(2)
+    else if allMatch(haystack.label) then Some(if haystack.isGenerated then 4 else 3)
+    else if haystack.id.startsWith(term) || allMatch(haystack.id) then Some(5)
+    else if haystack.isGenerated then Option.when(allMatch(haystack.labelAndHint) || narrowedByPath)(LastResortRank)
+    else if narrowedByPath then Some(6)
+    else if allMatch(haystack.labelAndHint) then Some(7)
     else None
 
   private[command] def itemLabel(item: CommandSurfaceItem): String =

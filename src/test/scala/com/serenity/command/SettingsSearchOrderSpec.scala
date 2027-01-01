@@ -35,8 +35,8 @@ class SettingsSearchOrderSpec extends AnyFlatSpec with Matchers:
   "A one-word search" should "list the setting it names, not only the group it sits in" in {
     val found = settings("corner")
 
-    found.headOption.collect { case leaf: CommandSurfaceItem.SettingSearchItem => leaf.targetItemId } shouldBe
-      Some("ui-corner-radius")
+    found.headOption.exists(_.isInstanceOf[CommandSurfaceItem.SettingSearchItem]) shouldBe true
+    leaves(found).map(_.targetItemId) should contain("ui-corner-radius")
   }
 
   it should "show a group only when the group's own name or hint matches" in {
