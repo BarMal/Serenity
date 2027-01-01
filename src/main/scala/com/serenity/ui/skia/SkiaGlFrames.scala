@@ -6,6 +6,7 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{
   BackendCaches,
+  DeviceArea,
   DevicePixels,
   FontSpec,
   RenderSurface,
@@ -49,10 +50,30 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
     * size, or `render` failing. A frame that failed has drawn whatever it drew before; the next frame still draws.
     */
   def draw(settings: GlFrameSettings)(render: RenderSurface => Unit): Either[String, Unit] =
+    drawNoting(settings)(render).map(_ => ())
+
+  /** [[draw]], with what the frame changed on the surface. */
+  private[skia] def drawNoting(settings: GlFrameSettings)(
+    render: RenderSurface => Unit
+  ): Either[String, WindowChange] =
     page(settings).flatMap { made =>
-      val surface = surfaceOver(made.offscreen, settings, screen = Some(settings.screen))
-      rendered(surface)(render).map(_ => context.direct.flushAndSubmit(made.offscreen, false))
+      val changes = ChangeRecorder(
+        settings.deviceScale,
+        settings.deviceScale,
+        made.offscreen.getWidth,
+        made.offscreen.getHeight,
+        new PresentPhases
+      )
+      val surface = surfaceOver(made.offscreen, settings, screen = Some(settings.screen), changes = Some(changes))
+      rendered(surface)(render).map { _ =>
+        context.direct.flushAndSubmit(made.offscreen, false)
+        WindowChange.Areas(changes.moves.map(movedOver) ++ changes.paintRecords)
+      }
     }
+
+  /** Where rows were moved to; where they came from, a frame paints whatever it leaves there. */
+  private def movedOver(move: RasterCopyPlan.Move): DeviceArea =
+    move.area.copy(top = move.area.top + move.dyPx)
 
   /** What `render` paints in `area` (logical pixels) of a frame, on a surface of its own that starts out clear. */
   def picture(settings: GlFrameSettings, area: PixelRect)(render: RenderSurface => Unit): Either[String, MovingPanel] =
@@ -81,6 +102,7 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
     target: Surface,
     settings: GlFrameSettings,
     screen: Option[ScreenIdentity],
+    changes: Option[ChangeRecorder] = None,
     keepsContent: Boolean = true
   ): SkiaRenderSurface =
     SkiaRenderSurface.retaining(
@@ -93,6 +115,7 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
       SkiaTextCaches.of(settings.backendCaches),
       settings.textCaches.styledFonts,
       screen = screen,
+      changes = changes,
       keepsContent = keepsContent
     )
 

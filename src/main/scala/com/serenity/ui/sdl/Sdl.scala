@@ -89,6 +89,9 @@ final class Sdl private (
   def hideWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(HideWindow)(handle(HideWindow).invokeExact(window.handle): Boolean)
 
+  def isHidden(window: SdlWindow): Boolean =
+    ((handle(GetWindowFlags).invokeExact(window.handle): Long) & SdlLayouts.WindowHidden) != 0L
+
   def raiseWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(RaiseWindow)(handle(RaiseWindow).invokeExact(window.handle): Boolean)
 
@@ -298,12 +301,25 @@ final class Sdl private (
   def glSetSwapInterval(interval: Int): Either[SdlError, Unit] =
     checked(GlSetSwapInterval)(handle(GlSetSwapInterval).invokeExact(interval): Boolean)
 
+  /** The interval in force on the current context, once one is known. */
+  def glSwapInterval: Option[Int] =
+    scratch { area =>
+      val interval = area.allocate(ValueLayout.JAVA_INT)
+      val known    = handle(GlGetSwapInterval).invokeExact(interval): Boolean
+      Option.when(known)(interval.get(ValueLayout.JAVA_INT, 0L))
+    }
+
   /** Shows what was drawn since the last swap; with an interval of 1 it returns when the display is ready for more. */
   def glSwapWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(GlSwapWindow)(handle(GlSwapWindow).invokeExact(window.handle): Boolean)
 
   /** Whether the GL context current on the calling thread is an EGL one, the kind Skia's lookup is built for. */
-  def eglCurrent: Boolean = (handle(EglGetCurrentDisplay).invokeExact(): MemorySegment).address() != 0L
+  def eglCurrent: Boolean = eglDisplay.isDefined
+
+  /** The EGL display of the context current on the calling thread, if it is an EGL one. */
+  def eglDisplay: Option[MemorySegment] =
+    val display = handle(EglGetCurrentDisplay).invokeExact(): MemorySegment
+    Option.when(display.address() != 0L)(display)
 
   /** The address of a GL function of the current context, by name. An EGL implementation may answer for a name it does
     * not know, so a name that is not a GL function can still come back with an address.
