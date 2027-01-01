@@ -8,7 +8,7 @@ import scala.util.Try
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretPaint, DeviceArea, RenderSurface, ThumbPaint}
+import com.serenity.ui.renderer.{CaretPaint, DeviceArea, DevicePixels, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow, SdlWindow, WindowBuffers}
 import org.jetbrains.skia.{BlendMode, Canvas, Image, Paint, Rect, SamplingMode}
 
@@ -32,7 +32,8 @@ final class SkiaGlPresenter private (
     frames: SkiaGlFrames,
     beforeSwap: Sdl => Unit,
     timings: FrameTimings,
-    buffers: WindowBuffers
+    buffers: WindowBuffers,
+    windowPixels: () => DevicePixels
 ):
   import SkiaGlPresenter.*
 
@@ -145,7 +146,7 @@ final class SkiaGlPresenter private (
     result.future
 
   private def present(sdl: Sdl): Unit =
-    drawn.get.foreach { (settings, made) =>
+    drawn.get.map((settings, made) => (settings, shownNow(settings, made))).foreach { (settings, made) =>
       val started = timings.paintStarted(PaintSource.Swap)
       val canvas  = made.window.getCanvas
       val overlay = overlayAreas(settings.deviceScale)
@@ -222,6 +223,15 @@ final class SkiaGlPresenter private (
     val bottom = math.ceil(area.getBottom).toInt + 1
     DeviceArea(left, top, right - left, bottom - top)
 
+  /** `made`, on a window surface the size SDL last reported: a present after a resize, before the next frame is drawn,
+    * would otherwise put the frame where the old size put it. The old surface if Skia cannot make one that size.
+    */
+  private def shownNow(settings: GlFrameSettings, made: SkiaGlTargets.Made): SkiaGlTargets.Made =
+    targets.shownOn(windowPixels()).flatMap(_.toOption).filter(_ ne made).fold(made) { next =>
+      drawn.set(Some((settings, next)))
+      next
+    }
+
   private def drawPanel(canvas: Canvas, moving: MovingPanel): Unit =
     val picture = moving.picture
     val paint   = new Paint()
@@ -282,6 +292,7 @@ object SkiaGlPresenter:
             gl.run { sdl =>
               SkiaGlContext.open(sdl).map { context =>
                 val targets = SkiaGlTargets(context)
+                val shownOn = () => DevicePixels.apply.tupled(window.pixelSizeNow)
                 new SkiaGlPresenter(
                   gl,
                   context,
@@ -289,7 +300,8 @@ object SkiaGlPresenter:
                   SkiaGlFrames(context, targets),
                   beforeSwap,
                   timings,
-                  buffers(sdl, gl.window)
+                  buffers(sdl, gl.window),
+                  shownOn
                 )
               }
             }
