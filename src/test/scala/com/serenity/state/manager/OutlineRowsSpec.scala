@@ -5,6 +5,7 @@ import java.nio.file.Path
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.TestPaths
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,7 +17,7 @@ class OutlineRowsSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val dir    = Path.of("/books/night")
+  private val dir    = TestPaths.absolute("books/night")
   private val first  = dir.resolve("01.md")
   private val second = dir.resolve("02.md")
   private val third  = dir.resolve("03.md")
@@ -71,7 +72,7 @@ class OutlineRowsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "say so above the document's own rows when the document is in no book" in {
-    val loose = markdown(0, Path.of("/elsewhere/notes.md"), "# Notes\n")
+    val loose = markdown(0, TestPaths.absolute("elsewhere/notes.md"), "# Notes\n")
 
     OutlineRows.scoped(editing(loose), loose, own, OutlineScope.Book) shouldBe
       Symbol(OutlineRows.NotInBook, SymbolKind.Source, Location(-1, 0)) :: own

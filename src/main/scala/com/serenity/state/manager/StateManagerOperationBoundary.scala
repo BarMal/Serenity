@@ -89,6 +89,7 @@ final private[manager] class StateManagerOperationBoundary private (
       ModalEventReducer.findRefreshDue(fallbackState, committedState).traverse_(scheduleFindSearch) >>
       PanelContentSync.outlineRefreshDue(committedState, fallbackState).traverse_(scheduleOutlineRefresh) >>
       ManuscriptProjectSync.scheduleRead(committedState, fallbackState, submit, postResult) >>
+      WritingDaysSync.schedule(committedState, fallbackState, submitAfter, postResult) >>
       CursorReadoutRest.scheduleRest(committedState, fallbackState, submitAfter, postResult) >>
       PanelContentSync.explorerListingsDue(committedState, fallbackState).traverse_(listExplorerDirectory) >>
       scheduleSessionSaveIfDue(fallbackState, committedState) >>
@@ -261,12 +262,45 @@ final private[manager] class StateManagerOperationBoundary private (
     def post(update: IO[Unit]): IO[Unit]           = dispatcher.post(update)
     def dispatchUpdate(update: IO[Unit]): IO[Unit] = dispatcher.submit(update)
 
+  /** A preview looks for the one match nearest the caret a debounce after each key; every match is looked for only once
+    * the query settles. Both are superseded by the next key.
+    */
   def scheduleFindSearch(request: FindSearchRequest): IO[Unit] =
-    submitAfter(
-      DebouncedEffects.FindSearch,
-      IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor))
-        .flatMap(matches => postResult(EffectResult.FindSearchCompleted(request, matches)))
-    )
+    modelCommit.currentState.flatMap { requested =>
+      val config = requested.persisted.config
+      val (debounce, limit) = request.purpose match
+        case FindSearchPurpose.Preview => (DebouncedEffects.FindSearch, 1)
+        case FindSearchPurpose.Seed if config.editorConfig.find.liveSearch =>
+          (DebouncedEffects.findSettle(config.editorConfig.find.settleDelay), FindSearch.MatchLimit)
+        case FindSearchPurpose.Seed | FindSearchPurpose.Refresh => (DebouncedEffects.FindSearch, FindSearch.MatchLimit)
+      val search = IO.delay(FindSearch.search(request.content, request.query, request.options, request.anchor, limit))
+      submitAfter(
+        debounce,
+        search.flatMap(matches =>
+          if request.purpose == FindSearchPurpose.Preview then previewLaidOut(request, matches)
+          else postResult(EffectResult.FindSearchCompleted(request, matches))
+        )
+      )
+    }
+
+  /** A preview lands without moving the view; its page is then laid out here, on the search lane, and the view goes to
+    * it only if find still shows that match. A newer key cancels this with the search, or leaves its result stale.
+    */
+  private def previewLaidOut(request: FindSearchRequest, matches: FindMatches): IO[Unit] =
+    Deferred[IO, Option[AppState]].flatMap { landed =>
+      // Completed whatever happens, so a landing that changed nothing or failed does not leave the lane waiting.
+      val land = modelCommit
+        .applyResult(EffectResult.FindSearchCompleted(request, matches), state => landed.complete(Some(state)).void)
+        .guarantee(landed.complete(None).void)
+      dispatcher.post(land) >> landed.get.flatMap(_.traverse_ { state =>
+        ModalEventReducer.shownFindMatch(state).traverse_ { shown =>
+          IO.blocking(wrapAhead.layOut(FindViewport.showingMatch(state, request.bufferId, wrapCache))) >>
+            state.persisted.buffers
+              .get(request.bufferId)
+              .traverse_(buffer => postResult(EffectResult.FindPreviewLaidOut(request, shown, buffer.viewport)))
+        }
+      })
+    }
 
   /** Re-parses the outline of `bufferId` once edits to it pause: large documents take several milliseconds to parse,
     * too long to repeat on every keystroke. The result is dropped if the buffer changed again before it landed.

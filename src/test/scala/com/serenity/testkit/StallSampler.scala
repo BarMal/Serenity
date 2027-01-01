@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardOpenOption.{APPEND, CREATE}
 import java.nio.file.{Files, Path, Paths}
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 
 import scala.annotation.tailrec
 import scala.concurrent.duration.{Duration, DurationInt, DurationLong, FiniteDuration}
@@ -18,7 +18,11 @@ import scala.util.Try
   * starvation or a slow disk all delay it together with every test thread; a lateness above [[Threshold]] is appended
   * to the file named by the [[PathProperty]] system property, stamped with the wall-clock time the thread woke, which
   * is the same clock a JUnit report's `timestamp` and the `-Xlog` decorations use. The property is unset locally, so
-  * nothing runs there.
+  * nothing is written there.
+  *
+  * The lateness above [[Floor]] also adds up to [[stalledMillis]]: the time the whole JVM was not running, whatever
+  * stopped it. A collector's own count misses a stall where one thread kept a safepoint waiting (#3378), so this runs
+  * in every test JVM and is what `HangBound` takes away from a test's running time.
   */
 object StallSampler:
 
@@ -27,10 +31,16 @@ object StallSampler:
   val Interval: FiniteDuration  = 100.millis
   val Threshold: FiniteDuration = 250.millis
 
+  /** Lateness under this is the scheduler's jitter, not a stall, and left out of [[stalledMillis]]. */
+  val Floor: FiniteDuration = 20.millis
+
   final case class Stall(woke: Instant, jvmUptime: FiniteDuration, lateness: FiniteDuration)
 
   trait Sampler:
     def stop(): Unit
+
+    /** The lateness above the floor, added up since the sampler started. */
+    def stalledMillis(): Long
 
   /** How far past `interval` a sleep that began at `before` and ended at `after` (monotonic nanoseconds) ran. */
   def lateness(interval: FiniteDuration, before: Long, after: Long): FiniteDuration =
@@ -46,33 +56,49 @@ object StallSampler:
   def pathFrom(property: Option[String]): Option[Path] =
     property.map(_.trim).filter(_.nonEmpty).map(Paths.get(_))
 
-  /** Starts the sampler once per test JVM when [[PathProperty]] is set. */
-  def startFromProperties(): Unit = fromProperties
+  /** Starts the sampler once per test JVM, writing its stalls to the file [[PathProperty]] names when it is set. */
+  def startFromProperties(): Unit =
+    val _ = jvmSampler
 
-  private lazy val fromProperties: Option[Sampler] =
-    pathFrom(Option(System.getProperty(PathProperty))).map { path =>
-      appendLines(path, List(header(path, Instant.now)))
-      start(
-        Interval,
-        Threshold,
-        () => System.nanoTime,
-        millis => Thread.sleep(millis),
-        stall => appendLines(path, List(render(stall)))
-      )
-    }
+  /** Milliseconds the test JVM has stalled since its sampler started; starts the sampler on first use. */
+  def stalledMillis(): Long = jvmSampler.stalledMillis()
+
+  def isRunning: Boolean = started.get
+
+  private val started = AtomicBoolean(false)
+
+  private lazy val jvmSampler: Sampler =
+    val log = pathFrom(Option(System.getProperty(PathProperty)))
+    log.foreach(path => appendLines(path, List(header(path, Instant.now))))
+    started.set(true)
+    start(
+      Interval,
+      Threshold,
+      () => System.nanoTime,
+      millis => Thread.sleep(millis),
+      stall => log.foreach(path => appendLines(path, List(render(stall))))
+    )
 
   def start(
     interval: FiniteDuration,
     threshold: FiniteDuration,
     nanoTime: () => Long,
     sleep: Long => Unit,
-    record: Stall => Unit
+    record: Stall => Unit,
+    floor: FiniteDuration = Floor
   ): Sampler =
     val stopped = AtomicBoolean(false)
-    val thread  = Thread(() => watch(stopped, interval, threshold, nanoTime, sleep, record), "stall-sampler")
+    val stalled = AtomicLong(0L)
+    val onLate: FiniteDuration => Unit = late =>
+      if late > floor then
+        val _ = stalled.addAndGet(late.toMillis)
+    val thread =
+      Thread(() => watch(stopped, interval, threshold, nanoTime, sleep, record, onLate), "stall-sampler")
     thread.setDaemon(true)
     thread.start()
-    () => stopped.set(true)
+    new Sampler:
+      def stop(): Unit          = stopped.set(true)
+      def stalledMillis(): Long = stalled.get
 
   @tailrec
   private def watch(
@@ -81,15 +107,17 @@ object StallSampler:
     threshold: FiniteDuration,
     nanoTime: () => Long,
     sleep: Long => Unit,
-    record: Stall => Unit
+    record: Stall => Unit,
+    onLate: FiniteDuration => Unit
   ): Unit =
     if !stopped.get then
       val before = nanoTime()
       sleep(interval.toMillis)
       val late = lateness(interval, before, nanoTime())
+      if !stopped.get then onLate(late)
       if late > threshold && !stopped.get then
         record(Stall(Instant.now, ManagementFactory.getRuntimeMXBean.getUptime.millis, late))
-      watch(stopped, interval, threshold, nanoTime, sleep, record)
+      watch(stopped, interval, threshold, nanoTime, sleep, record, onLate)
 
   /** A diagnostic must never fail a test run, so an unwritable file only loses the line. */
   private def appendLines(path: Path, lines: List[String]): Unit =

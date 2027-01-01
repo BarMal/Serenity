@@ -87,7 +87,7 @@ class SdlTrialHostNativeSpec extends AnyFlatSpec with Matchers:
       for
         router <- InputRouter.create[IO, Event](new TextEntryTranslator)
         metrics = () => cells
-        handler <- host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None))
+        handler <- host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None))
         reading <- handler.eventStream.find(_ == wanted).compile.last.start
         _       <- IO.sleep(100.millis) *> host.toggleTheme
         found   <- reading.joinWithNever.timeout(5.seconds)
