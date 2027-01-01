@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 import scala.concurrent.{Await, Future}
 
 import cats.effect.IO
-import com.serenity.keystroke.events.{ScrollDown, ScrollUp}
+import com.serenity.keystroke.events.{PageDown, PageUp, ScrollDown, ScrollUp}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
@@ -32,6 +32,7 @@ object AnimSpikeScroll:
   private val grid            = ViewportSize(width / metrics.charWidth, height / metrics.lineHeight)
   private val HoldFrames      = 60
   private val Holds           = 12
+  private val paging          = sys.props.get("serenity.spike.page").isDefined
 
   final private case class Hold(lagMs: Double, toSwapMs: Double, framesPerSecond: Double, drawMs: Double)
 
@@ -40,7 +41,7 @@ object AnimSpikeScroll:
   private def run(presenter: SkiaGlPresenter, scale: Int): Unit =
     import cats.effect.unsafe.implicits.global
     StateManagerOwner.scoped:
-      val (manager, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
+      val (manager, _) = LaptopFrameBenchmarks.proseStateManager(paragraphs = 2000, grid = grid)
       val caches       = TestMeasure.renderCaches()
       val settings = GlFrameSettings(
         metrics,
@@ -63,9 +64,14 @@ object AnimSpikeScroll:
 
       def frame(down: Boolean): Unit =
         val before = state
-        manager.applyEvent(if down then ScrollDown(3) else ScrollUp(3)).unsafeRunSync()
+        val event =
+          if paging then if down then PageDown else PageUp
+          else if down then ScrollDown(3)
+          else ScrollUp(3)
+        manager.applyEvent(event).unsafeRunSync()
         val after = state
         frames.render(after, DamageProducer.forTransition(before, after))
+        if after.eq(before) then sys.error("the page did not move")
         presenter.requestPresent()
 
       def hold(hz: Int, count: Int): Hold =
@@ -104,7 +110,7 @@ object AnimSpikeScroll:
         )
 
       (1 to 4).foreach(_ => hold(60, HoldFrames))
-      for hz <- List(30, 60, 120) do
+      for hz <- if paging then List(30, 60) else List(30, 60, 120) do
         val rounds = (0 until Holds).toVector.map { _ =>
           Limit.values.toVector.flatMap { next =>
             limit(next)
@@ -113,7 +119,7 @@ object AnimSpikeScroll:
         }.flatten
         for next <- Limit.values; count <- List(2, HoldFrames) do
           report(
-            s"scroll.${scale}x.${hz}fps.$next.${if count == 2 then "single" else "held"}",
+            s"${if paging then "page" else "scroll"}.${scale}x.${hz}fps.$next.${if count == 2 then "single" else "held"}",
             rounds.collect { case ((`next`, `count`), held) => held }
           )
       limit(Limit.NoLimit)
