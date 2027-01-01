@@ -29,7 +29,9 @@ final case class UiColors(
     info: Option[UiTokenConfig] = None,
     accent: Option[String] = None,
     activePane: Option[String] = None,
-    textSelection: Option[UiTokenConfig] = None
+    textSelection: Option[UiTokenConfig] = None,
+    focus: Option[String] = None,
+    added: Option[UiTokenConfig] = None
 ) derives ConfigReader
 
 final case class UiTokenConfig(
@@ -93,6 +95,8 @@ object ThemeConfig:
         error = UiTokenConfig(foreground = "#FF6B6B", background = "#2B1215"),
         warning = Some(UiTokenConfig(foreground = "#F0B429", background = "#2B2000")),
         info = Some(UiTokenConfig(foreground = "#5DADE2", background = "#10253A")),
+        focus = Some("#4FA9D6"),
+        added = Some(UiTokenConfig(foreground = "#7FD1A0", background = "#12291E")),
         border = "#37566A",
         panelBorder = Some("#5C8498"),
         margin = Some("#0B0F14"),
@@ -127,6 +131,8 @@ object ThemeConfig:
         error = UiTokenConfig(foreground = "#B00020", background = "#FDECEC"),
         warning = Some(UiTokenConfig(foreground = "#945802", background = "#FFFAEC")),
         info = Some(UiTokenConfig(foreground = "#0B5FA5", background = "#EAF4FF")),
+        focus = Some("#1F7FB8"),
+        added = Some(UiTokenConfig(foreground = "#2F6540", background = "#E4F0D8")),
         border = "#B0C4D0",
         panelBorder = Some("#7995A8"),
         margin = Some("#FDFDFD"),
@@ -162,6 +168,8 @@ object ThemeConfig:
         error = UiTokenConfig(foreground = "#FF7B7B", background = "#2B1215"),
         warning = Some(UiTokenConfig(foreground = "#F0B429", background = "#2B2000")),
         info = Some(UiTokenConfig(foreground = "#7CC4E0", background = "#10253A")),
+        focus = Some("#4FB3CF"),
+        added = Some(UiTokenConfig(foreground = "#7DD2A5", background = "#082C24")),
         border = "#2F4759",
         panelBorder = Some("#22313E"),
         activePane = Some("#F2C94C"),
