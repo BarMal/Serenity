@@ -71,6 +71,35 @@ class DependencyTests(unittest.TestCase):
             build_deb.dependencies({"libc.so.6", "libnew.so.3"}, "2.17")
 
 
+def _library(path: Path, soname: str, *needs: Path) -> Path:
+    subprocess.run(
+        ["gcc", "-shared", "-nostdlib", "-Wl,--no-as-needed", f"-Wl,-soname,{soname}", "-o", path, "-x", "c", "/dev/null"]
+        + ["-x", "none", *needs],
+        check=True,
+    )
+    return path
+
+
+class ImageNeedsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.natives = Path(directory.name) / "natives"
+        self.natives.mkdir()
+        self.skia = _library(self.natives / "libskia.so", "$ORIGIN/libskia.so")
+        _library(self.natives / "libgpu.so", "$ORIGIN/libgpu.so", self.skia)
+
+    def test_a_library_found_beside_the_one_that_needs_it_comes_from_no_package(self) -> None:
+        self.assertEqual([], build_deb.image_needs(self.natives).depends)
+
+    def test_a_library_missing_from_beside_the_one_that_needs_it_stops_the_build(self) -> None:
+        elsewhere = self.natives / "other"
+        elsewhere.mkdir()
+        self.skia.rename(elsewhere / self.skia.name)
+        with self.assertRaisesRegex(ValueError, "libskia.so"):
+            build_deb.image_needs(self.natives)
+
+
 class PackageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
