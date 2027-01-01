@@ -55,3 +55,8 @@ class SettingsFollowDocumentSpec extends AnyFlatSpec with Matchers:
     shownGroups(AppMode.Code, Some(BufferKind.PlainText)) should not contain "settings-prose-font"
     shownGroups(AppMode.Prose, Some(BufferKind.PlainText)) should contain("settings-prose-font")
   }
+
+  "The Rich Text settings" should "follow a rich-text document, not a Markdown one" in {
+    shownGroups(AppMode.Code, Some(BufferKind.RichText)) should contain("settings-rich-text")
+    shownGroups(AppMode.Code, Some(BufferKind.Markdown)) should not contain "settings-rich-text"
+  }
