@@ -222,20 +222,24 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
   private[command] def paletteInlineCompletionOptionItem(
     optionSelections: Map[String, Int]
   ): CommandSurfaceItem.OptionItem =
-    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
-      id = "palette-inline-completion",
-      label = "Palette Inline Completion",
-      selectedIndex = optionSelections.getOrElse("palette-inline-completion", 0),
-      enabledIntent =
-        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(true))),
-      disabledIntent =
-        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))),
-      hint = "Offer to finish the query as the highlighted result, Tab taking it"
-    ).copy(disabledReason =
-      Option.when(optionSelections.get("palette-style").contains(PaletteStyle.values.indexOf(PaletteStyle.Bar)))(
-        "The bar style always completes inline"
+    CommandRunnerSettingsOptionItemHelpers
+      .enabledOptionItem(
+        id = "palette-inline-completion",
+        label = "Palette Inline Completion",
+        selectedIndex = optionSelections.getOrElse("palette-inline-completion", 0),
+        enabledIntent = CommandIntent.Settings(
+          SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(true))
+        ),
+        disabledIntent = CommandIntent.Settings(
+          SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))
+        ),
+        hint = "Offer to finish the query as the highlighted result, Tab taking it"
       )
-    )
+      .copy(disabledReason =
+        Option.when(optionSelections.get("palette-style").contains(PaletteStyle.values.indexOf(PaletteStyle.Bar)))(
+          "The bar style always completes inline"
+        )
+      )
 
   private[command] def paletteStyleOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
     def option(label: String, style: PaletteStyle) =

@@ -77,7 +77,7 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
       ReducerResultTrail(result.state, trail.effects ++ result.effects)
     }
 
-  private final case class ReducerResultTrail(state: AppState, effects: List[com.serenity.state.reducers.AppEffect])
+  final private case class ReducerResultTrail(state: AppState, effects: List[com.serenity.state.reducers.AppEffect])
 
   private def after(p: ListPicker, events: Event*): ListPicker =
     reduced(p, events*).state.modalSurface
@@ -209,9 +209,10 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "grey the inline completion row while the bar is on, saying why, and keep the user's own value on it" in {
-    val barred  = interfaceLayoutOption(AppConfig.conventional.withPaletteStyle(PaletteStyle.Bar), "palette-inline-completion")
-    val listed  = interfaceLayoutOption(AppConfig.conventional, "palette-inline-completion")
-    val ownOff  = listed.selectedOption
+    val barred =
+      interfaceLayoutOption(AppConfig.conventional.withPaletteStyle(PaletteStyle.Bar), "palette-inline-completion")
+    val listed = interfaceLayoutOption(AppConfig.conventional, "palette-inline-completion")
+    val ownOff = listed.selectedOption
 
     barred.disabledReason shouldBe Some("The bar style always completes inline")
     barred.selectedOption shouldBe ownOff

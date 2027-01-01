@@ -5,12 +5,12 @@ import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 
 /** What a query field shows after its caret ([[QueryGhost]]), drawn from where the row's text ends: muted, apart from
-  * the label of a match elsewhere, which keeps the row's colour. Kept out of the row's own draw, which stays as small as
-  * it was.
+  * the label of a match elsewhere, which keeps the row's colour. Kept out of the row's own draw, which stays as small
+  * as it was.
   */
 private[renderer] object CompletionGhost:
 
-  private final case class Part(text: String, muted: Boolean)
+  final private case class Part(text: String, muted: Boolean)
 
   private val Arrow = " → "
 
@@ -51,8 +51,8 @@ private[renderer] object CompletionGhost:
     theme: Theme,
     foreground: RenderColor
   ): Unit =
-    val typed = CellWrapping.cellsOf(row.plainText)
-    val shown = fitted(row.ghost, (width - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
+    val typed  = CellWrapping.cellsOf(row.plainText)
+    val shown  = fitted(row.ghost, (width - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
     val starts = shown.scanLeft(x + typed)((at, part) => at + CellWrapping.cellsOf(part.text))
     shown.zip(starts).foreach { (part, at) =>
       surface.setForegroundColor(if part.muted then theme.muted else foreground)
