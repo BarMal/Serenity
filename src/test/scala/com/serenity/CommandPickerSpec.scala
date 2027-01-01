@@ -1,6 +1,7 @@
 package com.serenity
 
 import com.serenity.command.*
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppMode, HotkeyConfig}
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
@@ -21,6 +22,12 @@ class CommandPickerSpec extends AnyFlatSpec with Matchers:
     state.modalSurface.map(_.content).collect {
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(open)) if open.isCommandPicker => open
     }
+
+  /** Section headings off: the picker as it lists without them, which is what the palette lists. */
+  private val headingsOff: AppState =
+    AppState.initial.copy(persisted =
+      AppState.initial.persisted.copy(config = AppState.initial.persisted.config.withPaletteSectionHeadings(false))
+    )
 
   private def opened(state: AppState = AppState.initial): AppState =
     AppEventReducer.reduce(ToggleCommandRunner, state, registry).state
@@ -58,12 +65,12 @@ class CommandPickerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "list what the palette lists, for an empty query and as one is typed" in {
-    val empty = opened()
-    choices(empty).map(_.label) shouldBe paletteLabels(AppState.initial, "")
+    val empty = opened(headingsOff)
+    choices(empty).map(_.label) shouldBe paletteLabels(headingsOff, "")
 
     for query <- List("save", "line", "font size", "theme") do
       withClue(s"query '$query': ") {
-        choices(typed(opened(), query)).map(_.label) shouldBe paletteLabels(AppState.initial, query)
+        choices(typed(opened(headingsOff), query)).map(_.label) shouldBe paletteLabels(headingsOff, query)
       }
   }
 
@@ -72,7 +79,7 @@ class CommandPickerSpec extends AnyFlatSpec with Matchers:
   }
 
   private def openedOn(osName: String): AppState =
-    val state = AppState.initial
+    val state = headingsOff
     opened(
       state.copy(persisted =
         state.persisted.copy(config = state.persisted.config.withHotkeyConfig(HotkeyConfig.forOs(osName)))

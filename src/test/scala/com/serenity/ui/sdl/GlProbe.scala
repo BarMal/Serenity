@@ -27,6 +27,19 @@ final class GlProbe(sdl: Sdl):
     )
   )
 
+  private val fenceSync =
+    call("glFenceSync", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT))
+
+  private val clientWaitSync = call(
+    "glClientWaitSync",
+    FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG)
+  )
+
+  private val deleteSync = call("glDeleteSync", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS))
+
+  private val GlSyncGpuCommandsComplete = 0x9117
+  private val GlTimeoutExpired          = 0x911b
+
   private val GlRenderer = 0x1f01
   private val GlRgba     = 0x1908
   private val GlUnsigned = 0x1401
@@ -42,3 +55,10 @@ final class GlProbe(sdl: Sdl):
       readPixels.invokeExact(x, y, 1, 1, GlRgba, GlUnsigned, out): Unit
       Vector.tabulate(4)(index => out.get(ValueLayout.JAVA_BYTE, index.toLong) & 0xff)
     finally area.close()
+
+  /** Whether the GPU has finished all it was given before this call, without waiting for it. */
+  def gpuIdle: Boolean =
+    val fence   = fenceSync.invokeExact(GlSyncGpuCommandsComplete, 0): MemorySegment
+    val reached = clientWaitSync.invokeExact(fence, 0, 0L): Int
+    deleteSync.invokeExact(fence): Unit
+    reached != GlTimeoutExpired

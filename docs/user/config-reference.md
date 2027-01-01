@@ -47,6 +47,8 @@ Large files: a file above warn_above_chars opens with a warning; above tooling_o
 | `editor.tab_strip` | `off` | The tab strip: auto shows it once two or more files are open, off never does |
 | `editor.tab_max_width` | `28` | The widest a tab in the tab strip may be, in cells (8 to 60; a value outside the range is clamped and reported) |
 | `editor.visual_line_navigation` | `true` | Up and Down move the cursor by wrapped rows on screen rather than by lines |
+| `editor.find.live_search` | `true` | Find as you type: matches are looked for while the query is typed and the view follows the nearest; off, find searches when Enter is pressed |
+| `editor.find.settle_delay_ms` | `250` | Milliseconds typing in find must pause before every match is highlighted |
 | `editor.typewriter_scrolling` | `false` | Keep the cursor's line vertically centred (typewriter scrolling), padding past the document's end |
 | `editor.cursor.offscreen_surfaces` | `reveal-cursor` | A popup opened with the cursor scrolled out of view: reveal-cursor scrolls back to it, summon-cursor moves it to the middle of the view, clamp leaves both and pins the popup to the view's edge |
 | `notices.placement` | `bottom` | Where notices appear: a strip across the top or the bottom of the window. A question pushes the text aside and waits for an answer; an info or warning overlays the text and leaves by itself |
@@ -59,11 +61,12 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 
 | Key | Default | Description |
 |---|---|---|
-| `editor.column_mode` | `false` | Lay the text out in columns |
+| `editor.column_mode` | `false` | Lay prose out in columns; code never is |
 | `editor.column_gap` | `2` | Cells between two columns |
 | `editor.column_count` | `auto` | How many columns: auto fits as many as the width allows, or a number |
 | `editor.line_numbers` | `false` | Show line numbers |
 | `editor.line_number_side` | `left` | Which side line numbers go on: left, right or both |
+| `editor.line_number_divider` | `none` | What stands between line numbers and the text: none, hairline or stripe |
 | `editor.line_number_margin_left` | `auto` | Cells between the panel's left edge and the line numbers |
 | `editor.line_number_margin_right` | `0` | Cells between the panel's right edge and the line numbers |
 | `editor.line_number_padding` | `auto` | Cells between the line numbers and the text |
@@ -78,11 +81,14 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `editor.cursor.mode` | `blink` | Whether the cursor blinks or stays steady |
 | `editor.cursor.active_color` | `""` | Cursor colour in the focused pane, as #RRGGBB; empty uses the theme's |
 | `editor.cursor.inactive_color` | `""` | Cursor colour in other panes, as #RRGGBB; empty uses the theme's |
-| `editor.cursor.blink_timeout_ms` | `10000` | Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused |
+| `editor.cursor.blink_timeout_ms` | `10000` | Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused. Window only: in a terminal the terminal blinks its own cursor |
 | `editor.markdown_view` | `source` | How Markdown is shown: source, split-preview, live-preview or read |
 | `document.markdown_live_in_terminal` | `false` | In a terminal, live preview also hides Markdown markers off the cursor's line |
 | `editor.default_document_mode` | `plain-text` | Mode for new buffers: plain-text, markdown or rich-text |
 | `document.word_goal` | `auto` | Word-count goal for the active document; auto means no goal is set |
+| `document.words_today` | `net` | How words written today are counted: net (cuts subtract) or added |
+| `document.day_start` | `midnight` | When a writing day starts: midnight, or idle (after day_start_idle_hours away) |
+| `document.day_start_idle_hours` | `4` | Hours away after which a new writing day starts, when day_start is idle |
 | `document.comment_author` | `auto` | Name new comments and replies are written under; auto uses the operating system's user name |
 | `document.drop_caps_enabled` | `true` | Render a drop-cap paragraph's first character as a large glyph several lines tall |
 | `document.drop_cap_gap` | `0.25` | Room between the ink of a drop cap's glyph and the text beside it, in em of the body font (0-2) |
@@ -91,14 +97,14 @@ Column mode: an e-reader-style layout of as many columns as fit the wrap column 
 | `document.analysis_debounce_ms` | `150` | Milliseconds edits must pause before spell check analyses the document again |
 | `document.outline_debounce_ms` | `150` | Milliseconds edits must pause before the outline is parsed again |
 
-Text area insets, as percentages of the central workspace
+Text area insets from the edges of the central workspace
 
 | Key | Default | Description |
 |---|---|---|
-| `editor.text_area.left` | `2cells` | Inset from the workspace's left edge |
-| `editor.text_area.right` | `2cells` | Inset from the workspace's right edge |
-| `editor.text_area.top` | `0.0` | Inset from the workspace's top edge |
-| `editor.text_area.bottom` | `0.0` | Inset from the workspace's bottom edge |
+| `editor.text_area.left` | `2cells` | Inset from the workspace's left edge: a share of its width (N or N%), Ncells, Nch or auto |
+| `editor.text_area.right` | `2cells` | Inset from the workspace's right edge: a share of its width (N or N%), Ncells, Nch or auto |
+| `editor.text_area.top` | `0.0` | Inset from the workspace's top edge: a share of its height (N or N%) or Ncells rows |
+| `editor.text_area.bottom` | `0.0` | Inset from the workspace's bottom edge: a share of its height (N or N%) or Ncells rows |
 
 Status line. Colour and alpha overrides left empty or auto use the active theme's panel colours
 
@@ -126,7 +132,7 @@ Typography: the prose font is for documents, the code font for code, the UI font
 | `typography.ui.ligatures` | `false` | Join character pairs the UI font has ligatures for |
 | `typography.fallback.families` | `[]` | Fonts tried, in order, for characters the code, prose or UI font has no glyph for (CJK, Arabic, symbols); the system's own fonts follow. Family names, e.g. ["Noto Sans CJK JP"] |
 | `typography.scale.mode` | `auto` | How all text adapts to the display: auto or manual (uses scale.factor) |
-| `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0) |
+| `typography.scale.factor` | `1.0` | The text scale manual mode uses (0.5-4.0); under auto it is reset to 1.0 |
 
 Export and print typography, separate from the screen; auto takes the preset's value
 
@@ -228,8 +234,8 @@ Look
 | `ui.diagnostic_highlight_blend_weight` | `0.45` | How strongly a misspelled-word or diagnostic highlight's severity colour shows through (0.0-1.0) |
 | `ui.file_dialog` | `auto` | File dialogs for open and save: auto uses the system dialog unless GTK's schemas are missing (which would crash the app), then Swing's own; native always uses the system dialog; swing never does. Needs a restart |
 | `ui.element_gap` | `auto` | Space between interface elements (0-8), or auto to follow the density |
-| `ui.outline_thickness` | `2` | Thickness of outlines and borders, in pixels (1-8) |
-| `ui.corner_radius` | `12` | Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported) |
+| `ui.outline_thickness` | `2` | Thickness of outlines and borders, in pixels at the default UI font size (1-8); grows and shrinks with the UI font size and text scale |
+| `ui.corner_radius` | `12` | Corner radius in pixels at the default UI font size (0 to 32; 0 is square; a value outside the range is clamped and reported); grows and shrinks with the UI font size and text scale |
 | `ui.docked_corner_style` | `floating` | Style of docked panels, the status bar and the tab strip: floating insets them by the element gap so every corner rounds; flush keeps them against the window and rounds only the corners facing the workspace |
 | `ui.pane_header_corners` | `rounded` | Whether the editor pane header's top corners are rounded or square |
 | `ui.panel_title_style` | `bold` | Weight of a docked panel's title: bold or plain |
@@ -275,6 +281,9 @@ Command runner; auto follows the interface density and the window height
 | `ui.settings.group_previews` | `false` | Preview a selected settings group's contents beneath it, dimmed |
 | `ui.palette.result_count` | `true` | Count the palette's results at the end of its query while you type |
 | `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
+| `ui.palette.section_headings` | `true` | Group the palette's results under a heading for each section |
+| `ui.palette.inline_completion` | `false` | Offer to finish the palette's query as the highlighted result, Tab taking it |
+| `ui.palette.recent_count` | `5` | How many recently run commands an empty palette lists first (0 to 10, 0 for none) |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |
 | `ui.command_runner.cursor_peek.tap_window_ms` | `200` | Milliseconds two taps may be apart to count as a double tap |

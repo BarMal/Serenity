@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
+import org.jetbrains.skia.Point
 import org.jetbrains.skia.shaper.{RunHandler, RunInfo}
-import org.jetbrains.skia.{Font, Point}
 
 /** Collects the glyph ids, x positions and source clusters of each shaped run, left to right. */
 final private class GlyphCollector extends RunHandler:
@@ -46,14 +46,11 @@ final private class GlyphCollector extends RunHandler:
       math.max(firstLevel(0), 0).toByte
     )
 
-  def beginLine(): Unit            = ()
-  def runInfo(info: RunInfo): Unit = freeFontCopy(info)
-  def commitRunInfo(): Unit        = ()
-  def commitLine(): Unit           = ()
-
-  def runOffset(info: RunInfo): Point =
-    freeFontCopy(info)
-    Point(penX(0), 0f)
+  def beginLine(): Unit               = ()
+  def runInfo(info: RunInfo): Unit    = ()
+  def commitRunInfo(): Unit           = ()
+  def runOffset(info: RunInfo): Point = Point(penX(0), 0f)
+  def commitLine(): Unit              = ()
 
   def commitRun(info: RunInfo, runGlyphs: Array[Short], positions: Array[Point], runClusters: Array[Int]): Unit =
     glyphIds.addAll(runGlyphs)
@@ -68,17 +65,6 @@ final private class GlyphCollector extends RunHandler:
       if firstLevel(0) < 0 then firstLevel(0) = level else if firstLevel(0) != level then levelsDiffer(0) = true
     runGlyphs.foreach(_ => glyphLevels.addOne(level.toByte))
     penX(0) += info.getAdvanceX
-    freeFontCopy(info)
-
-  /** Skiko copies the run's font for each callback and only forgets the pointer afterwards, so the copy, and the
-    * reference it holds to its typeface, would never be freed (`RunInfo::toJava`). The pointer is cleared so that
-    * nothing can reach the freed font.
-    */
-  private def freeFontCopy(info: RunInfo): Unit =
-    val copy = info.get_fontPtr()
-    if copy != 0L then
-      info.set_fontPtr(0L)
-      new Font(copy).close()
 
 /** One shaping's glyphs, their x positions and source clusters, and its advance. A y offset or bidi level that is the
   * same for every glyph, as it is for almost all text, is not held per glyph: `offsets` and `mixedLevels` are empty

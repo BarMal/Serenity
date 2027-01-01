@@ -154,13 +154,16 @@ trait TextMeasurerContract extends AnyPropSpec with ScalaCheckPropertyChecks wit
         font     <- genFont
         text = clusters.mkString
         position <- Gen.choose(0, text.length)
-      yield (text, LineFonts(font, Vector.empty), measurer, measurer.shapingCutAtOrAfter(text, position, font))
-    forAll(genCut) { (text, lineFonts, measurer, cut) =>
+      yield (text, font, measurer, position)
+    // The cut is found here, not generated: a failure is shrunk part by part, and a shrunk text needs its own cut.
+    forAll(genCut) { (text, font, measurer, position) =>
       whenever(measurer.mayMeasureByAdvances(text)) {
-        val head     = measurer.advances(text, 0, cut, 0, lineFonts)
-        val tail     = measurer.advances(text, cut, text.length, 0, lineFonts)
-        val whole    = perCharacter(measurer.advances(text, 0, text.length, 0, lineFonts))
-        val cutParts = perCharacter(head) ++ perCharacter(tail)
+        val lineFonts = LineFonts(font, Vector.empty)
+        val cut       = measurer.shapingCutAtOrAfter(text, position, font)
+        val head      = measurer.advances(text, 0, cut, 0, lineFonts)
+        val tail      = measurer.advances(text, cut, text.length, 0, lineFonts)
+        val whole     = perCharacter(measurer.advances(text, 0, text.length, 0, lineFonts))
+        val cutParts  = perCharacter(head) ++ perCharacter(tail)
         cutParts.map(_._1) shouldBe whole.map(_._1)
         cutParts.zip(whole).forall((part, all) => !part._2 || all._2) shouldBe true
       }

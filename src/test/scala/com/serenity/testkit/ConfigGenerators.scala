@@ -105,10 +105,13 @@ object ConfigGenerators:
       paneWidth    <- Gen.choose(1, 200)
       tabSize      <- Gen.choose(IndentationSettings.MinTabSize, IndentationSettings.MaxTabSize)
       insertSpaces <- Gen.oneOf(true, false)
+      liveSearch   <- Gen.oneOf(true, false)
+      settleDelay  <- Gen.choose(0L, 5000L)
     yield EditorConfig(
       fontConfig = fonts,
       minimumPaneWidth = paneWidth,
-      indentation = IndentationSettings(tabSize, insertSpaces)
+      indentation = IndentationSettings(tabSize, insertSpaces),
+      find = FindConfig(liveSearch, settleDelay)
     )
 
   val genLargeFilePolicy: Gen[LargeFilePolicy] =
@@ -222,6 +225,9 @@ object ConfigGenerators:
       markdown  <- oneOfEnum(MarkdownViewMode.values)
       default   <- oneOfEnum(DefaultDocumentMode.values)
       goal      <- Gen.option(Gen.choose(1, 100000))
+      today     <- oneOfEnum(WordsTodayCount.values)
+      dayStart  <- oneOfEnum(DayStartMode.values)
+      idleHours <- Gen.choose(1, 24)
       dropCaps  <- Gen.oneOf(true, false)
       ghosts    <- Gen.oneOf(true, false)
       analysis  <- Gen.chooseNum(0L, 5000L)
@@ -233,7 +239,22 @@ object ConfigGenerators:
       author <- Gen.option(
         Gen.alphaNumStr.suchThat(name => name.nonEmpty && !Set("auto", "default").contains(name.toLowerCase))
       )
-    yield DocumentConfig(markdown, default, goal, dropCaps, author, ghosts, analysis, outline, gap, capColour, live)
+    yield DocumentConfig(
+      markdown,
+      default,
+      goal,
+      today,
+      dayStart,
+      idleHours,
+      dropCaps,
+      author,
+      ghosts,
+      analysis,
+      outline,
+      gap,
+      capColour,
+      live
+    )
 
   val genAutoSaveConfig: Gen[AutoSaveConfig] =
     for
@@ -381,6 +402,7 @@ object ConfigGenerators:
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
       menuDividers        <- Gen.oneOf(true, false)
+      numberDivider       <- oneOfEnum(LineNumberDivider.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
       toolbarMode         <- oneOfEnum(ToolbarDisplayMode.values)
@@ -397,6 +419,9 @@ object ConfigGenerators:
       groupPreviews <- Gen.oneOf(true, false)
       resultCount   <- Gen.oneOf(true, false)
       underline     <- Gen.oneOf(true, false)
+      headings      <- Gen.oneOf(true, false)
+      completing    <- Gen.oneOf(true, false)
+      recentCount   <- Gen.choose(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
@@ -449,6 +474,7 @@ object ConfigGenerators:
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
       contextMenuDividers = menuDividers,
+      lineNumberDivider = numberDivider,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
       contextualToolbarDisplayMode = toolbarMode,
@@ -459,6 +485,9 @@ object ConfigGenerators:
       settingsGroupPreviews = groupPreviews,
       paletteResultCount = resultCount,
       paletteUnderlineMatches = underline,
+      paletteSectionHeadings = headings,
+      paletteRecentCount = recentCount,
+      paletteInlineCompletion = completing,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

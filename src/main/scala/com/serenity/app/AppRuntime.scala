@@ -240,7 +240,8 @@ object AppRuntime:
         watchInputs         <- SignallingRef.of[IO, Long](0L)
         wakeOnCommit = wakeRenderLoopOnCommit(emitDamage)
         observeTransition = (before: AppState, after: AppState) =>
-          typingQuietTimer.onCommit(before, after) >> followFrameTimingSetting(frameTimingEnabled)(before, after) >>
+          typingQuietTimer.onCommit(before, after) >> InputRouterSettings.follow(inputRouter)(before, after) >>
+            followFrameTimingSetting(frameTimingEnabled)(before, after) >>
             followLatencyTraceSetting(latencyTraceEnabled)(before, after) >>
             IO.whenA(watchInputsChanged(before, after))(watchInputs.update(_ + 1)) >>
             IO.whenA(PointerShape.shown(before) != PointerShape.shown(after))(
