@@ -36,13 +36,23 @@ _TIME_TO_SAFEPOINT_LOG = (
 
 
 # Four 5 s samples from sample-linux-memory.sh: time, epoch, MemAvailable, SwapTotal, SwapFree (MB), major faults,
-# swap-ins, swap-outs, CPU ticks, steal ticks, iowait ticks, JVM pid, JVM major faults, JVM resident MB. The machine
-# paged hard in the interval ending 12:00:10.
+# swap-ins, swap-outs, CPU ticks, steal ticks, iowait ticks, JVM pid, JVM major faults, JVM resident MB, JVM MB read
+# from the disk. The machine paged hard in the interval ending 12:00:10.
 _LINUX_MEM_LOG = (
-    "2026-10-10T12:00:00Z\t1791633600\t3000\t4096\t4096\t100\t0\t0\t1000\t0\t0\t-\t-\t-\n"
-    "2026-10-10T12:00:05Z\t1791633605\t3000\t4096\t4096\t110\t0\t0\t2000\t0\t0\t4242\t0\t5000\n"
-    "2026-10-10T12:00:10Z\t1791633610\t900\t4096\t2596\t2110\t1000\t2000\t3000\t100\t200\t4242\t1400\t7100\n"
-    "2026-10-10T12:00:15Z\t1791633615\t1500\t4096\t2700\t2310\t1200\t2400\t4000\t150\t300\t4242\t1500\t6900\n"
+    "2026-10-10T12:00:00Z\t1791633600\t3000\t4096\t4096\t100\t0\t0\t1000\t0\t0\t-\t-\t-\t-\n"
+    "2026-10-10T12:00:05Z\t1791633605\t3000\t4096\t4096\t110\t0\t0\t2000\t0\t0\t4242\t0\t5000\t40\n"
+    "2026-10-10T12:00:10Z\t1791633610\t900\t4096\t2596\t2110\t1000\t2000\t3000\t100\t200\t4242\t1400\t7100\t190\n"
+    "2026-10-10T12:00:15Z\t1791633615\t1500\t4096\t2700\t2310\t1200\t2400\t4000\t150\t300\t4242\t1500\t6900\t200\n"
+)
+# Snapshots of the files the JVM maps (resident KB): lib/modules grew by 60 MB between the first two.
+_LINUX_MAPS_LOG = (
+    "2026-10-10T12:00:00Z\t4242\t10240\t/opt/jdk/lib/modules\n"
+    "2026-10-10T12:00:00Z\t4242\t2048\t/usr/lib/libskiko.so\n"
+    "2026-10-10T12:00:30Z\t4242\t71680\t/opt/jdk/lib/modules\n"
+    "2026-10-10T12:00:30Z\t4242\t2048\t/usr/lib/libskiko.so\n"
+    "2026-10-10T12:00:30Z\t4242\t5120\t/usr/share/fonts/noto.ttf\n"
+    "2026-10-10T12:01:00Z\t4242\t71680\t/opt/jdk/lib/modules\n"
+    "2026-10-10T12:01:00Z\t4242\t12288\t/usr/lib/libskiko.so\n"
 )
 
 
@@ -172,9 +182,24 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         rows = [line for line in output.splitlines() if line.startswith("| 2026-10-10T12:00:")]
         self.assertEqual(
             [
-                "| 2026-10-10T12:00:10Z | 2000 | 1000 | 2000 | 10.0 | 20.0 | 900 | 1400 |",
-                "| 2026-10-10T12:00:15Z | 200 | 200 | 400 | 5.0 | 10.0 | 1500 | 100 |",
-                "| 2026-10-10T12:00:05Z | 10 | 0 | 0 | 0.0 | 0.0 | 3000 | 0 |",
+                "| 2026-10-10T12:00:10Z | 2000 | 1000 | 2000 | 10.0 | 20.0 | 900 | 1400 | 150 |",
+                "| 2026-10-10T12:00:15Z | 200 | 200 | 400 | 5.0 | 10.0 | 1500 | 100 | 10 |",
+                "| 2026-10-10T12:00:05Z | 10 | 0 | 0 | 0.0 | 0.0 | 3000 | 0 | 40 |",
+            ],
+            rows,
+        )
+
+    def test_lists_the_mapped_files_that_grew_most_between_snapshots(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "linux-mem.log").write_text(_LINUX_MEM_LOG)
+            (Path(directory) / "linux-maps.log").write_text(_LINUX_MAPS_LOG)
+            output = _summarize(Path(directory))
+        rows = [line for line in output.splitlines() if line.startswith("| /")]
+        self.assertEqual(
+            [
+                "| /opt/jdk/lib/modules | 60.0 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
+                "| /usr/lib/libskiko.so | 10.0 | 2026-10-10T12:00:30Z | 2026-10-10T12:01:00Z |",
+                "| /usr/share/fonts/noto.ttf | 5.0 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
             ],
             rows,
         )
