@@ -26,7 +26,8 @@ class NoDocumentCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStat
     withClue("no document open: ")(d.state.unsafeRunSync().activeBuffer shouldBe None)
     d
 
-  private val states = List("the start page" -> RunCommand("return-to-start-page"), "an emptied pane" -> RunCommand("close"))
+  private val states =
+    List("the start page" -> RunCommand("return-to-start-page"), "an emptied pane" -> RunCommand("close"))
 
   private def after(setup: Event, event: Event): (AppState, AppState) =
     val d      = driverWith(setup)
@@ -67,7 +68,8 @@ class NoDocumentCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStat
       (label, event) <- documentOnly
       (before, state) = afterRefusal(setup, event)
       problem <-
-        if state.persisted.focus != before.persisted.focus then Some(s"opened something (focus ${state.persisted.focus})")
+        if state.persisted.focus != before.persisted.focus then
+          Some(s"opened something (focus ${state.persisted.focus})")
         else if !noticeMessages(state).contains(s"Open or create a document to use $label.") then
           Some(s"notices were ${noticeMessages(state)}")
         else None
