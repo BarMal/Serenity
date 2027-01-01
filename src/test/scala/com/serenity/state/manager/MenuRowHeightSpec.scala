@@ -180,6 +180,7 @@ class MenuRowHeightSpec extends AnyFlatSpec with Matchers:
     val state = opened(InterfaceDensity.Comfortable)
     val tui   = state.copy(runtime = state.runtime.copy(capabilities = FrontendCapabilities.tui()))
     val rows  = rowsOf(tui)
+    planOf(tui).frame shouldBe None
     rows.foreach(row => row.height shouldBe 1.0)
     rows.zip(rows.drop(1)).foreach((above, below) => below.y shouldBe above.y + 1.0)
   }
