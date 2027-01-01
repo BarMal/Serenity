@@ -13,7 +13,7 @@ import com.serenity.ui.renderer.RenderSurface
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
 
-/** The clock readings the presenter's own hooks give: `beforeSwap` runs on the SDL thread just before the swap and
+/** The clock readings the presenter's own hooks give: `beforeSwap` runs on the render thread just before the swap and
   * `onRendered` just after it. `finish` is `glFinish` or nothing; run after the draw and before the swap, it moves the
   * GPU's work into those rows instead of leaving it to surface in the swap. With `timings`, the app's own key-latency
   * trace is told when the frame was handed over, when its present started and when the swap returned.
@@ -57,11 +57,10 @@ final private[perf] class SdlPresentWatch(
     FrameStamps(requested, drawn.get, presentStart.get, presentEnd.get, swapEnd.get)
 
 /** A presenter on a real GL window, driven one frame at a time and stamped at each step (#2380). Every step is queued
-  * on the SDL thread behind the one before it, so the stamps are taken where the work happens; the benchmark's own
+  * on the render thread behind the one before it, so the stamps are taken where the work happens; the benchmark's own
   * thread only waits for the swap to return before it starts the next frame.
   */
 final private[perf] class SdlPresentedFrames private (
-    window: SdlGlWindow,
     presenter: SkiaGlPresenter,
     watch: SdlPresentWatch,
     settings: GlFrameSettings,
@@ -71,16 +70,19 @@ final private[perf] class SdlPresentedFrames private (
 
   def presentedFrames: Int = presenter.presentedFrames
 
+  def setSwapInterval(interval: Int): IO[Either[SdlError, Unit]] =
+    IO.fromFuture(IO(presenter.setSwapInterval(interval)))
+
   /** Draws one frame with `render`, presents it and waits for the swap to return. */
   def frame(render: RenderSurface => Unit): Unit =
     val requested = clock()
     val drawing   = presenter.draw(settings)(render)
-    window.post(_ => watch.markDrawn())
+    presenter.afterQueued(() => watch.markDrawn())
     Await.result(drawing, SdlPresentedFrames.FrameTimeout) match
       case Left(reason) => throw new IllegalStateException(reason)
       case Right(())    => ()
     Await.result(presenter.drained(), SdlPresentedFrames.FrameTimeout)
-    window.post(_ => watch.beginPresent())
+    presenter.afterQueued(() => watch.beginPresent())
     presenter.requestPresent()
     if !watch.awaitRendered(SdlPresentedFrames.FrameTimeout) then
       throw new IllegalStateException("the frame was never swapped")
@@ -103,7 +105,7 @@ private[perf] object SdlPresentedFrames:
 
   private val FrameTimeout = 10.seconds
 
-  /** `finish` runs on the SDL thread after each draw and before each swap. */
+  /** `finish` runs on the render thread after each draw and before each swap. */
   def open(
     window: SdlGlWindow,
     settings: GlFrameSettings,
@@ -115,8 +117,5 @@ private[perf] object SdlPresentedFrames:
       .open(window, watch.beforeSwap)
       .map(_.map { presenter =>
         presenter.onRendered(() => watch.afterSwap())
-        new SdlPresentedFrames(window, presenter, watch, settings, System.nanoTime)
+        new SdlPresentedFrames(presenter, watch, settings, System.nanoTime)
       })
-
-  def setSwapInterval(window: SdlGlWindow, interval: Int): IO[Either[SdlError, Unit]] =
-    window.onSdlThread(_.glSetSwapInterval(interval))

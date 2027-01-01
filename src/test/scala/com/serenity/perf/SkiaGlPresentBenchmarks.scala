@@ -116,7 +116,7 @@ private[perf] object SkiaGlPresentBenchmarks:
       case Right(frames) =>
         val renderer = SkiaGlFrameBenchmarks.Renderer(metrics, grid, render => frames.frame(render), caches)
         SwapIntervals.flatTraverse { interval =>
-          SdlPresentedFrames.setSwapInterval(window, interval).map {
+          frames.setSwapInterval(interval).map {
             case Left(error) => List(s"swap interval $interval refused: ${error.describe}")
             case Right(()) =>
               cells(frames, renderer, before, after).map { (transition, stamps) =>

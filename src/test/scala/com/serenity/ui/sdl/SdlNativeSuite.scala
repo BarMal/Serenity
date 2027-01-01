@@ -11,6 +11,7 @@ class SdlNativeSuite
       new SdlBindingSpec,
       new SdlGlBindingSpec,
       new SdlGlWindowSpec,
+      new SdlGlThreadsNativeSpec,
       new SdlWindowControlNativeSpec,
       new SdlFileDialogsNativeSpec,
       new SdlKeyboardLayoutsNativeSpec,

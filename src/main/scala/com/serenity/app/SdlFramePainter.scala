@@ -13,13 +13,13 @@ import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
-/** Paints into a GL window (#2380). A frame is drawn on the window's SDL thread, straight onto the surface it is shown
-  * from, so there is no [[FrameSurfaceFactory]] in it; the scrollbar thumbs and the carets are filled over it as it is
-  * shown.
+/** Paints into a GL window (#2380). A frame is drawn on the window's render thread, straight onto the surface it is
+  * shown from, so there is no [[FrameSurfaceFactory]] in it; the scrollbar thumbs and the carets are filled over it as
+  * it is shown.
   *
   * A paint returns once its frame is drawn, not once it is shown: the caches the next paint uses are then settled, and
   * a swap that waits for the display holds up the next frame's drawing rather than this call. It must not be made on
-  * the SDL thread, which it waits for. `report` is told why a frame could not be drawn; the window keeps the one
+  * the render thread, which it waits for. `report` is told why a frame could not be drawn; the window keeps the one
   * before. The window can be resized while a frame is drawn, so `currentView` is asked once for each, and what it gives
   * must not change afterwards. `typingAt` is told where the caret of the focused field is, or else the document's.
   */

@@ -200,9 +200,11 @@ object SdlWindowControl:
       yield
         val driver    = sdl.currentVideoDriver.getOrElse("unknown")
         val interval  = if window.vsync then 1 else 0
-        val drawnWith = s"swap_interval=$interval driver=$driver renderer=${window.rendererName}"
-        val extent    = Extent(size._1, size._2, pixels._1, pixels._2)
-        val control   = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent, drawnWith)
+        val threading = window.threading.toString.toLowerCase
+        val drawnWith =
+          s"swap_interval=$interval render_thread=$threading driver=$driver renderer=${window.rendererName}"
+        val extent  = Extent(size._1, size._2, pixels._1, pixels._2)
+        val control = new SdlWindowControl(new SdlWindowCommands.Queued(window, report), metrics, extent, drawnWith)
         window.hub.watch(control.follow)
         control
     }

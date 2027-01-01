@@ -163,6 +163,21 @@ for window in sdl3 swing sdl3 swing; do
 done
 ```
 
+The SDL3 window draws and swaps on a render thread of its own, except on Mesa's software renderers (llvmpipe, softpipe, swrast), where it keeps them on the thread that takes events; the `[WINDOW]` log line says which as `render_thread=`. `-Dserenity.sdl.renderThread=separate` or `=shared` forces either. To compare the two on a machine, run its trial in burst mode both ways, alternating. `-Dserenity.trial.burst=30` adds a `burst` block to each line: 60 bursts of 30 keys, 5 ms apart:
+
+```bash
+for threading in shared separate shared separate shared separate; do
+  "$BENCH_JAVA" --enable-native-access=ALL-UNNAMED -Dserenity.trial.burst=30 \
+    -Dserenity.sdl.renderThread="$threading" -Dserenity.sdl3.library.path="$SDL3_LIB_DIR" -jar Serenity.jar \
+    --window-host=sdl3 --renderer-trial=layer+image --safe-mode | grep RENDERER_TRIAL
+done
+```
+
+Compare `lastKeyP50Ms`, `worstKeyP50Ms`, `lastKeyP95Ms` and `drainP95Ms` across the three runs of each. Why the default follows the renderer (#3034):
+
+- **GPU: separate.** On the laptop (Intel UHD 620, Hyprland, 2x scale), three rounds each: a burst's slowest key 109.7 ms against 132.4 ms at the median (-17%, the rounds' ranges do not overlap), its last key 80.2 ms against 90.9 ms (-12%, no overlap), typing 77.1 ms against 90.5 ms at the 95th percentile (-15%). Drain, page-down and full redraw moved by 5% or less (comment 8069231417).
+- **Software renderer: shared.** On four cores saturated by llvmpipe, `separate` took about 4 ms off a burst's last key at the median but added up to 12 ms at the 95th percentile: the render thread competes with the rasteriser's own threads for the cores. With two cores left free it won on both.
+
 It leaves 15 seconds (`BENCH_START_DELAY`) to go to an empty workspace. It prints `STOPPED:` and the reason, and exits non-zero, when the arms' windows differ (checked before any key is typed), the benchmark does not have the focus, a typed key never arrives, or a window changes size. It applies no pass bar. The sections below say how its parts work.
 
 It prints two comparisons:
