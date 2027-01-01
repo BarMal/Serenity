@@ -71,7 +71,7 @@ object PerformanceBenchmarks:
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
       TuiFrameBenchmarks.benchmarks ++ VisibleAnnotationsBenchmarks.benchmarks() ++ WiredTypingBenchmarks.benchmarks ++
       NovelBenchmarks.benchmarks ++ NovelOpenFromDiskBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks() ++
-      ReadoutFrames.benchmarks
+      ReadoutFrames.benchmarks ++ EditorMenuBenchmarks.benchmarks
     val unknown = BenchmarkIterationCounts.JitSettled -- all.map(_.name)
     require(unknown.isEmpty, s"JitSettled names no benchmark: ${unknown.mkString(", ")}")
     val unlisted = AllThreadsRows.unknownIn(all.map(_.name))
