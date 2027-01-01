@@ -51,6 +51,10 @@ private[skia] object GraphemeRuns:
     base: Font,
     fallbacks: FallbackFonts
   ): Option[Vector[(Int, Font)]] =
+    // `TextLine` would draw the emoji from other fonts, so text with any is not left to it for a character no font has:
+    // that one alone is drawn as missing.
+    lazy val holdsEmoji =
+      fallbacks.bundledEmojiFirst && BundledEmoji.clustersIn(text, base.getTypeface.isBold).nonEmpty
     @annotation.tailrec
     def walk(index: Int, current: Font, last: Option[Font], runs: Vector[(Int, Font)]): Option[Vector[(Int, Font)]] =
       if index + 1 >= boundaries.length then Some(runs)
@@ -68,7 +72,7 @@ private[skia] object GraphemeRuns:
           else if FallbackRuns.staysInRun(text.charAt(from)) && draws(current) then Some(current)
           else if draws(base) then Some(base)
           else last.filter(draws).orElse(shown.iterator.flatMap(fallbacks.fontFor(base, _)).find(draws))
-        chosen match
+        chosen.orElse(Option.when(holdsEmoji)(base)) match
           case None => None
           case Some(font) =>
             val grown = runs.lastOption match

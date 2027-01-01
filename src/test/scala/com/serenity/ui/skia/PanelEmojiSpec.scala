@@ -70,6 +70,18 @@ class PanelEmojiSpec extends AnyFlatSpec with Matchers:
       endOf(text) shouldBe (endOf(before + after) + width) +- 1f
     }
 
+  "An emoji beside a character no font has" should "still be the bundled face's" in {
+    val noFonts = FallbackFonts.matching((_, _) => None).withBundledEmoji
+    val cache   = new SkiaShapedTextCache(fallbacks = noFonts)
+    val family  = joined.headOption.fold(fail("no emoji"))(_._2)
+    val stretch = cache.stretchOf(s"$family \u4e2d", base)
+    val alone   = new SkiaShapedTextCache().stretchOf(family, ShapingFont(bundledEmoji, ligatures = false))
+
+    cache.lineShapings shouldBe 0L
+    pixels(stretch, 0, family.length, 5f).zip(pixels(alone, 0, family.length, 5f)).count(_ != _) shouldBe 0
+    pixels(stretch, family.length + 1, family.length + 2, 5f).count(_ != 0xffffffff) should be > 0
+  }
+
   "A symbol that is text unless it asks to be an emoji" should "stay in the font it had" in {
     val snowman = "a \u2603"
     val stretch = new SkiaShapedTextCache().stretchOf(snowman, base)

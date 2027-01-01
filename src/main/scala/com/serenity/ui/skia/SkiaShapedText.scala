@@ -308,7 +308,7 @@ private object RunsStretch:
 final class SkiaShapedTextCache(
     capacityPerGeneration: Int = SkiaShapedTextCache.DefaultCapacity,
     warmup: WarmupStats = new WarmupStats(),
-    fallbacks: FallbackFonts = FallbackFonts.withBundledEmoji,
+    fallbacks: FallbackFonts = FallbackFonts.system.withBundledEmoji,
     bidiFallbacks: FallbackFonts = FallbackFonts.systemByFamily
 ) extends ShapeTraffic:
   import SkiaShapedTextCache.*

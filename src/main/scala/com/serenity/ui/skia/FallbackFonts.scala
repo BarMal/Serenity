@@ -28,6 +28,9 @@ final class FallbackFonts private (
   private val chosen   = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
   private val ofScript = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
 
+  /** These fonts, with emoji in the bundled face wherever that has them, which `TextLine` would not choose. */
+  def withBundledEmoji: FallbackFonts = new FallbackFonts(matcher, byScript, bundledEmojiFirst = true)
+
   /** `None` when the character cannot be matched, either because there is no match call here or no font has it. */
   def typefaceFor(base: Typeface, character: Int): Option[Typeface] =
     matcher.flatMap { find =>
@@ -99,9 +102,6 @@ object FallbackFonts:
     * same pixels.
     */
   def system: FallbackFonts = new FallbackFonts(SystemMatcher)
-
-  /** As [[system]], with emoji in the bundled face wherever that has them, which `TextLine` would not choose. */
-  def withBundledEmoji: FallbackFonts = new FallbackFonts(SystemMatcher, bundledEmojiFirst = true)
 
   /** As [[system]] but asking for the base font's own family, which is how AWT's logical fonts reach their fallbacks
     * (FreeSerif, not DejaVu Sans, for Hebrew in DejaVu Serif): for text `TextLine` is not asked to draw, right to left
