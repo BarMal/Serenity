@@ -104,14 +104,22 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
     ghost(bar("line")) shouldBe Some(QueryGhost.Elsewhere("Toggle Line Numbers"))
   }
 
-  it should "say there are no matches when the query matched nothing" in {
-    ghost(bar("zzz")) shouldBe Some(QueryGhost.Notice(ListPicker.NoMatches))
+  private def trailingBox(p: ListPicker, width: Int = 60): Option[SurfacePaintBox] =
+    boxes(p, width).find(box => box.kind == SurfacePaintKind.Text && box.rect.y == queryBox(p, width).rect.y)
+
+  it should "say there are no matches at the row's right end, where the count goes, with nothing after the caret" in {
+    val none   = bar("zzz")
+    val notice = trailingBox(none).getOrElse(fail("no notice"))
+
+    ghost(none) shouldBe None
+    notice.segments.map(seg => (seg.text, seg.tone)) shouldBe List((ListPicker.NoMatches, OverlayTone.Muted))
+    (queryBox(none).rect.x + queryBox(none).rect.width) should be < notice.rect.x
   }
 
   it should "say so in the same words whatever its source calls an empty result" in {
     val commandsEmpty = bar("zzz").copy(items = Loadable.Empty(CommandPicker.NoMatches))
 
-    ghost(commandsEmpty) shouldBe Some(QueryGhost.Notice("No matches"))
+    trailingBox(commandsEmpty).map(_.segments.map(_.text)) shouldBe Some(List("No matches"))
   }
 
   it should "show what Enter would run with an empty query, and nothing when Enter would run nothing" in {
@@ -150,15 +158,27 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
     shown.count(_.kind == SurfacePaintKind.TextInput) shouldBe 1
   }
 
+  private def countBox(p: ListPicker, width: Int): Option[SurfacePaintBox] =
+    boxes(p, width).find(box => box.kind == SurfacePaintKind.Text && box.segments.exists(_.text.endsWith("results")))
+
   it should "keep the result count at the row's right end, the field and what it shows stopping short of it" in {
     val counting = bar("line", counting = true)
-    val count = boxes(counting, 30)
-      .find(box => box.kind == SurfacePaintKind.Text && box.segments.exists(_.text.endsWith("results")))
-      .getOrElse(fail("no count"))
-    val query = queryBox(counting, 30)
+    val count    = countBox(counting, 60).getOrElse(fail("no count"))
+    val query    = queryBox(counting, 60)
 
     query.ghost shouldBe Some(QueryGhost.Elsewhere("Toggle Line Numbers"))
     (query.rect.x + query.rect.width) should be < count.rect.x
+  }
+
+  it should "drop the count before cutting the label it would crowd, keeping a cell clear at the right" in {
+    val counting = bar("line", counting = true)
+    val inRow    = queryBox(bar("line"), 30)
+    val query    = queryBox(counting, 30)
+
+    countBox(counting, 30) shouldBe None
+    query.ghost shouldBe Some(QueryGhost.Elsewhere("Toggle Line Numbers"))
+    query.rect.x shouldBe inRow.rect.x
+    query.rect.width shouldBe inRow.rect.width - 1
   }
 
   it should "be one row tall inside its frame, with a row more for a refusal" in {
@@ -224,6 +244,18 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
     barred.selectedOption shouldBe ownOff
     barred.selectedIntent shouldBe None
     listed.disabledReason shouldBe None
+  }
+
+  it should "offer only the keys that do something while the greyed row is selected" in {
+    val runner = CommandRunner.empty
+      .activate(registry, AppConfig.conventional.withPaletteStyle(PaletteStyle.Bar))
+      .openSettingsAt("settings-interface-layout", Some("palette-inline-completion"), "")
+    val hints = SurfaceContentResolver
+      .resolve(SurfaceContent.CommandPalette(runner), LayoutRect(0, 0, 90, 12), SurfaceRenderMode.Floating, true)
+      .keyHintRow
+      .map(_.plainText)
+
+    hints shouldBe Some("↑↓ move • Esc back")
   }
 
   private def interfaceLayoutOption(config: AppConfig, id: String): CommandSurfaceItem.OptionItem =
