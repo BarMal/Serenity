@@ -135,7 +135,7 @@ class FieldCaretSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
     steady.drop(open.size - 1).take(4) shouldBe List(true, false, true, false)
   }
 
-  "The caret of a row drawn in segments" should "follow the text of the segment it is in" in {
+  "The caret of a row drawn in segments" should "follow all the measured text before it, the earlier segments included" in {
     val row = OverlayRow(
       plainText = "Settings search: size",
       cursorColumn = Some("Settings search: size".length),
@@ -148,7 +148,7 @@ class FieldCaretSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
         .caretOf(row.copy(cursorColumn = Some(column)), 5, 0, 60, ui, metrics, advances, measuresText = true)
         .map(_.xPx)
         .getOrElse(fail("no caret"))
-    val segmentStart = metrics.toPixelX(5 + "Settings search: ".length)
-    caretAt("Settings search: ".length) shouldBe segmentStart
-    caretAt("Settings search: size".length) shouldBe segmentStart + math.round(advances.advanceOf("size", ui))
+    val rowStart = metrics.toPixelX(5)
+    caretAt("Settings search: ".length) shouldBe rowStart + math.round(advances.advanceOf("Settings search: ", ui))
+    caretAt("Settings search: size".length) shouldBe rowStart + math.round(advances.advanceOf("Settings search: size", ui))
   }
