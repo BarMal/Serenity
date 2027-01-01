@@ -1,6 +1,6 @@
 package com.serenity
 
-import com.serenity.config.{AppConfig, EditorKeyAction, HotkeyAction}
+import com.serenity.config.{AppConfig, EditorKeyAction, HotkeyAction, shown}
 import com.serenity.state.models.ShortcutsHelpContent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ class ShortcutsHelpContentSpec extends AnyFlatSpec with Matchers:
     val saveEntry = files.entries.find(_.label == "Save").getOrElse(fail("Expected a Save entry"))
     saveEntry.keys shouldBe AppConfig.default.inputConfig.hotkeyConfig
       .bindingsFor(HotkeyAction.Save)
-      .map(_.render)
+      .map(_.shown)
       .mkString(" / ")
   }
 
@@ -24,14 +24,14 @@ class ShortcutsHelpContentSpec extends AnyFlatSpec with Matchers:
     val files     = groups.find(_.title == "Files").getOrElse(fail("Expected a Files group"))
     val saveEntry = files.entries.find(_.label == "Save").getOrElse(fail("Expected a Save entry"))
 
-    saveEntry.keys shouldBe "ctrl+alt+k"
+    saveEntry.keys shouldBe "Ctrl+Alt+K"
   }
 
   it should "carry the Toggle Shortcuts Help action's own binding (F1 by default)" in {
     val groups = ShortcutsHelpContent.build(AppConfig.default)
     val view   = groups.find(_.title == "View").getOrElse(fail("Expected a View group"))
 
-    view.entries.find(_.label == "Toggle Shortcuts Help").map(_.keys) shouldBe Some("f1")
+    view.entries.find(_.label == "Toggle Shortcuts Help").map(_.keys) shouldBe Some("F1")
   }
 
   it should "include a caret group covering the editor's own movement keymap" in {
@@ -42,7 +42,7 @@ class ShortcutsHelpContentSpec extends AnyFlatSpec with Matchers:
     val moveLeft = caret.entries.find(_.label == "Move Left").get
     moveLeft.keys shouldBe AppConfig.default.inputConfig.focusedKeymapConfig.editor
       .bindingsFor(EditorKeyAction.MoveLeft)
-      .map(_.render)
+      .map(_.shown)
       .mkString(" / ")
   }
 

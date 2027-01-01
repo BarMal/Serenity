@@ -141,7 +141,7 @@ class TerminalNoticeStripSpec extends AnyFlatSpec with Matchers:
     val screen = render(focused, wide)
     screen.find("[ Import build ]") should not be empty
     screen.find("[ Not now ]") shouldBe empty
-    screen.find("left/right choose, enter confirm, esc dismiss") should not be empty
+    screen.find("Left/Right choose, Enter confirm, Esc dismiss") should not be empty
   }
 
   it should "keep its frame the same size focused or not, so focusing moves nothing" in {

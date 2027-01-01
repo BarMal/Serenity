@@ -33,7 +33,7 @@ class CommandRunnerSummonItemsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show the chord that is configured" in {
-    items().map(_.currentValue) shouldBe List("alt+shift", "space", "l", "s", "t", "b", "h")
+    items().map(_.currentValue) shouldBe List("Alt+Shift", "Space", "l", "s", "t", "b", "h")
 
     val custom = AppConfig.default.withSummon(
       SummonConfig(
@@ -47,8 +47,8 @@ class CommandRunnerSummonItemsSpec extends AnyFlatSpec with Matchers:
 
   it should "offer the shipped chord as each row's default" in {
     items().map(_.defaultValue) shouldBe List(
-      Some("alt+shift"),
-      Some("space"),
+      Some("Alt+Shift"),
+      Some("Space"),
       Some("l"),
       Some("s"),
       Some("t"),

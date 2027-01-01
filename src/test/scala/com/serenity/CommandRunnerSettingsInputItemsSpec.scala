@@ -120,7 +120,7 @@ class CommandRunnerSettingsInputItemsSpec extends AnyFlatSpec with Matchers:
     )
 
     inputById(CommandRunnerSettingsInputItems.build(config), "keymap-global-command_palette").currentValue shouldBe
-      "ctrl+k, ctrl+l"
+      "Ctrl+K, Ctrl+L"
   }
 
   // issue #1621 carve-out: unset UI element gap / line-number margin / line-number padding used to show "auto" in

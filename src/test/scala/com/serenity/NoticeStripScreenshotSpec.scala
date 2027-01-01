@@ -70,7 +70,7 @@ class NoticeStripScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesS
     Scene("b-warning", List(warning), statusLine = false, focus = false, expect = "permission denied."),
     Scene("b-error", List(error), statusLine = false, focus = false, expect = "the disk is full."),
     Scene("c-question", List(question), statusLine = false, focus = false, expect = "F6 to answer"),
-    Scene("d-question-focused", List(question), statusLine = false, focus = true, expect = "esc dismiss"),
+    Scene("d-question-focused", List(question), statusLine = false, focus = true, expect = "Esc dismiss"),
     Scene("e-two-notices", List(restored, warning), statusLine = false, focus = false, expect = "+1 more"),
     Scene("f-long-message", List(long), statusLine = false, focus = false, expect = "The language server for Scala"),
     Scene("g-status-line-info", List(restored), statusLine = true, focus = false, expect = "Session restored."),
