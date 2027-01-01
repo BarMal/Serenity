@@ -92,7 +92,8 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     centredAFifthDown(drawnFocusedRect(d, "start-page-settings"))
   }
 
-  /** The state the last document's close leaves behind: no start page, and a pane with nothing in it to hold a caret. */
+  /** The state the last document's close leaves behind: no start page, and a pane with nothing in it to hold a caret.
+    */
   private def withLastDocumentClosed(): UiScenarioDriver =
     val d = acquire(UiScenarioDriver.create("start-page-palette", UiScenarioEnvironment(viewport = viewport)))
       .unsafeRunSync()
