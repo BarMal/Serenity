@@ -18,17 +18,23 @@ enum SdlEvent:
   case MouseWheel(x: Float, y: Float, ticksX: Int, ticksY: Int, mouseX: Float, mouseY: Float, flipped: Boolean)
   case ClipboardUpdate
 
-  /** A drag came over the window. Every one ends in a [[DropComplete]], also one that leaves without a drop. */
-  case DropBegin
+  /** A drag came over `window`. Every one ends in a [[DropComplete]], also one that leaves without a drop. A drop on
+    * [[SdlEvent.NoWindow]] is the desktop asking the application to open files (a macOS Finder open), and SDL gathers
+    * it apart from any drag on a window, so the two can overlap.
+    */
+  case DropBegin(window: Int)
 
   /** One of the files dropped, by its path. */
-  case DropFile(path: String)
-  case DropComplete
+  case DropFile(window: Int, path: String)
+  case DropComplete(window: Int)
 
   /** An event type the binding does not model. */
   case Unknown(eventType: Int)
 
 object SdlEvent:
+
+  /** The window id of a drop that is on no window. */
+  val NoWindow: Int = 0
 
   /** An event with the time SDL gave it: `SDL_CommonEvent.timestamp`, in nanoseconds on `SDL_GetTicksNS`'s clock. */
   final case class Stamped(event: SdlEvent, timestampNanos: Long)
@@ -104,9 +110,9 @@ object SdlEvent:
         float("SDL_MouseWheelEvent.mouse_y"),
         int("SDL_MouseWheelEvent.direction") == SdlLayouts.MouseWheelFlipped
       )
-    else if is("SDL_EVENT_DROP_BEGIN") then DropBegin
-    else if is("SDL_EVENT_DROP_FILE") then DropFile(text("SDL_DropEvent.data"))
-    else if is("SDL_EVENT_DROP_COMPLETE") then DropComplete
+    else if is("SDL_EVENT_DROP_BEGIN") then DropBegin(int("SDL_DropEvent.windowID"))
+    else if is("SDL_EVENT_DROP_FILE") then DropFile(int("SDL_DropEvent.windowID"), text("SDL_DropEvent.data"))
+    else if is("SDL_EVENT_DROP_COMPLETE") then DropComplete(int("SDL_DropEvent.windowID"))
     else if is("SDL_EVENT_CLIPBOARD_UPDATE") then ClipboardUpdate
     else
       windowKinds

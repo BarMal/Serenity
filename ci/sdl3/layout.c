@@ -67,6 +67,7 @@ int main(void) {
   OFFSET(SDL_MouseWheelEvent, integer_x);
   OFFSET(SDL_MouseWheelEvent, integer_y);
 
+  OFFSET(SDL_DropEvent, windowID);
   OFFSET(SDL_DropEvent, data);
 
   OFFSET(SDL_Rect, x);

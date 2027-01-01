@@ -41,7 +41,8 @@ final class SdlWindowControl private[sdl] (
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
-  private val dropping         = new AtomicReference(List.empty[Path])
+  private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
+  private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
 
   /** The window's surface as it is now: a value, so what is read of it does not change with the window. */
   def surface: SurfaceView = shown.get.surface(identity)
@@ -60,6 +61,9 @@ final class SdlWindowControl private[sdl] (
   def setOnFocusChange(cb: Boolean => Unit): Unit        = onFocusChange.set(Some(cb))
 
   override def installFileDrop(handler: FileDropHandler): Unit = onFileDrop.set(Some(handler))
+
+  /** Where the files go that the desktop asks the application to open, which SDL reports as a drop on no window. */
+  def installDesktopOpens(handler: List[Path] => Unit): Unit = onDesktopOpen.set(Some(handler))
 
   override def setTitle(title: String): Unit =
     if !lastTitle.getAndSet(Some(title)).contains(title) then commands.setTitle(title)
@@ -104,21 +108,25 @@ final class SdlWindowControl private[sdl] (
     case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(publishResize(shown.get))
     case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
-    case SdlEvent.DropBegin                                             => IO(dropBegan())
-    case SdlEvent.DropFile(path)                                        => IO(dropped(path))
-    case SdlEvent.DropComplete                                          => IO(dropCompleted())
+    case SdlEvent.DropBegin(window)                                     => IO(dropBegan(window))
+    case SdlEvent.DropFile(window, path)                                => IO(dropped(window, path))
+    case SdlEvent.DropComplete(window)                                  => IO(dropCompleted(window))
     case _                                                              => IO.unit
 
-  private def dropBegan(): Unit =
-    dropping.set(Nil)
-    onFileDrop.get.foreach(_.began("A drag came over the window; SDL does not say what it offers"))
+  private def dropBegan(window: Int): Unit =
+    val _ = dropping.updateAndGet(_ - window)
+    if window != SdlEvent.NoWindow then
+      onFileDrop.get.foreach(_.began("A drag came over the window; SDL does not say what it offers"))
 
-  private def dropped(path: String): Unit =
-    val _ = dropping.updateAndGet(_ ++ Either.catchNonFatal(Path.of(path)).toOption)
+  private def dropped(window: Int, path: String): Unit =
+    val _ = dropping.updateAndGet(gathered =>
+      gathered.updated(window, gathered.getOrElse(window, Nil) ++ Either.catchNonFatal(Path.of(path)).toOption)
+    )
 
-  private def dropCompleted(): Unit =
-    val paths = dropping.getAndSet(Nil)
-    onFileDrop.get.foreach(_.completed(paths))
+  private def dropCompleted(window: Int): Unit =
+    val paths = dropping.getAndUpdate(_ - window).getOrElse(window, Nil)
+    if window == SdlEvent.NoWindow then onDesktopOpen.get.filter(_ => paths.nonEmpty).foreach(_.apply(paths))
+    else onFileDrop.get.foreach(_.completed(paths))
 
   private def closeRequested: IO[Unit] =
     IO(onCloseRequested.get).flatMap(_.fold(closed.complete(()).void)(ask => IO(ask())))

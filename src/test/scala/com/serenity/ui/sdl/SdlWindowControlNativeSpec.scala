@@ -3,6 +3,7 @@ package com.serenity.ui.sdl
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
+import scala.sys.process.Process
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
@@ -99,6 +100,24 @@ class SdlWindowControlNativeSpec extends AnyFlatSpec with Matchers:
       }
     }
     refused shouldBe empty
+  }
+
+  it should "hand one close request to the callback for one close of the window" taggedAs SdlNativeTest in {
+    assume(onWayland, "no Wayland compositor to close a window on")
+    // SDL follows the last window's close with a quit of its own unless told not to; both reach the callback.
+    val (asked, _) = controlling("wayland") { (window, control) =>
+      val seen = new AtomicReference(0)
+      for
+        _ <- IO(control.setOnCloseRequested { () =>
+          val _ = seen.updateAndGet(_ + 1)
+        })
+        _ <- window.clearAndSwap(0f, 0f, 0f) *> IO.sleep(300.millis)
+        _ <- IO.blocking(Process(List("swaymsg", "[app_id=serenity]", "kill")).!!)
+        _ <- eventually(Option(seen.get).filter(_ > 0))
+        _ <- IO.sleep(500.millis) *> window.onSdlThread(_ => ())
+      yield seen.get
+    }
+    asked shouldBe 1
   }
 
   it should "have a surface of exactly the framebuffer's pixels, whatever scale the compositor asks for" taggedAs SdlNativeTest in {

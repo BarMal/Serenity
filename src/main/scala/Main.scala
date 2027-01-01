@@ -108,7 +108,7 @@ object Main extends IOApp:
                   .flatMap { watchdog =>
                     IO(watchdog.installSignalDump()) >>
                       ProcessEnding.natively(
-                        launchUntilSettled(options, graphics, MacDesktopIntegration.forThisProcess(), ahead)(using
+                        launchUntilSettled(options, graphics, DesktopEvents.forHost(options.windowHost), ahead)(using
                           watchdog
                         )
                       )
@@ -319,7 +319,7 @@ object Main extends IOApp:
         val session = SessionChoice(
           scratchRoot.orElse(role.sessionRootOverride),
           Stream.emit(opens.root.toList ++ startupOptions.extraOpenPaths).filter(_.nonEmpty) ++ hooks.opensFor(role),
-          hooks.quitRequests
+          hooks
         )
         display.route(
           surfaces => runGui(appConfig, startupOptions, notice, startup, session, surfaces),
@@ -339,11 +339,11 @@ object Main extends IOApp:
       backend: String
   )
 
-  /** Which session this process may write, and the files later launches hand it. */
+  /** Which session this process may write, and the files later launches and the desktop (via the window) hand it. */
   final private case class SessionChoice(
       rootOverride: Option[Path],
       forwardedOpens: Stream[IO, List[Path]],
-      quitRequests: Stream[IO, QuitResponse]
+      desktop: DesktopHooks
   )
 
   /** The TUI launch path (issue #1112): a real system terminal via [[TerminalShell.resource]], restored on every exit
@@ -417,6 +417,7 @@ object Main extends IOApp:
               frameTimings,
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
+              session.desktop.windowOpens,
               surfaces.prepare,
               new serenity(_)
             )
@@ -586,7 +587,7 @@ object Main extends IOApp:
                   frontend = GuiFrontend,
                   forwardedOpens =
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
-                  quitRequests = session.quitRequests,
+                  quitRequests = session.desktop.quitRequests,
                   fileOrFolderOpen = fileDialog.exists(_.supportsFileOrFolder),
                   fontFamilies = fontFamilies.catalogue
                 )
