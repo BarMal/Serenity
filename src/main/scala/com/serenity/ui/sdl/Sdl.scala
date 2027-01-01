@@ -92,6 +92,12 @@ final class Sdl private (
   def raiseWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(RaiseWindow)(handle(RaiseWindow).invokeExact(window.handle): Boolean)
 
+  /** SDL's borderless full screen: no display mode is ever set, so the desktop's own mode is kept. Leaving puts back
+    * the windowed position and size SDL kept. Some window systems answer later, with a full-screen event.
+    */
+  def setWindowFullscreen(window: SdlWindow, fullScreen: Boolean): Either[SdlError, Unit] =
+    checked(SetWindowFullscreen)(handle(SetWindowFullscreen).invokeExact(window.handle, fullScreen): Boolean)
+
   def maximizeWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(MaximizeWindow)(handle(MaximizeWindow).invokeExact(window.handle): Boolean)
 

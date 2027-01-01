@@ -1,13 +1,13 @@
 package com.serenity.ui.sdl
 
 import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import cats.effect.{Deferred, IO}
 import cats.syntax.either.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
-import com.serenity.state.models.PointerShape
+import com.serenity.state.models.{FullScreenRequest, PointerShape}
 import com.serenity.ui.accessibility.AccessibilitySnapshot
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.host.WindowControl
@@ -45,6 +45,8 @@ final class SdlWindowControl private[sdl] (
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
+  // What SDL last said: the compositor can leave full screen without being asked, and a request can be refused.
+  private val fullScreen = new AtomicBoolean(false)
 
   /** The window's surface as it is now: a value, so what is read of it does not change with the window. */
   def surface: SurfaceView = shown.get.surface(identity)
@@ -104,6 +106,12 @@ final class SdlWindowControl private[sdl] (
   def updateChromeTheme(theme: Theme): Unit                      = ()
   def updateAccessibility(snapshot: AccessibilitySnapshot): Unit = ()
 
+  override def isFullScreen: Boolean = fullScreen.get()
+
+  override def requestFullScreen(request: FullScreenRequest): Unit =
+    val now = fullScreen.get()
+    if request.wantsFullScreen(now) != now then commands.setFullScreen(!now)
+
   def updatePointerShape(shape: PointerShape): Unit =
     val cursor = cursorFor(shape)
     if !lastCursor.getAndSet(Some(cursor)).contains(cursor) then commands.setCursor(cursor)
@@ -119,6 +127,8 @@ final class SdlWindowControl private[sdl] (
     case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(rescaled(unitsAt(scale)))
     case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
+    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _)     => IO(fullScreen.set(true))
+    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _)     => IO(fullScreen.set(false))
     case SdlEvent.DropBegin(window)                                     => IO(dropBegan(window))
     case SdlEvent.DropFile(window, path)                                => IO(dropped(window, path))
     case SdlEvent.DropComplete(window)                                  => IO(dropCompleted(window))
