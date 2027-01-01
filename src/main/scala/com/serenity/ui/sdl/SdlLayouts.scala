@@ -9,6 +9,7 @@ object SdlLayouts:
   val entries: Map[String, Long] = Map(
     "sizeof(SDL_Event)"                       -> 128L,
     "sizeof(SDL_Rect)"                        -> 16L,
+    "sizeof(SDL_Point)"                       -> 8L,
     "sizeof(SDL_Surface)"                     -> 48L,
     "sizeof(SDL_DisplayMode)"                 -> 40L,
     "sizeof(SDL_MessageBoxButtonData)"        -> 16L,
@@ -61,6 +62,8 @@ object SdlLayouts:
     "SDL_Rect.y"                              -> 4L,
     "SDL_Rect.w"                              -> 8L,
     "SDL_Rect.h"                              -> 12L,
+    "SDL_Point.x"                             -> 0L,
+    "SDL_Point.y"                             -> 4L,
     "SDL_Surface.flags"                       -> 0L,
     "SDL_Surface.format"                      -> 4L,
     "SDL_Surface.w"                           -> 8L,
@@ -75,6 +78,8 @@ object SdlLayouts:
     "SDL_DisplayMode.refresh_rate"            -> 20L,
     "SDL_INIT_VIDEO"                          -> 32L,
     "SDL_WINDOW_RESIZABLE"                    -> 32L,
+    "SDL_WINDOW_BORDERLESS"                   -> 16L,
+    "SDL_WINDOW_MAXIMIZED"                    -> 128L,
     "SDL_WINDOW_HIDDEN"                       -> 8L,
     "SDL_WINDOW_HIGH_PIXEL_DENSITY"           -> 8192L,
     "SDL_WINDOW_OPENGL"                       -> 2L,
@@ -102,6 +107,9 @@ object SdlLayouts:
     "SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED"     -> 519L,
     "SDL_EVENT_WINDOW_MOUSE_ENTER"            -> 524L,
     "SDL_EVENT_WINDOW_MOUSE_LEAVE"            -> 525L,
+    "SDL_EVENT_WINDOW_MINIMIZED"              -> 521L,
+    "SDL_EVENT_WINDOW_MAXIMIZED"              -> 522L,
+    "SDL_EVENT_WINDOW_RESTORED"               -> 523L,
     "SDL_EVENT_WINDOW_FOCUS_GAINED"           -> 526L,
     "SDL_EVENT_WINDOW_FOCUS_LOST"             -> 527L,
     "SDL_EVENT_WINDOW_CLOSE_REQUESTED"        -> 528L,
@@ -198,6 +206,16 @@ object SdlLayouts:
     "SDL_MessageBoxData.numbuttons"           -> 32L,
     "SDL_MessageBoxData.buttons"              -> 40L,
     "SDL_MessageBoxData.colorScheme"          -> 48L,
+    "SDL_HITTEST_NORMAL"                      -> 0L,
+    "SDL_HITTEST_DRAGGABLE"                   -> 1L,
+    "SDL_HITTEST_RESIZE_TOPLEFT"              -> 2L,
+    "SDL_HITTEST_RESIZE_TOP"                  -> 3L,
+    "SDL_HITTEST_RESIZE_TOPRIGHT"             -> 4L,
+    "SDL_HITTEST_RESIZE_RIGHT"                -> 5L,
+    "SDL_HITTEST_RESIZE_BOTTOMRIGHT"          -> 6L,
+    "SDL_HITTEST_RESIZE_BOTTOM"               -> 7L,
+    "SDL_HITTEST_RESIZE_BOTTOMLEFT"           -> 8L,
+    "SDL_HITTEST_RESIZE_LEFT"                 -> 9L,
     "SDL_MESSAGEBOX_ERROR"                    -> 16L,
     "SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT" -> 1L,
     "SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT" -> 2L
@@ -207,6 +225,7 @@ object SdlLayouts:
 
   val EventSize: Long   = at("sizeof(SDL_Event)")
   val RectSize: Long    = at("sizeof(SDL_Rect)")
+  val PointSize: Long   = at("sizeof(SDL_Point)")
   val SurfaceSize: Long = at("sizeof(SDL_Surface)")
 
   val MessageBoxButtonSize: Long   = at("sizeof(SDL_MessageBoxButtonData)")
@@ -218,6 +237,8 @@ object SdlLayouts:
   val InitVideo: Int               = at("SDL_INIT_VIDEO").toInt
   val WindowResizable: Long        = at("SDL_WINDOW_RESIZABLE")
   val WindowHidden: Long           = at("SDL_WINDOW_HIDDEN")
+  val WindowBorderless: Long       = at("SDL_WINDOW_BORDERLESS")
+  val WindowMaximized: Long        = at("SDL_WINDOW_MAXIMIZED")
   val WindowHighPixelDensity: Long = at("SDL_WINDOW_HIGH_PIXEL_DENSITY")
   val WindowOpenGl: Long           = at("SDL_WINDOW_OPENGL")
   val GlProfileEs: Int             = at("SDL_GL_CONTEXT_PROFILE_ES").toInt
@@ -266,3 +287,18 @@ object SdlLayouts:
     case NotAllowed extends SystemCursor(at("SDL_SYSTEM_CURSOR_NOT_ALLOWED").toInt)
     case Wait       extends SystemCursor(at("SDL_SYSTEM_CURSOR_WAIT").toInt)
     case Crosshair  extends SystemCursor(at("SDL_SYSTEM_CURSOR_CROSSHAIR").toInt)
+
+  /** What a hit-test answers for a point: the application's own, a place that moves the window, or an edge or corner
+    * that resizes it.
+    */
+  enum HitTest(val id: Int):
+    case Normal            extends HitTest(at("SDL_HITTEST_NORMAL").toInt)
+    case Draggable         extends HitTest(at("SDL_HITTEST_DRAGGABLE").toInt)
+    case ResizeTopLeft     extends HitTest(at("SDL_HITTEST_RESIZE_TOPLEFT").toInt)
+    case ResizeTop         extends HitTest(at("SDL_HITTEST_RESIZE_TOP").toInt)
+    case ResizeTopRight    extends HitTest(at("SDL_HITTEST_RESIZE_TOPRIGHT").toInt)
+    case ResizeRight       extends HitTest(at("SDL_HITTEST_RESIZE_RIGHT").toInt)
+    case ResizeBottomRight extends HitTest(at("SDL_HITTEST_RESIZE_BOTTOMRIGHT").toInt)
+    case ResizeBottom      extends HitTest(at("SDL_HITTEST_RESIZE_BOTTOM").toInt)
+    case ResizeBottomLeft  extends HitTest(at("SDL_HITTEST_RESIZE_BOTTOMLEFT").toInt)
+    case ResizeLeft        extends HitTest(at("SDL_HITTEST_RESIZE_LEFT").toInt)

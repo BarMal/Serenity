@@ -49,6 +49,8 @@ final class SdlWindowControl private[sdl] (
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
   // What SDL last said: the compositor can leave full screen without being asked, and a request can be refused.
   private val fullScreen = new AtomicBoolean(false)
+  // Likewise what SDL last said; a minimised window keeps the state it will be restored to.
+  private val maximized = new AtomicBoolean(false)
   // What SDL answered to the icon, for the first-paint line: the panel shows the desktop file's icon where it refused.
   private val iconShown = new AtomicReference[Option[String]](None)
 
@@ -129,6 +131,8 @@ final class SdlWindowControl private[sdl] (
 
   override def isFullScreen: Boolean = fullScreen.get()
 
+  def isMaximized: Boolean = maximized.get()
+
   override def requestFullScreen(request: FullScreenRequest): Unit =
     val now = fullScreen.get()
     if request.wantsFullScreen(now) != now then commands.setFullScreen(!now)
@@ -152,6 +156,8 @@ final class SdlWindowControl private[sdl] (
     case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)       => focusChanged(false)
     case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _) => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
     case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _) => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)       => IO(maximized.set(true))
+    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)        => IO(maximized.set(false))
     case SdlEvent.DropBegin(window)                                 => IO(dropBegan(window))
     case SdlEvent.DropFile(window, path)                            => IO(dropped(window, path))
     case SdlEvent.DropComplete(window)                              => IO(dropCompleted(window))

@@ -139,6 +139,13 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "read the window being minimised, maximised and restored" in
+    List(
+      "SDL_EVENT_WINDOW_MINIMIZED" -> SdlEvent.WindowKind.Minimized,
+      "SDL_EVENT_WINDOW_MAXIMIZED" -> SdlEvent.WindowKind.Maximized,
+      "SDL_EVENT_WINDOW_RESTORED"  -> SdlEvent.WindowKind.Restored
+    ).foreach((eventType, kind) => withEvent(eventType)((_, _) => ())(_ shouldBe SdlEvent.Window(kind, 0, 0)))
+
   it should "read the events that carry nothing" in {
     withEvent("SDL_EVENT_QUIT")((_, _) => ())(_ shouldBe SdlEvent.Quit)
     withEvent("SDL_EVENT_CLIPBOARD_UPDATE")((_, _) => ())(_ shouldBe SdlEvent.ClipboardUpdate)
