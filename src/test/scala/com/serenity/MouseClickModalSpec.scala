@@ -1,8 +1,8 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.AppConfig
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, ContextMenuContents}
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManager
@@ -280,8 +280,9 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
     sm.updateState { state =>
       state.copy(
-        persisted = state.persisted.copy(buffers =
-          state.persisted.buffers.updated(
+        persisted = state.persisted.copy(
+          config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full),
+          buffers = state.persisted.buffers.updated(
             bufferId,
             state.persisted
               .buffers(bufferId)
@@ -336,6 +337,7 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     val sm       = makeStateManager()
     val bufferId = sm.createBuffer("hello\nworld", None).unsafeRunSync()
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
+    showFullMenu(sm)
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
 
     sm.applyEvent(MouseClick(18, 2, button = MouseButton.Secondary)).unsafeRunSync()
@@ -364,6 +366,7 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     val sm       = makeStateManager()
     val bufferId = sm.createBuffer("hello\nworld", None).unsafeRunSync()
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
+    showFullMenu(sm)
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
     sm.applyEvent(MouseClick(18, 2, button = MouseButton.Secondary)).unsafeRunSync()
 
@@ -438,6 +441,13 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     after.contextMenuSurface shouldBe None
     after.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
   }
+
+  private def showFullMenu(sm: StateManager): Unit =
+    sm.updateState(state =>
+      state.copy(persisted =
+        state.persisted.copy(config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full))
+      )
+    ).unsafeRunSync()
 
   private def contextMenuItemPoint(state: AppState, itemIndex: Int): (Int, Int) =
     val viewport = state.runtime.viewportSize.getOrElse(fail("Expected viewport size"))

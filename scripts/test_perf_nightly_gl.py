@@ -147,6 +147,13 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertRegex(self.text, r"if: always\(\)\n\s+uses: actions/upload-artifact@v7")
         self.assertIn("retention-days: 90", self.text)
 
+    def test_the_gl_stack_is_warmed_before_the_rows_are_timed_so_a_cold_libllvm_is_not_in_a_row(self) -> None:
+        warm = self.text.index("warm-page-cache.sh gl")
+        self.assertLess(warm, self.text.index("bench/gl-nightly.sh"))
+        self.assertGreater(warm, self.text.index("Install Mesa EGL"))
+        step = self.text[self.text.rindex("      - name:", 0, warm) : warm]
+        self.assertIn("continue-on-error: true", step)
+
     def test_it_is_not_part_of_the_abba_whose_last_success_is_the_next_baseline(self) -> None:
         abba = (_ROOT / ".github" / "workflows" / "perf-nightly-abba.yml").read_text()
         self.assertNotIn("gl-nightly.sh", abba)
