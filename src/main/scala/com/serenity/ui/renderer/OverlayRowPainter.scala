@@ -114,7 +114,7 @@ private[renderer] object OverlayRowPainter:
         cursorVisible,
         rowForeground,
         rowBackground,
-        font,
+        rowFont(rowView.row, font),
         cellMetrics,
         advances,
         pixelY,
@@ -147,7 +147,7 @@ private[renderer] object OverlayRowPainter:
     val measure = Option.when(surface.text.measuresText)(
       RowMeasure(
         advances,
-        if wholeRowInFocusStyle(rowView.row) && theme.focusStyle.isBold then font.copy(bold = true) else font,
+        font,
         cellMetrics,
         pixelY.getOrElse(cellMetrics.toPixelY(y)),
         baselineOf(rowView.row, font, cellMetrics, advances),
@@ -203,6 +203,7 @@ private[renderer] object OverlayRowPainter:
               glyphs.plainText,
               font,
               cellMetrics,
+              pixelHeight.getOrElse(cellMetrics.lineHeight),
               baselinePx,
               advances,
               rowRightXPx
@@ -352,6 +353,12 @@ private[renderer] object OverlayRowPainter:
       case OverlayRowLayout.List(ListRowShape.TwoLine, _) => cellMetrics.ascent
       case _ => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
 
+  /** The face a row's text is measured in: the one it is drawn in. A selected row is drawn in the focus style, bold in
+    * every theme ([[Theme.focusStyle]]), so its fit, its clip and its caret are measured bold too.
+    */
+  private def rowFont(row: OverlayRow, font: FontSpec): FontSpec =
+    if wholeRowInFocusStyle(row) then font.copy(bold = true) else font
+
   /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
   private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
     row.selected && (row.layout match
@@ -489,6 +496,7 @@ private[renderer] object OverlayRowPainter:
     text: String,
     font: FontSpec,
     cellMetrics: CellMetrics,
+    rowHeightPx: Int,
     baselinePx: Int,
     advances: MeasuredTextAdvances,
     maxRightXPx: Int
@@ -499,7 +507,7 @@ private[renderer] object OverlayRowPainter:
       val textXPx    = cellMetrics.toPixelX(x).toFloat
       val maxWidthPx = math.max(1.0f, maxRightXPx.toFloat - textXPx)
       val widthPx    = advancePx.max(1.0f).min(maxWidthPx)
-      surface.text.drawRunPx(textXPx, yPx, widthPx, cellMetrics.lineHeight, baselinePx, visibleText)
+      surface.text.drawRunPx(textXPx, yPx, widthPx, rowHeightPx, baselinePx, visibleText)
 
   private def renderMeasuredCursor(
     surface: RenderSurface,
@@ -549,7 +557,8 @@ private[renderer] object OverlayRowPainter:
     measuresText: Boolean,
     heightPx: Option[Int] = None
   ): Option[PixelRect] =
-    val shown = scrolledRowView(row, width)
+    val shown   = scrolledRowView(row, width)
+    val rowFace = rowFont(shown.row, font)
     for
       column <- shown.row.cursorColumn
       placement <- OverlayRowCaret.placementFor(
@@ -558,7 +567,7 @@ private[renderer] object OverlayRowPainter:
         width,
         column,
         shown.useMeasuredCursor,
-        font,
+        rowFace,
         cellMetrics,
         advances,
         measuresText,
@@ -570,7 +579,7 @@ private[renderer] object OverlayRowPainter:
           placement.x,
           yPx + titleLineOffsetPx(row, heightPx, cellMetrics, measuresText),
           placement.textBeforeCursor,
-          font,
+          rowFace,
           cellMetrics,
           advances,
           cellMetrics.toPixelX(x),
