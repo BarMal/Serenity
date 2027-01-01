@@ -66,13 +66,21 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
       val drawn = frames.render(state, DamageProducer.forTransition(before, state))
       whereDiffering(drawn) shouldBe None
 
+    /** A change to the whole state, drawn and held against a frame from nothing below `topPx` of the canvas. */
+    def shouldDrawChangeAsFromNothing(label: String, topPx: Int = 0)(change: AppState => AppState): Unit =
+      val before = state
+      manager.updateState(change).unsafeRunSync()
+      manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      val drawn = frames.render(state, DamageProducer.forTransition(before, state))
+      withClue(s"$label: ")(whereDiffering(drawn, topPx) shouldBe None)
+
     def fromNothing(): FramePixels =
       LaptopFrameBenchmarks
         .PersistingFrames(caches = TestMeasure.renderCaches(), deviceScale = deviceScale)
         .render(state, Damage.Everything)
 
-    private def whereDiffering(drawn: FramePixels): Option[String] =
-      val pixels = LaptopFrameBenchmarks.differingPixels(drawn, fromNothing())
+    private def whereDiffering(drawn: FramePixels, topPx: Int = 0): Option[String] =
+      val pixels = LaptopFrameBenchmarks.differingPixels(drawn, fromNothing()).filter(_._2 >= topPx * deviceScale)
       Option.when(pixels.nonEmpty) {
         val (xs, ys) = pixels.unzip
         s"${pixels.size} pixels, x ${xs.min} to ${xs.max}, y ${ys.min} to ${ys.max}"

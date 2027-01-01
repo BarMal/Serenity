@@ -510,6 +510,11 @@ object EditorLayoutContract:
         itemTargetRowsFor(surface.content, state),
         headerGapFor(surface.content, state)
       )
+    ).map(geometry =>
+      surface.content match
+        case SurfaceContent.ContextMenu(menu) if !collapsed =>
+          geometry.copy(rowSlots = ContextMenuSurfaceComposition.rowSlots(menu, frameRect, state))
+        case _ => geometry
     )
 
   private def headerGapFor(content: SurfaceContent, state: AppState): Boolean =
