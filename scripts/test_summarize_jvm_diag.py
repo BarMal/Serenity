@@ -21,6 +21,20 @@ def _summarize(directory: Path) -> str:
     return result.stdout
 
 
+# A safepoint a thread kept the VM waiting 3.7 s for, as -XX:+SafepointTimeout reports it, then one reached in time.
+_TIME_TO_SAFEPOINT_LOG = (
+    "[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ] \n"
+    "[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ] # SafepointSynchronize::begin: Timeout detected:\n"
+    "[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ] # SafepointSynchronize::begin: Threads which did not reach the safepoint:\n"
+    '[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ] # "pool-7-thread-3" #26 [30358] prio=5 os_prio=0 cpu=56.60ms elapsed=0.06s tid=0x00007f5150193aa0 nid=30358 runnable  [0x00007f51307f5000]\n'
+    "[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ]    java.lang.Thread.State: RUNNABLE\n"
+    "[2026-10-10T12:00:08.500+0000][8.500s][warning][safepoint   ] # SafepointSynchronize::begin: (End of list)\n"
+    "[2026-10-10T12:00:09.000+0000][9.000s][info ][gc          ] GC(7) Pause Young (Mixed) (G1 Evacuation Pause) 3574M->526M(5084M) 47.089ms\n"
+    '[2026-10-10T12:00:09.000+0000][9.000s][info ][safepoint   ] Safepoint "G1CollectForAllocation", Time since last: 3589551328 ns, Reaching safepoint: 3685822245 ns, At safepoint: 47180298 ns, Leaving safepoint: 44177 ns, Total: 3733046720 ns, Threads: 1 runnable, 70 total\n'
+    '[2026-10-10T12:00:10.000+0000][10.000s][info ][safepoint   ] Safepoint "ICBufferFull", Time since last: 1 ns, Reaching safepoint: 150000000 ns, At safepoint: 1000000 ns, Leaving safepoint: 1 ns, Total: 151000001 ns\n'
+)
+
+
 class SummarizeJvmDiagTest(unittest.TestCase):
     def setUp(self) -> None:
         self.output = _summarize(_FIXTURES)
@@ -43,7 +57,19 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         self.assertIn("Full GCs: 1, 1500.250 ms in total.", self.output)
 
     def test_reports_the_heap_left_after_each_collection(self) -> None:
-        self.assertIn("Heap after a collection: smallest 3 MB, largest 7 MB, capacity 64 MB.", self.output)
+        self.assertIn("Heap after a collection: smallest 3 MB, largest 5 MB, capacity 64 MB.", self.output)
+
+    def test_heap_after_a_collection_leaves_out_remark_and_cleanup(self) -> None:
+        # Remark and Cleanup free nothing: their figures are the occupancy before the next collection reclaims it, so a
+        # nearly full heap there read as a nearly full live set (#3378).
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "gc-safepoint.log").write_text(
+                "[2026-10-10T12:00:01.000+0000][1.000s][info ][gc          ] GC(1) Pause Remark 60M->60M(64M) 3.000ms\n"
+                "[2026-10-10T12:00:02.000+0000][2.000s][info ][gc          ] GC(1) Pause Cleanup 61M->61M(64M) 0.200ms\n"
+                "[2026-10-10T12:00:03.000+0000][3.000s][info ][gc          ] GC(2) Pause Young (Mixed) (G1 Evacuation Pause) 62M->9M(64M) 5.000ms\n"
+            )
+            output = _summarize(Path(directory))
+        self.assertIn("Heap after a collection: smallest 9 MB, largest 9 MB, capacity 64 MB.", output)
 
     def test_reports_the_heap_after_full_gcs_alone(self) -> None:
         self.assertIn("Heap after a Full GC: 3 MB.", self.output)
@@ -71,6 +97,53 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = _summarize(Path(directory))
         self.assertIn("No OS memory samples.", output)
+
+    def test_reports_time_to_safepoint_apart_from_the_pause_and_names_the_late_thread(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "gc-safepoint.log").write_text(_TIME_TO_SAFEPOINT_LOG)
+            output = _summarize(Path(directory))
+        self.assertIn("Time to safepoint: 2 over 100 ms, 1 over 1 s.", output)
+        self.assertIn(
+            "| 3685.822 | 47.180 | G1CollectForAllocation | pool-7-thread-3 | 2026-10-10T12:00:09.000+0000 |", output
+        )
+
+    def test_a_safepoint_reached_in_time_names_no_thread(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "gc-safepoint.log").write_text(_TIME_TO_SAFEPOINT_LOG)
+            output = _summarize(Path(directory))
+        self.assertIn("| 150.000 | 1.000 | ICBufferFull | - | 2026-10-10T12:00:10.000+0000 |", output)
+
+    def test_reads_the_rotated_logs_too(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "gc-safepoint.log.0").write_text(
+                "[2026-10-10T12:00:01.000+0000][1.000s][info ][gc          ] GC(1) Pause Full (System.gc()) 40M->3M(64M) 400.000ms\n"
+            )
+            (Path(directory) / "gc-safepoint.log").write_text(
+                "[2026-10-10T12:00:02.000+0000][2.000s][info ][gc          ] GC(2) Pause Young (Normal) (G1 Evacuation Pause) 20M->4M(64M) 5.000ms\n"
+            )
+            output = _summarize(Path(directory))
+        self.assertIn("2 logged, 1 over 100 ms, 0 over 1 s", output)
+        self.assertIn("Full GCs: 1, 400.000 ms in total.", output)
+
+    def test_names_the_thread_and_frame_of_a_jvm_crash(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "hs_err_pid8333.log").write_text(
+                "#\n# A fatal error has been detected by the Java Runtime Environment:\n#\n"
+                "#  SIGSEGV (0xb) at pc=0x00007f7c3d2487ed, pid=8333, tid=8334\n#\n"
+                "# Problematic frame:\n# C  [libskiko-linux-x64.so+0x3a1b2c]  SkString::unref() const+0xc\n#\n"
+                'Current thread (0x00007f7c2c02bfd0):  JavaThread "pool-7-thread-3"  [_thread_in_native, id=8334]\n'
+            )
+            output = _summarize(Path(directory))
+        self.assertIn("JVM crash reports: 1.", output)
+        self.assertIn(
+            '| hs_err_pid8333.log | SIGSEGV | C  [libskiko-linux-x64.so+0x3a1b2c]  SkString::unref() const+0xc | JavaThread "pool-7-thread-3" |',
+            output,
+        )
+
+    def test_a_run_without_a_crash_says_so(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = _summarize(Path(directory))
+        self.assertIn("No JVM crash reports.", output)
 
     def test_missing_logs_are_reported_not_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as empty:

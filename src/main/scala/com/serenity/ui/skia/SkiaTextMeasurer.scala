@@ -268,7 +268,7 @@ final class SkiaTextMeasurer(
         CharWidth.isCombiningMark(text.codePointAt(cut)) || Character.getType(text(cut)) == Character.FORMAT ||
         Character.getType(text(cut - 1)) == Character.FORMAT
     !splitsCluster && {
-      if text(cut - 1) == ' ' && SkiaShapedTextCache.shapedByLatinRuns(text) then latinSpaceCutHolds(text, cut, font)
+      if text(cut - 1) == ' ' && measuredAsLatin(text, font) then latinSpaceCutHolds(text, cut, font)
       else windowCutHolds(text, cut, font)
     }
 
@@ -328,7 +328,7 @@ final class SkiaTextMeasurer(
                              else tail.xs(glyph - headGlyphs) + head.width)
         ) <= CutTolerancePx && positionsHold(glyph + 1))
     glyphsHold && math.abs(whole.width - head.width - tail.width) <= CutTolerancePx && positionsHold(0) &&
-    (SkiaShapedTextCache.shapedByLatinRuns(text) || drawnCaretsHold(text, cut, font))
+    (measuredAsLatin(text, font) || drawnCaretsHold(text, cut, font))
 
   /** Whether the carets of `text` as it is drawn are those of its halves. Latin runs are drawn from the positions the
     * font gives them. Other text may be drawn in fallback fonts, which can also hide what the font itself does at the
@@ -349,9 +349,15 @@ final class SkiaTextMeasurer(
     * advance. Only text shaped here by Latin runs is told apart; a mark, a glyph inside a cluster and the first glyph
     * feel no pull.
     */
+  /** Text measured from its own Latin shaping: Latin text, and a row the font runs draw as one Latin run in `font`,
+    * which is the same shaping (#3397).
+    */
+  private def measuredAsLatin(text: String, font: ShapingFont): Boolean =
+    SkiaShapedTextCache.shapedByLatinRuns(text) || SkiaShapedTextCache.drawnAsOneLatinRun(text, font.font)
+
   private def shapedCaretsAndPulls(text: String, font: ShapingFont): (Array[Float], Array[Float]) =
     if text.isEmpty then (Array(0.0f), Array(0.0f))
-    else if SkiaShapedTextCache.shapedByLatinRuns(text) then
+    else if measuredAsLatin(text, font) then
       val origins = shapedOrigins(text, font)
       (CaretSpread.carets(text.length, origins.starts, origins.end), origins.pulls)
     else if BidiShaping.shapesAsRuns(text) then
@@ -381,7 +387,7 @@ final class SkiaTextMeasurer(
     * where it draws; Latin text is shaped here the way the surface shapes it.
     */
   private def clusterOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
-    if SkiaShapedTextCache.shapedByLatinRuns(text) then
+    if measuredAsLatin(text, font) then
       val origins = shapedOrigins(text, font)
       (origins.starts, origins.end)
     else if BidiShaping.shapesAsRuns(text) then

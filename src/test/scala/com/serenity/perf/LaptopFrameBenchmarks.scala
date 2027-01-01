@@ -91,8 +91,8 @@ private[perf] object LaptopFrameBenchmarks:
     )
 
   /** A frame buffer at the window's device size; reused across iterations, as the app's own image pool does. */
-  def frameImage(): FramePixels =
-    SkiaFrames.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
+  def frameImage(backend: FrameBackend = SkiaFrames, deviceScale: Double = DeviceScale): FramePixels =
+    backend.newFrame(math.ceil(LogicalWidthPx * deviceScale).toInt, math.ceil(LogicalHeightPx * deviceScale).toInt)
 
   /** Fixed fonts keep rows comparable, but layout places surfaces from the configured fonts, so one can look misplaced
     * here. For a screenshot of where things are, use [[ConfiguredFontFrames.render]].
@@ -395,10 +395,10 @@ private[perf] object LaptopFrameBenchmarks:
       viewport: ViewportSize = LaptopFrameBenchmarks.viewport,
       backend: FrameBackend = SkiaFrames,
       // A session's own caches, so frames find the lines its state manager wrapped ahead, as the app's frames do.
-      caches: RenderCaches = TestMeasure.renderCaches()
+      caches: RenderCaches = TestMeasure.renderCaches(),
+      deviceScale: Double = DeviceScale
   ):
-    private val frame =
-      backend.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
+    private val frame  = frameImage(backend, deviceScale)
     private val screen = ScreenIdentity(this)
     private val output = AtomicReference(FrameOutput(screen, new AtomicReference(None)))
 
@@ -421,7 +421,7 @@ private[perf] object LaptopFrameBenchmarks:
         codeFont,
         LogicalWidthPx,
         LogicalHeightPx,
-        DeviceScale,
+        deviceScale,
         persists = true,
         caches,
         Some(screen)

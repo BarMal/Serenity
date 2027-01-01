@@ -72,7 +72,7 @@ object RendererFloatingPanels:
 
   /** `rect` (in cell/row units, as every [[LayoutRect]] floating panels are placed with is) converted to the pixel
     * rectangle it occupies on screen, using the same `cellMetrics`-based conversion `paneRowRects` uses for pane
-    * content rows -- the two need to agree for `vacatedFloatingSurfaceRows`'s intersection test to mean anything.
+    * content rows -- the two need to agree for [[PanelCover]]'s intersection test to mean anything.
     */
   private def floatingPanelPixelRect(rect: LayoutRect, cellMetrics: CellMetrics): PixelRect =
     val leftPx = cellMetrics.toPixelX(rect.x)
