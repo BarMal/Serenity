@@ -111,6 +111,9 @@ class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
         y <- 0 until metrics.lineHeight
         if rgb(withKept, x, y) != rgb(withoutKept, x, y)
       yield (x, y)
+      (0 until metrics.lineHeight).foreach(y =>
+        println(s"PROBE kept y=$y " + (40 until 75).map(x => f"${rgb(withKept, x, y)}%06x").mkString(" "))
+      )
       differing shouldBe empty
       (40 until width).exists(x =>
         (0 until metrics.lineHeight).exists(y => rgb(withKept, x, y) == inkRgb)

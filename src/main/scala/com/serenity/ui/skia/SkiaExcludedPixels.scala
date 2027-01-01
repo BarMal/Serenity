@@ -100,7 +100,15 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
       val visible         = PixelRect(math.floor(shiftX).toInt, math.floor(shiftY).toInt, width + 1, height + 1)
       val reach =
         PixelRect(box.xPx - margin, box.yPx - margin, box.widthPx + 2 * margin, box.heightPx + 2 * margin)
-      val pieces = keptReach.get.uncoveredWithin(reach, visible, () => activity.clipSwept())
+      val pieces = keptReach.get.uncoveredWithin(
+        reach,
+        visible,
+        () =>
+          println(
+            s"PROBE sweep box=$box margin=$margin reach=$reach from ${Thread.currentThread.getStackTrace.drop(5).filter(e => e.getClassName.contains("serenity")).take(22).map(_.getMethodName).mkString(" < ")}"
+          )
+          activity.clipSwept()
+      )
       activity.clipDrawn(pieces.size)
       pieces.foreach(piece => clipped(List(piece), ClipMode.INTERSECT)(draw))
 

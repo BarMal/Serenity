@@ -87,6 +87,11 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
     val from  = math.ceil((originX + line.row.caretXs(1)).toDouble).toInt
     val until = math.ceil((originX + line.row.caretXs(2)).toDouble).toInt
     val ink   = inkColumns(image, from, until)
+    println(s"PROBE fallback from=$from until=$until carets=${line.row.caretXs(1)} ${line.row.caretXs(2)}")
+    (0 until image.heightPx).foreach { y =>
+      val row = (from - 3 until until + 3).map(x => f"${image.rgbAt(x, y) & 0xff}%02x").mkString(" ")
+      if row.replace("ff", "").trim.nonEmpty then println(s"PROBE y=$y $row")
+    }
     ink should not be empty
     // The subset 中 is a box from 0.05 em to 0.95 em of its one-em cell.
     (ink.head - (originX + line.row.caretXs(1))) shouldBe (0.05f * sizePx) +- 1.0f

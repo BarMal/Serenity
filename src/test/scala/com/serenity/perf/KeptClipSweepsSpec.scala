@@ -22,6 +22,7 @@ class KeptClipSweepsSpec extends AnyFlatSpec with Matchers with ColdFrameHarness
         session(InsertChar('w'), s"type $n")
         session.lastFrameCounts
       }
+      frames.foreach(counts => println(s"PROBE counts $scale ${counts.values}"))
       frames.foreach { counts =>
         counts(FrameCounter.RowsDrawn) should be > 0L
         counts(FrameCounter.ClipSweeps) should be <= counts(FrameCounter.RowsDrawn)
