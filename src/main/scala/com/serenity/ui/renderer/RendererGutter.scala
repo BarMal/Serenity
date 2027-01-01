@@ -32,22 +32,21 @@ object RendererGutter:
       // Multi-column e-reader layout (issue #1338, Phase 2 / slice 2): a column-mode page has no single shared
       // pane-level rail (`LayoutEngine` reserves none in that case); each column carries its own rail on its left edge,
       // painted inline against that column's own chunk of rows.
+      // A pane of code beside one has its counter as ever.
       if paintsColumnRails(state) then renderPerColumnRails(state, context, rails, railRows)
-      else
-        context.surface.text.setFont(context.uiFont)
-        renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
-          pane.lineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = false, rows(paneId))
-          )
-          pane.rightLineNumberRect.foreach(rect =>
-            renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = true, rows(paneId))
-          )
-        }
+      context.surface.text.setFont(context.uiFont)
+      renderPlan.layoutContract.panesInOrder.foreach { (paneId, pane) =>
+        pane.lineNumberRect.foreach(rect =>
+          renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = false, rows(paneId))
+        )
+        pane.rightLineNumberRect.foreach(rect =>
+          renderCounterColumn(state, context, renderPlan, counters, paneId, rect, dividerOnLeft = true, rows(paneId))
+        )
+      }
 
-  /** Whether line numbers are drawn as one rail per e-reader column rather than as the pane's single counter. */
+  /** Whether any pane's line numbers are drawn as one rail per e-reader column rather than as its single counter. */
   private[renderer] def paintsColumnRails(state: AppState): Boolean =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    state.chrome.lineNumbers && surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
+    state.chrome.lineNumbers && ColumnMode.panes(state).nonEmpty
 
   /** Paint each e-reader column's own line-number rail (slice 2). Every pane carrying column placements draws a rail on
     * the leftmost `gutterWidthCells` of each column's band, aligned row-for-row against that column's own snapshot -- a

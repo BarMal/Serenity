@@ -215,7 +215,9 @@ object RendererFramePlanner:
       },
       PinnedPanelsLayerId   -> { () => RendererFloatingPanels.renderPinnedPanels(state, context, scene, panels) },
       FloatingPanelsLayerId -> { () => RendererFloatingPanels.renderFloatingPanels(state, context, panels) },
-      ModalLayerId          -> { () => RendererFloatingPanels.renderModalLayer(state, context, scene, panels) }
+      ModalLayerId -> { () =>
+        RendererFloatingPanels.renderModalLayer(state, context, scene, panels, framePlan.fold(Nil)(_.preserved))
+      }
     )
     LayerCompositor.orderedForComposite(layers).foreach(layer => paintByLayer(layer.id)())
 
@@ -313,7 +315,8 @@ object RendererFramePlanner:
         val geometryChanged =
           context.caches.frameState.chromeGeometryChanged(persistenceKey, ChromeGeometry.of(renderPlan))
         val effectiveDamage =
-          if inputsOrPanesChanged || geometryChanged then Damage.Everything else bufferDamageSinceLastDraw
+          if inputsOrPanesChanged || geometryChanged then Damage.Everything
+          else DialogRepaint.withDialogs(state, bufferDamageSinceLastDraw)
 
         // A ghost is derived from a note's text and from which chapters are empty, and the readout from where the caret
         // rests, none of which a buffer's own damage reports. Rows whose overlay changed are found by comparing frames
@@ -325,9 +328,17 @@ object RendererFramePlanner:
         }.keySet
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
-        val widened = !PreservedPixels.clipsKeptPixels(context.surface)
+        val widened               = !PreservedPixels.clipsKeptPixels(context.surface)
+        val cover                 = PanelCover.of(state, context, persistenceKey, panels)
+        def moves(paneId: PaneId) = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
+        def dirtyFrom(damage: Damage, paneId: PaneId, record: PaneFrameRecord) =
+          damageDirtyRows(damage, record, cover, !moves(paneId), widened)
+        val frameDamage = cover.withPanelsOver(effectiveDamage)(damage =>
+          panes.toList.flatMap((paneId, record) =>
+            dirtyFrom(damage, paneId, record).toList.flatMap(record.rowRects.lift)
+          )
+        )
         val redraws = panes.map { (paneId, record) =>
-          val moving = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
           // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.
           def overlayRows(previousRowOf: Int => Int) = DropCapLayout.closedOverGlyphs(
             DirtyLineDiff.dilate(
@@ -337,7 +348,6 @@ object RendererFramePlanner:
             ),
             record.snapshot
           )
-          val dirty = damageDirtyRows(effectiveDamage, record, persistenceKey, context.caches, !moving, widened)
           paneId -> RendererScrollReuse.planPane(
             state,
             context,
@@ -345,23 +355,22 @@ object RendererFramePlanner:
             paneId,
             record,
             persistenceKey,
-            dirty,
-            moving,
+            dirtyFrom(frameDamage, paneId, record),
+            moves(paneId),
             overlayRows
           )
         }
         context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
-
         val chrome = RendererChromePlan.plan(
           state,
           context,
           renderPlan,
           panes,
           persistenceKey,
-          effectiveDamage,
+          frameDamage,
           dirtyRowsByPane,
-          geometryChanged,
+          geometryChanged || DialogRepaint.keepsNoChrome(state),
           redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
           counters
         )
@@ -401,7 +410,9 @@ object RendererFramePlanner:
                   dirtyRowsByPane.getOrElse(paneId, record.rowRects.indices.toSet).toList.flatMap(record.rowRects.lift)
                 }
                 .map(RendererChromePlan.withBleed(context)) ++
-                Option.when(chrome.paintsAny)(RendererChromePlan.regions(context, renderPlan, panes)).toList.flatten
+                RowSpillPass.paintedChrome(context, renderPlan, panes, chrome, preserved)(region =>
+                  panels.sites.valuesIterator.exists(_.painted.intersects(region))
+                )
             val frame =
               PanelReuse.Frame(context.surface.viewportWidth, context.surface.viewportHeight, context.cursorVisible)
             PanelReuse.kept(
@@ -432,7 +443,7 @@ object RendererFramePlanner:
               renderPlan,
               panes,
               screenDamageSincePublish,
-              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, persistenceKey, context.caches, widened),
+              dirtyRowsFor(screenDamageSincePublish, _, _, screenSnapshots, cover, widened),
               RendererScrollbars.strips(context, renderPlan, screenScrollbars) ++ screenVacated,
               rails
             )
@@ -460,13 +471,9 @@ object RendererFramePlanner:
   /** Rows of `record` that `damage` marks dirty, translated from buffer line numbers to this pane's current visual row
     * indices -- every row of a damaged line, but only the rows a [[Damage.BufferCells]] span falls on
     * ([[rowsUnderSpans]]) -- widened by one row on each side and by the rows whose glyphs reach outside the band this
-    * pane can preserve, plus any row whose pixel band was under a floating panel's *previous*-frame rect for every
-    * `Damage.Surface(id)` fact in `damage` ([[vacatedFloatingSurfaceRows]]). `Damage.Surface` carries no buffer-row
-    * detail for `Damage.coarsenToRows` to translate -- a panel's move/resize/close only reports which surface changed,
-    * not which pane pixels it used to cover -- so without this, a pane whose own content didn't change preserves rows a
-    * panel painted opaque background into last frame and no longer paints into this frame, leaving that background
-    * stale under any theme with a transparent pane background. `Damage.Everything` dirties every row, since it carries
-    * no per-buffer detail to translate.
+    * pane can preserve, plus the rows a panel `damage` names no longer covers ([[PanelCover]]): `Damage.Surface` says
+    * which surface changed, not which pane pixels it used to cover, and a kept row there would keep the panel's pixels.
+    * `Damage.Everything` dirties every row, since it carries no per-buffer detail to translate.
     *
     * Unioned with [[DirtyLineDiff.dirtyRows]] comparing this pane's [[TextLayoutSnapshot]] as the screen last showed it
     * (`screenSnapshots`, from [[ScreenSnapshots.shownOn]]) against `record.snapshot`: `Damage`'s buffer-line facts only
@@ -482,11 +489,10 @@ object RendererFramePlanner:
     paneId: PaneId,
     record: PaneFrameRecord,
     screenSnapshots: Map[PaneId, TextLayoutSnapshot],
-    persistenceKey: SurfaceContentIdentity,
-    caches: com.serenity.state.manager.RenderCaches,
+    cover: PanelCover,
     widened: Boolean
   ): Set[Int] =
-    damageDirtyRows(damage, record, persistenceKey, caches, scrollIsEveryRow = true, widened) ++
+    damageDirtyRows(damage, record, cover, scrollIsEveryRow = true, widened) ++
       DirtyLineDiff.dirtyRows(screenSnapshots.get(paneId), record.snapshot)
 
   /** The rows `damage` itself marks dirty -- [[dirtyRowsFor]] without the comparison of snapshots. A scroll
@@ -496,8 +502,7 @@ object RendererFramePlanner:
   private def damageDirtyRows(
     damage: Damage,
     record: PaneFrameRecord,
-    persistenceKey: SurfaceContentIdentity,
-    caches: com.serenity.state.manager.RenderCaches,
+    cover: PanelCover,
     scrollIsEveryRow: Boolean,
     widened: Boolean
   ): Set[Int] =
@@ -512,7 +517,7 @@ object RendererFramePlanner:
       DropCapLayout.closedOverGlyphs(
         (if widened then DirtyLineDiff.dilate(dirty, record.rowBufferLines.length) else dirty) ++
           record.overflowingRows ++
-          vacatedFloatingSurfaceRows(damage, record, persistenceKey, caches),
+          cover.uncoveredRows(damage, record.rowRects),
         record.snapshot
       )
 
@@ -531,28 +536,6 @@ object RendererFramePlanner:
       }
       if touched.nonEmpty then touched else lineRows.map(_._2)
     }
-
-  /** Rows of `record` whose pixel band ([[PaneFrameRecord.rowRects]]) intersects the previous frame's rect of any
-    * floating surface `damage` reports as changed ([[Damage.surfaceIds]]). A surface absent from this owner's
-    * [[RendererFrameState.previousFloatingSurfaceRectsFor]] (never painted as a floating panel, or this is its first
-    * frame) contributes nothing -- there is no earlier rect for it to have vacated.
-    */
-  private def vacatedFloatingSurfaceRows(
-    damage: Damage,
-    record: PaneFrameRecord,
-    persistenceKey: SurfaceContentIdentity,
-    caches: com.serenity.state.manager.RenderCaches
-  ): Set[Int] =
-    val changedSurfaceIds = Damage.surfaceIds(damage)
-    if changedSurfaceIds.isEmpty then Set.empty
-    else
-      val previousRects = caches.frameState.previousFloatingSurfaceRectsFor(persistenceKey)
-      val vacatedRects  = changedSurfaceIds.flatMap(previousRects.get)
-      if vacatedRects.isEmpty then Set.empty
-      else
-        record.rowRects.zipWithIndex.collect {
-          case (rect, row) if vacatedRects.exists(rect.intersects) => row
-        }.toSet
 
   def prepareScene(
     state: AppState,

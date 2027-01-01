@@ -254,7 +254,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "Column mode: an e-reader-style layout of as many columns as fit the wrap column plus the gap between them. " +
         "Only takes effect while word wrap is also on"
     ),
-    field("editor.column_mode", "Lay the text out in columns"),
+    field("editor.column_mode", "Lay prose out in columns; code never is"),
     field("editor.column_gap", "Cells between two columns"),
     field("editor.column_count", "How many columns: auto fits as many as the width allows, or a number"),
     field("editor.line_numbers", "Show line numbers"),
@@ -289,7 +289,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
     field("editor.cursor.inactive_color", "Cursor colour in other panes, as #RRGGBB; empty uses the theme's"),
     field(
       "editor.cursor.blink_timeout_ms",
-      "Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused"
+      "Milliseconds the cursor blinks without input before it holds solid; 0 blinks for as long as it is focused. Window only: in a terminal the terminal blinks its own cursor"
     ),
     field("editor.markdown_view", "How Markdown is shown: source, split-preview, live-preview or read"),
     field(
@@ -326,11 +326,23 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "Milliseconds edits must pause before spell check analyses the document again"
     ),
     field("document.outline_debounce_ms", "Milliseconds edits must pause before the outline is parsed again"),
-    section("Text area insets, as percentages of the central workspace"),
-    field("editor.text_area.left", "Inset from the workspace's left edge"),
-    field("editor.text_area.right", "Inset from the workspace's right edge"),
-    field("editor.text_area.top", "Inset from the workspace's top edge"),
-    field("editor.text_area.bottom", "Inset from the workspace's bottom edge"),
+    section("Text area insets from the edges of the central workspace"),
+    field(
+      "editor.text_area.left",
+      "Inset from the workspace's left edge: a share of its width (N or N%), Ncells, Nch or auto"
+    ),
+    field(
+      "editor.text_area.right",
+      "Inset from the workspace's right edge: a share of its width (N or N%), Ncells, Nch or auto"
+    ),
+    field(
+      "editor.text_area.top",
+      "Inset from the workspace's top edge: a share of its height (N or N%) or Ncells rows"
+    ),
+    field(
+      "editor.text_area.bottom",
+      "Inset from the workspace's bottom edge: a share of its height (N or N%) or Ncells rows"
+    ),
     blank,
     section("Status line. Colour and alpha overrides left empty or auto use the active theme's panel colours"),
     field(
@@ -366,7 +378,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "system's own fonts follow. Family names, e.g. [\"Noto Sans CJK JP\"]"
     ),
     field("typography.scale.mode", "How all text adapts to the display: auto or manual (uses scale.factor)"),
-    field("typography.scale.factor", "The text scale manual mode uses (0.5-4.0)"),
+    field("typography.scale.factor", "The text scale manual mode uses (0.5-4.0); under auto it is reset to 1.0"),
     blank,
     section("Export and print typography, separate from the screen; auto takes the preset's value"),
     field("export.typography.preset", "The manuscript format exports start from: smf-courier"),
@@ -390,10 +402,13 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
         "crash the app), then Swing's own; native always uses the system dialog; swing never does. Needs a restart"
     ),
     field("ui.element_gap", "Space between interface elements (0-8), or auto to follow the density"),
-    field("ui.outline_thickness", "Thickness of outlines and borders, in pixels (1-8)"),
+    field(
+      "ui.outline_thickness",
+      "Thickness of outlines and borders, in pixels at the default UI font size (1-8); grows and shrinks with the UI font size and text scale"
+    ),
     field(
       "ui.corner_radius",
-      "Corner radius in pixels (0 to 32; 0 is square; a value outside the range is clamped and reported)"
+      "Corner radius in pixels at the default UI font size (0 to 32; 0 is square; a value outside the range is clamped and reported); grows and shrinks with the UI font size and text scale"
     ),
     field(
       "ui.docked_corner_style",
