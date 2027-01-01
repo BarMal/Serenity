@@ -7,7 +7,10 @@
 #                                                    or until the job ends
 # A record is: UTC time, epoch, MemAvailable MB, SwapTotal MB, SwapFree MB, then the machine's cumulative major faults,
 # swap-ins and swap-outs (pages), CPU ticks in all, steal ticks and iowait ticks, then the sbt JVM's pid, cumulative
-# major faults and resident MB ("-" before it starts). It reads only /proc (SAMPLE_PROC_ROOT, for the tests). On a
+# major faults, resident MB and MB read from the disk ("-" before it starts). Every SAMPLE_MAPS_EVERY samples (default
+# 6, so every 30 s at the CI interval) it also appends to DIR/linux-maps.log the resident KB of each file the JVM maps,
+# one "time, pid, KB, path, mappings" line a file: a file whose resident size jumps between two snapshots is one the JVM
+# had to read from the disk (#3378), unless the jump is new mappings of a file already in memory (#3426). `sample-linux-memory.sh maps` prints one such snapshot. It reads only /proc (SAMPLE_PROC_ROOT, for the tests). On a
 # machine without /proc it records nothing. It always exits 0, and a sample it cannot read is skipped, because a
 # diagnostic must not fail the job.
 set -uo pipefail
@@ -50,7 +53,7 @@ sample() {
     END { printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", available, swapTotal, swapFree, majfault, swapin, swapout, total, steal, iowait }
   ' "$proc/meminfo" "$proc/vmstat" "$proc/stat" 2>/dev/null)" || return 0
   pid="$(sbt_jvm)"
-  jvm="-	-	-"
+  jvm="-	-	-	-"
   if [ -n "$pid" ] && [ -r "$proc/$pid/stat" ]; then
     # The command name in field 2 may hold spaces and parentheses, so fields are counted after its last ")".
     jvm="$(awk -v pid="$pid" -v page="$(page_bytes)" '{
@@ -59,23 +62,51 @@ sample() {
       n = split(rest, f, " ")
       printf "%s\t%s\t%d", pid, f[10], f[22] * page / 1048576
     }' "$proc/$pid/stat" 2>/dev/null)" || jvm="-	-	-"
+    jvm="$jvm	$(awk '$1 == "read_bytes:" { found = 1; printf "%d", $2 / 1048576 } END { if (!found) printf "-" }' "$proc/$pid/io" 2>/dev/null || printf -- "-")"
   fi
   printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date +%s)" "$machine" "$jvm"
+}
+
+# The resident KB of each file the sbt JVM maps, summed over its mappings. Anonymous memory and pseudo-files ([heap],
+# [stack]) are left out: only a file can make the JVM wait on the disk.
+maps() {
+  has_proc || return 0
+  local pid stamp
+  pid="$(sbt_jvm)"
+  [ -n "$pid" ] && [ -r "$proc/$pid/smaps" ] || return 0
+  stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  awk -v pid="$pid" -v stamp="$stamp" '
+    /^[0-9a-f]+-[0-9a-f]+ / {
+      path = ""
+      # The path is what follows the fifth field, and may hold spaces. (No {5}: not every awk has intervals.)
+      if (NF >= 6) { path = $0; for (i = 1; i <= 5; i++) sub(/^[^ ]+ +/, "", path) }
+      if (substr(path, 1, 1) != "/") path = ""
+      if (path != "") mappings[path]++
+      next
+    }
+    $1 == "Rss:" && path != "" { rss[path] += $2 }
+    END { for (p in rss) if (rss[p] > 0) printf "%s\t%s\t%d\t%s\t%d\n", stamp, pid, rss[p], p, mappings[p] }
+  ' "$proc/$pid/smaps" 2>/dev/null
 }
 
 case "${1:-}" in
   once)
     sample
     ;;
+  maps)
+    maps
+    ;;
   loop)
     dir="${2:?directory}"
     seconds="${3:-5}"
     count="${4:-0}"
+    maps_every="${SAMPLE_MAPS_EVERY:-6}"
     if has_proc; then
       mkdir -p "$dir"
       taken=0
       while [ "$count" -eq 0 ] || [ "$taken" -lt "$count" ]; do
         sample >> "$dir/linux-mem.log" 2>> "$dir/linux-mem.err"
+        if [ $((taken % maps_every)) -eq 0 ]; then maps >> "$dir/linux-maps.log" 2>> "$dir/linux-mem.err"; fi
         taken=$((taken + 1))
         if [ "$count" -ne 0 ] && [ "$taken" -ge "$count" ]; then break; fi
         sleep "$seconds"
@@ -83,7 +114,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "usage: sample-linux-memory.sh once | loop DIR SECONDS [COUNT]" >&2
+    echo "usage: sample-linux-memory.sh once | maps | loop DIR SECONDS [COUNT]" >&2
     ;;
 esac
 exit 0

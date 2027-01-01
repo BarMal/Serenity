@@ -25,14 +25,18 @@ private[renderer] object PanelSite:
     verticalOffsetRows: Double,
     metrics: CellMetrics,
     window: PixelRect,
-    content: Any
+    content: Any,
+    framePx: Option[PixelRect] = None
   ): PanelSite =
-    val left    = metrics.toPixelX(rect.x)
-    val top     = metrics.toPixelY(rect.y)
-    val width   = metrics.toPixelX(rect.right) - left
-    val height  = metrics.toPixelY(rect.bottom) - top
+    val cells = PixelRect(
+      metrics.toPixelX(rect.x),
+      metrics.toPixelY(rect.y),
+      rect.width * metrics.charWidth,
+      rect.height * metrics.lineHeight
+    )
     val shift   = math.ceil(math.abs(FloatingSurfaceGeometry.signedRowOffsetPixels(verticalOffsetRows, metrics))).toInt
-    val painted = PixelRect(left, top - shift, width, height + 2 * shift)
+    val frame   = framePx.getOrElse(cells)
+    val painted = frame.copy(yPx = frame.yPx - shift, heightPx = frame.heightPx + 2 * shift)
     val marginX = MarginCells * metrics.charWidth
     val marginY = MarginCells * metrics.lineHeight
     val inflated =
@@ -93,7 +97,15 @@ private[renderer] object FramePanels:
     }
     val floating = panels.floating.flatMap { overlay =>
       overlay.surfaceId.map(
-        PanelSite(_, overlay.rect, overlay.verticalOffsetRows, context.cellMetrics, window, overlay)
+        PanelSite(
+          _,
+          overlay.rect,
+          overlay.verticalOffsetRows,
+          context.cellMetrics,
+          window,
+          overlay,
+          overlay.framePx(context.cellMetrics)
+        )
       )
     }
     panels.copy(sites = (pinned ++ floating).map(site => site.id -> site).toMap)

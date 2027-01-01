@@ -32,6 +32,14 @@ final case class TextOverlayView private (
   def resolvedContentRect: LayoutRect =
     contentRect.getOrElse(com.serenity.ui.layout.SurfaceFrameLayout(rect, borderCells).contentRect)
 
+  /** The pixels painted, where they are not all of `rect`'s cells. */
+  def framePx(metrics: CellMetrics): Option[PixelRect] =
+    composition.flatMap(_.frame).map { frame =>
+      def x(cells: Double): Int = math.round(cells * metrics.charWidth).toInt
+      def y(rows: Double): Int  = math.round(rows * metrics.lineHeight).toInt
+      PixelRect(x(frame.x), y(frame.y), x(frame.right) - x(frame.x), y(frame.bottom) - y(frame.y))
+    }
+
   def contentRowSlots: List[SurfaceContentRowSlot] =
     composition.fold(List.empty[SurfaceContentRowSlot])(RowsSurfaceComposition.contentRowSlots)
 
@@ -393,14 +401,7 @@ object OverlayViewModel:
       case SurfaceContent.ModalWorkflow(modal) =>
         ModalSurfaceComposition.forState(modal, rect, state)
       case SurfaceContent.ContextMenu(menu) =>
-        Some(
-          ContextMenuSurfaceComposition.forMenu(
-            menu,
-            rect,
-            state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(content, state)
-          )
-        )
+        Some(ContextMenuSurfaceComposition.forState(menu, rect, state))
       case SurfaceContent.CommandPalette(runner) =>
         Some(
           CommandRunnerSurfaceComposition.forRunner(

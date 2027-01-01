@@ -102,7 +102,7 @@ object ListPickerComposition:
     )
     val footerRow = shownFooter(picker).map(text =>
       ModalSurfaceComposition.textBox(
-        text,
+        picker.completion.fold(text)(_ => KeyHintVocabulary.completing(text)),
         ModalSurfaceComposition.rowRect(bounds, afterRows + messageRow.size),
         tone = OverlayTone.Muted
       )
@@ -120,12 +120,13 @@ object ListPickerComposition:
     measure: TextMeasure
   ): List[SurfacePaintBox] =
     val row = ModalSurfaceComposition.rowRect(bounds, 1)
-    resultCount(picker).fold(List(queryBox(field, row))) { text =>
-      val cells   = cellsOf(text, measure)
-      val count   = row.copy(x = row.right - cells, width = cells.toDouble)
-      val counted = OverlaySegment(text, tone = OverlayTone.Muted)
+    resultCount(picker).fold(List(queryBox(picker, field, row))) { text =>
+      val cells     = cellsOf(text, measure)
+      val count     = row.copy(x = row.right - cells, width = cells.toDouble)
+      val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
+      val fieldRect = row.copy(width = math.max(0.0, row.width - cells - 1))
       List(
-        queryBox(field, row.copy(width = math.max(0.0, row.width - cells - 1))),
+        queryBox(picker, field, fieldRect),
         ModalSurfaceComposition.textBox(
           text,
           count,
@@ -181,13 +182,14 @@ object ListPickerComposition:
     picker.footer.filter(_ => picker.items.toOption.exists(_.items.nonEmpty))
 
   /** Label-less, and outside the hit regions: a click anywhere in the picker already leaves typing going here. */
-  private def queryBox(field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
+  private def queryBox(picker: ListPicker, field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(
       SurfacePaintKind.TextInput,
       rect,
       text = Some(field.text),
       semanticLabel = Some(field.text),
-      cursorOffset = Some(field.caret)
+      cursorOffset = Some(field.caret),
+      completion = picker.completion.map(_.drop(field.text.length))
     )
 
   /** The rows under the choices: a refusal reason, then the key hints. */

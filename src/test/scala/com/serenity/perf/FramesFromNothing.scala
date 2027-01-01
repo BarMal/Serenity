@@ -87,6 +87,14 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
       val drawn = frames.render(state, DamageProducer.forTransition(before, state))
       whereDiffering(drawn) shouldBe None
 
+    /** A change to the whole state, drawn and held against a frame from nothing below `topPx` of the canvas. */
+    def shouldDrawChangeAsFromNothing(label: String, topPx: Int = 0)(change: AppState => AppState): Unit =
+      val before = state
+      manager.updateState(change).unsafeRunSync()
+      manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      val drawn = frames.render(state, DamageProducer.forTransition(before, state))
+      withClue(s"$label: ")(whereDiffering(drawn, topPx = topPx) shouldBe None)
+
     def fromNothing(lifted: Set[SurfaceId] = Set.empty): FramePixels =
       LaptopFrameBenchmarks
         .PersistingFrames(caches = TestMeasure.renderCaches(), deviceScale = deviceScale)
@@ -120,8 +128,8 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
       withClue(s"$change: ")(whereDiffering(drawn, lifted) shouldBe None)
       val _ = publishedSince(shown, drawn, change)
 
-    private def whereDiffering(drawn: FramePixels, lifted: Set[SurfaceId] = Set.empty): Option[String] =
-      val pixels = LaptopFrameBenchmarks.differingPixels(drawn, fromNothing(lifted))
+    private def whereDiffering(drawn: FramePixels, lifted: Set[SurfaceId] = Set.empty, topPx: Int = 0): Option[String] =
+      val pixels = LaptopFrameBenchmarks.differingPixels(drawn, fromNothing(lifted)).filter(_._2 >= topPx * deviceScale)
       Option.when(pixels.nonEmpty) {
         val (xs, ys) = pixels.unzip
         s"${pixels.size} pixels, x ${xs.min} to ${xs.max}, y ${ys.min} to ${ys.max}"
