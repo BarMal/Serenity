@@ -281,9 +281,16 @@ object CommandRunnerSettingsGroups:
       "Buffer language and spelling",
       bufferLanguageGroup :: Option.when(showProseSettings)(spellCheckGroup).toList
     )
+    // Its rows are all in `GeneratedSettings`, and none of them is for a terminal.
+    val experimentalGroup = group(
+      "settings-experimental",
+      "Experimental",
+      "Unfinished features, and those slow on some machines",
+      Nil
+    )
     // A code workspace on a terminal has no typography row left to show.
     val groups = List(workspaceGroup, presetsGroup, editorGroup) ++ Option.when(typographyGroup.children.nonEmpty)(
       typographyGroup
     ) ++
-      List(headingsGroup, lookGroup, languageToolsGroup, keysGroup)
+      List(headingsGroup, lookGroup, languageToolsGroup, keysGroup) ++ onFrontend.row(guiOnly, experimentalGroup)
     CommandRunnerSettingsGenerated.addedTo(groups, optionSelections, inputItems, onFrontend)

@@ -223,6 +223,14 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.surfaceConfig.paletteInlineCompletion,
       (config, value) => config.withPaletteInlineCompletion(value)
     ),
+    field("ui.transitions.panels")(boolean)(
+      _.surfaceConfig.panelAnimation,
+      (config, value) => config.withPanelAnimation(value)
+    ),
+    field("ui.transitions.opening_zoom")(boolean)(
+      _.surfaceConfig.openingZoom,
+      (config, value) => config.withOpeningZoom(value)
+    ),
     field(
       "ui.palette.recent_count",
       "palette.recent_count",

@@ -88,7 +88,8 @@ private[command] object GeneratedSettings:
       GeneratedSetting("ui.menu_bar_letters", "Menu Letter Underlines", GuiOnly),
       GeneratedSetting("ui.context_menu.contents", "Context Menu Contents"),
       GeneratedSetting("ui.context_menu.dividers", "Context Menu Dividers", GuiOnly),
-      GeneratedSetting("ui.file_dialog", "File Dialog", GuiOnly)
+      GeneratedSetting("ui.file_dialog", "File Dialog", GuiOnly),
+      GeneratedSetting("ui.transitions.panels", "Animate the Palette", GuiOnly)
     ),
     "settings-cursor" -> List(
       setting("editor.cursor.active_color", "Cursor Colour"),
@@ -116,6 +117,9 @@ private[command] object GeneratedSettings:
       setting("editor.large_file.optimizations", "Large File Mode"),
       setting("editor.large_file.warn_above_chars", "Warn About Files Above"),
       setting("editor.large_file.tooling_off_above_chars", "Turn Tools Off Above")
+    ),
+    "settings-experimental" -> List(
+      GeneratedSetting("ui.transitions.opening_zoom", "Zoom Panels as They Open", GuiOnly)
     )
   ) ++ (1 to HeadingStyle.LevelCount).map(headingLevel)
 

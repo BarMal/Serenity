@@ -34,6 +34,14 @@ class TransitionSpec extends AnyFlatSpec with Matchers:
     linear.poseAt(95.millis).offsetY shouldBe 6f +- 1e-5f
   }
 
+  it should "have faded in by the share of its time it is given, and be moving still" in {
+    val readable = opening.copy(fadeShare = 0.5f)
+    readable.poseAt(95.millis).opacity shouldBe 1f
+    readable.poseAt(95.millis).offsetY should be > 0f
+    readable.poseAt(95.millis).offsetY shouldBe opening.poseAt(95.millis).offsetY
+    readable.poseAt(40.millis).opacity should be < 1f
+  }
+
   it should "be at its last pose from the start when it takes no time" in {
     opening.copy(duration = Duration.Zero).poseAt(Duration.Zero) shouldBe AnimationPose.Rest
   }

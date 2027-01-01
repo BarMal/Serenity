@@ -36,9 +36,10 @@ final class AnimationClock private (
     to: AnimationPose,
     duration: FiniteDuration,
     easing: Easing = Easing.EaseOutCubic,
-    whenIdle: AnimationPose = AnimationPose.Rest
+    whenIdle: AnimationPose = AnimationPose.Rest,
+    fadeShare: Float = 1f
   ): IO[Unit] =
-    send(Command.Retarget(to, duration, easing, whenIdle))
+    send(Command.Retarget(Transition(whenIdle, to, duration, easing, fadeShare)))
 
   /** Ends the transition playing, if any, where it is. */
   def cancel: IO[Unit] = send(Command.Stop)
@@ -53,7 +54,9 @@ object AnimationClock:
 
   private enum Command:
     case Play(transition: Transition)
-    case Retarget(to: AnimationPose, duration: FiniteDuration, easing: Easing, whenIdle: AnimationPose)
+
+    /** `fromRest` with its start replaced by the pose on screen, if one is playing. */
+    case Retarget(fromRest: Transition)
     case Stop
 
   /** Commands sent but not yet taken, and whether a transition is between its first pose and its shown end. */
@@ -100,8 +103,8 @@ object AnimationClock:
         val interval = AnimationSchedule.frameInterval(rate)
         IO.pure(command match
           case Command.Play(transition) => Some(Playing(transition, now, interval))
-          case Command.Retarget(to, duration, easing, whenIdle) =>
-            Some(Playing(Transition(playingPose.getOrElse(whenIdle), to, duration, easing), now, interval))
+          case Command.Retarget(fromRest) =>
+            Some(Playing(fromRest.copy(from = playingPose.getOrElse(fromRest.from)), now, interval))
           case Command.Stop => None)
       }
 

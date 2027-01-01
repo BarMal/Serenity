@@ -422,6 +422,8 @@ object ConfigGenerators:
       underline     <- Gen.oneOf(true, false)
       headings      <- Gen.oneOf(true, false)
       completing    <- Gen.oneOf(true, false)
+      animates      <- Gen.oneOf(true, false)
+      zooms         <- Gen.oneOf(true, false)
       recentCount   <- Gen.choose(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
@@ -490,6 +492,8 @@ object ConfigGenerators:
       paletteSectionHeadings = headings,
       paletteRecentCount = recentCount,
       paletteInlineCompletion = completing,
+      panelAnimation = animates,
+      openingZoom = zooms,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

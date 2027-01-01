@@ -35,5 +35,6 @@ class SdlNativeSuite
       new com.serenity.perf.SdlKeyToSwapNativeSpec,
       new com.serenity.perf.GlFrameCountNativeSpec,
       new com.serenity.perf.GlPartialPresentNativeSpec,
-      new com.serenity.perf.SkiaGlMoveNativeSpec
+      new com.serenity.perf.SkiaGlMoveNativeSpec,
+      new com.serenity.perf.PaletteFadeNativeSpec
     )

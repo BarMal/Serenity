@@ -481,6 +481,8 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "ui.palette.inline_completion",
       "Offer to finish the palette's query as the highlighted result, Tab taking it"
     ),
+    field("ui.transitions.panels", "Fade the palette in and out, on a window drawn by the GPU"),
+    field("ui.transitions.opening_zoom", "Grow a panel slightly as it fades in"),
     field(
       "ui.palette.recent_count",
       "How many recently run commands an empty palette lists first (0 to 10, 0 for none)"
