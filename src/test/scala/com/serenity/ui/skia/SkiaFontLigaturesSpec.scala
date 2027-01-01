@@ -49,7 +49,7 @@ class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
     churn.start()
     // A new text each time, so no memo answers for an earlier measurement.
     val ligated =
-      try (0 until 400).count(n => !measurer.advances(s"fi$n", 0, 2, 0, fonts).isMeasurable(0, 2))
+      try (0 until 400).count(n => measurer.advances(s"fi$n", 0, 2, 0, fonts).cutsLigature(1))
       finally
         stop.set(true)
         churn.join()
@@ -58,8 +58,9 @@ class SkiaFontLigaturesSpec extends AnyFlatSpec with Matchers:
 
   it should "find fi ligated in a font whose spec asks for ligatures, or the count above proves nothing" in {
     val measurer = new SkiaTextMeasurer(TestBundledTypefaces.cacheWithInter())
-    measurer
-      .advances("fi", 0, 2, 0, LineFonts(ligating.copy(ligatures = true), Vector.empty))
-      .isMeasurable(0, 2) shouldBe
-      false
+    val fonts    = LineFonts(ligating.copy(ligatures = true), Vector.empty)
+    measurer.advances("fi", 0, 2, 0, fonts).cutsLigature(1) shouldBe true
+    (0 until 4).foreach(n =>
+      withClue(s"fi$n: ")(measurer.advances(s"fi$n", 0, 2, 0, fonts).cutsLigature(1) shouldBe true)
+    )
   }
