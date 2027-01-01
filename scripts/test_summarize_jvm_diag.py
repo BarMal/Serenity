@@ -44,15 +44,16 @@ _LINUX_MEM_LOG = (
     "2026-10-10T12:00:10Z\t1791633610\t900\t4096\t2596\t2110\t1000\t2000\t3000\t100\t200\t4242\t1400\t7100\t190\n"
     "2026-10-10T12:00:15Z\t1791633615\t1500\t4096\t2700\t2310\t1200\t2400\t4000\t150\t300\t4242\t1500\t6900\t200\n"
 )
-# Snapshots of the files the JVM maps (resident KB): lib/modules grew by 60 MB between the first two.
+# Snapshots of the files the JVM maps (resident KB, mappings): lib/modules grew by 60 MB between the first two, and the
+# font appeared mapped 40 times over.
 _LINUX_MAPS_LOG = (
-    "2026-10-10T12:00:00Z\t4242\t10240\t/opt/jdk/lib/modules\n"
-    "2026-10-10T12:00:00Z\t4242\t2048\t/usr/lib/libskiko.so\n"
-    "2026-10-10T12:00:30Z\t4242\t71680\t/opt/jdk/lib/modules\n"
-    "2026-10-10T12:00:30Z\t4242\t2048\t/usr/lib/libskiko.so\n"
-    "2026-10-10T12:00:30Z\t4242\t5120\t/usr/share/fonts/noto.ttf\n"
-    "2026-10-10T12:01:00Z\t4242\t71680\t/opt/jdk/lib/modules\n"
-    "2026-10-10T12:01:00Z\t4242\t12288\t/usr/lib/libskiko.so\n"
+    "2026-10-10T12:00:00Z\t4242\t10240\t/opt/jdk/lib/modules\t1\n"
+    "2026-10-10T12:00:00Z\t4242\t2048\t/usr/lib/libskiko.so\t3\n"
+    "2026-10-10T12:00:30Z\t4242\t71680\t/opt/jdk/lib/modules\t1\n"
+    "2026-10-10T12:00:30Z\t4242\t2048\t/usr/lib/libskiko.so\t3\n"
+    "2026-10-10T12:00:30Z\t4242\t5120\t/usr/share/fonts/noto.ttf\t40\n"
+    "2026-10-10T12:01:00Z\t4242\t71680\t/opt/jdk/lib/modules\t1\n"
+    "2026-10-10T12:01:00Z\t4242\t12288\t/usr/lib/libskiko.so\t3\n"
 )
 
 
@@ -197,12 +198,20 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         rows = [line for line in output.splitlines() if line.startswith("| /")]
         self.assertEqual(
             [
-                "| /opt/jdk/lib/modules | 60.0 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
-                "| /usr/lib/libskiko.so | 10.0 | 2026-10-10T12:00:30Z | 2026-10-10T12:01:00Z |",
-                "| /usr/share/fonts/noto.ttf | 5.0 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
+                "| /opt/jdk/lib/modules | 60.0 | 1 → 1 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
+                "| /usr/lib/libskiko.so | 10.0 | 3 → 3 | 2026-10-10T12:00:30Z | 2026-10-10T12:01:00Z |",
+                "| /usr/share/fonts/noto.ttf | 5.0 | 0 → 40 | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |",
             ],
             rows,
         )
+
+    def test_reads_snapshots_written_before_they_counted_mappings(self) -> None:
+        old = "".join(line.rsplit("\t", 1)[0] + "\n" for line in _LINUX_MAPS_LOG.splitlines())
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "linux-mem.log").write_text(_LINUX_MEM_LOG)
+            (Path(directory) / "linux-maps.log").write_text(old)
+            output = _summarize(Path(directory))
+        self.assertIn("| /opt/jdk/lib/modules | 60.0 | - | 2026-10-10T12:00:00Z | 2026-10-10T12:00:30Z |", output)
 
     def test_counts_the_faults_of_each_sbt_jvm_in_turn(self) -> None:
         log = (
