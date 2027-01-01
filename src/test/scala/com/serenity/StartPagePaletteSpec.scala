@@ -1,16 +1,26 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, Focus, SurfaceId}
+import com.serenity.state.models.{AppState, Focus, SurfaceContent, SurfaceId}
 import com.serenity.testkit.ReleasesStateManagers
-import com.serenity.ui.layout.{LayoutRect, ViewportSize}
+import com.serenity.ui.layout.{
+  CommandRunnerSurfaceComposition,
+  LayoutRect,
+  SceneNodeId,
+  SurfaceFrameLayout,
+  SurfacePaintBox,
+  UiSceneSnapshot,
+  ViewportSize
+}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** On the start page there is no caret to open below, so Settings (File > Settings) is centred across the window with
-  * its top a fifth of the way down, rather than taking the keyboard while drawn nowhere.
+/** With no caret to open below -- on the start page, or once the last document has closed -- Settings (File > Settings)
+  * is centred across the window with its top a fifth of the way down, rather than taking the keyboard while drawn
+  * nowhere.
   */
 class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateManagers:
 
@@ -46,9 +56,91 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
       (rect.x - (viewport.width - rect.x - rect.width)).abs should be <= 1
     }
 
+  /** The item boxes and the key-hint box of the composition the renderer paints for the open command surface. */
+  private def itemsAndKeyHint(state: AppState): (List[SurfacePaintBox], SurfacePaintBox) =
+    val surface  = state.commandRunnerSurface.getOrElse(fail("expected a command surface"))
+    val viewport = state.runtime.viewportSize.getOrElse(fail("expected a viewport size"))
+    val runner = surface.content match
+      case SurfaceContent.CommandPalette(runner) => runner
+      case other                                 => fail(s"expected a command palette, got $other")
+    val frame = UiSceneSnapshot
+      .from(state, viewport)
+      .nodesInPaintOrder
+      .find(_.id == SceneNodeId.Surface(surface.id))
+      .getOrElse(fail("expected the command surface's scene node"))
+      .frameRect
+    val config = state.persisted.config
+    val boxes = CommandRunnerSurfaceComposition
+      .forRunner(
+        runner,
+        frame,
+        config.effectiveCommandRunnerItemGapRows,
+        SurfaceFrameLayout.itemTargetRowsFor(surface.content, state),
+        showKeyHints = config.surfaceConfig.commandRunnerShowKeyHints,
+        headerGap = SurfaceFrameLayout.headerGapFor(state.runtime.capabilities.isCellGrid)
+      )
+      .paintBoxes
+    val hint = boxes
+      .find(_.text.exists(_.contains("Esc back")))
+      .getOrElse(fail(s"expected a key-hint row among ${boxes.flatMap(_.text)}"))
+    (boxes.filter(_.focusId.isDefined), hint)
+
   "Settings opened from the start page" should "be laid out and drawn, centred a fifth of the way down" in {
     val d = onStartPage()
     d.dispatch(RunCommand("open-settings")).unsafeRunSync()
 
     centredAFifthDown(drawnFocusedRect(d, "start-page-settings"))
+  }
+
+  /** The state the last document's close leaves behind: no start page, and a pane with nothing in it to hold a caret. */
+  private def withLastDocumentClosed(): UiScenarioDriver =
+    val d = acquire(UiScenarioDriver.create("start-page-palette", UiScenarioEnvironment(viewport = viewport)))
+      .unsafeRunSync()
+    (d.dispatch(RunCommand("close")) >> d.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
+    val state = d.state.unsafeRunSync()
+    withClue("no start page and no caret: ") {
+      state.startPageSurface shouldBe None
+      state.activeBuffer shouldBe None
+    }
+    d
+
+  it should "give the keyboard back to the start page on Esc" in {
+    val d         = onStartPage()
+    val startPage = d.state.unsafeRunSync().startPageSurface.map(_.id).getOrElse(fail("expected the start page"))
+    d.dispatch(RunCommand("open-settings")).unsafeRunSync()
+    d.dispatch(Escape).unsafeRunSync()
+
+    d.state.unsafeRunSync().persisted.focus shouldBe Focus.Surface(startPage)
+  }
+
+  it should "keep its top and fit whole rows into a short window" in {
+    val short = ViewportSize(120, 24)
+    val d = acquire(UiScenarioDriver.create("start-page-palette", UiScenarioEnvironment(viewport = short)))
+      .unsafeRunSync()
+    (d.dispatch(RunCommand("return-to-start-page")) >> d.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
+    d.dispatch(RunCommand("open-settings")).unsafeRunSync()
+
+    val rect = drawnFocusedRect(d, "start-page-settings-short")
+    withClue(s"$rect in $short: ") {
+      rect.y shouldBe short.height / 5
+      rect.y + rect.height should be <= short.height
+    }
+    val (items, hint) = itemsAndKeyHint(d.state.unsafeRunSync())
+    hint.rect.y - (items.last.rect.y + items.last.rect.height) shouldBe 0.5
+  }
+
+  "Settings opened after the last document closed" should "be placed by the same rule" in {
+    val d = withLastDocumentClosed()
+    d.dispatch(RunCommand("open-settings")).unsafeRunSync()
+
+    centredAFifthDown(drawnFocusedRect(d, "closed-settings"))
+  }
+
+  it should "let go of the keyboard on Esc" in {
+    val d      = withLastDocumentClosed()
+    val before = d.state.unsafeRunSync().persisted.focus
+    d.dispatch(RunCommand("open-settings")).unsafeRunSync()
+    d.dispatch(Escape).unsafeRunSync()
+
+    d.state.unsafeRunSync().persisted.focus shouldBe before
   }

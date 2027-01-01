@@ -2,8 +2,8 @@ package com.serenity.ui.tui
 
 import com.serenity.keystroke.events.RunCommand
 
-/** File > Settings from the start page draws Settings on the terminal too, rather
-  * than taking every key while drawn nowhere.
+/** File > Settings from the start page draws Settings on the terminal too, rather than taking every key while drawn
+  * nowhere.
   */
 class TuiStartPageSettingsSpec extends TuiSpec:
 
@@ -11,7 +11,8 @@ class TuiStartPageSettingsSpec extends TuiSpec:
     for
       _ <- TuiScript(_.stateManager.applyEvent(RunCommand("open-settings")))
       _ <- verifyWithoutCaret("settings over the start page") { screen =>
-        screen.containsText("Typography") shouldBe true
+        screen.containsText("Code or prose mode and panels") shouldBe true
+        screen.rowOf("Esc back").isDefined shouldBe true
       }
     yield ()
   }
