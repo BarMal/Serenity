@@ -6,6 +6,9 @@
 # script (key-to-screen-abba.sh), for comparison with earlier runs. All of it is at one window size, and the tables that
 # compare the arms come last. No pass bar is applied here.
 #
+# A diagnostic: Stage A is judged on the whole application, by bench/sdl-app-abba.sh (owner decision, #2618 comment
+# 8096414696).
+#
 # It stops, saying STOPPED and why, as soon as something would make the numbers useless: the two arms' windows differ
 # (checked before any key is typed), the benchmark is not the focused window, a typed key was lost, or a window changed
 # size. The windows open on whatever workspace is showing, so BENCH_START_DELAY seconds (15) are left to go to an empty
