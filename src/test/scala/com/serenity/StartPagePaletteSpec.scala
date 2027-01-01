@@ -190,6 +190,7 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     yield s"$command: $rect"
 
     tooWide shouldBe Nil
+  }
 
   "Ctrl+P on the start page" should "open the palette, laid out and drawn by the same rule" in {
     val d = onStartPage()
