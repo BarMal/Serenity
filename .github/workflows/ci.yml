@@ -204,6 +204,7 @@ jobs:
             scripts.test_merge_train \
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
+            scripts.test_packaging_changes \
             scripts.test_perf_compile_once \
             scripts.test_perf_confirmation_launches \
             scripts.test_perf_matrix \
@@ -245,8 +246,9 @@ jobs:
             -v
 
   # Packages train their start-up (AOT) cache only in Desktop Package Check, which pull requests from claude/ branches
-  # skip and most others never trigger, so a change that broke training was first seen by the nightly (#3271). This
-  # trains it from the assembled jar on every pull request and reports how close it is to the size the JDK refuses.
+  # skip unless they change packaging and most others never trigger, so a change that broke training was first seen by the
+  # nightly (#3271). This trains it from the assembled jar on every pull request and reports how close it is to the size
+  # the JDK refuses.
   aot-cache:
     name: AOT cache trains
     runs-on: ubuntu-latest
