@@ -4,6 +4,7 @@ import java.awt.Dimension
 import java.util.concurrent.locks.LockSupport
 import javax.swing.SwingUtilities
 
+import cats.effect.{IO, Resource}
 import com.serenity.config.{PreferredWindowSize, WindowChromeMode}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
@@ -17,7 +18,20 @@ object SwingBenchmarkWindows extends BenchmarkWindows:
 
   def windowSystem: String = java.awt.Toolkit.getDefaultToolkit.getClass.getName
 
-  def open(name: String, factory: FrameSurfaceFactory, size: WindowPx, fonts: BenchmarkFonts): BenchmarkWindow =
+  def open(
+    name: String,
+    factory: FrameSurfaceFactory,
+    size: WindowPx,
+    fonts: BenchmarkFonts
+  ): Resource[IO, BenchmarkWindow] =
+    Resource.make(IO.blocking(shown(name, factory, size, fonts)))(window => IO.blocking(window.close()))
+
+  private def shown(
+    name: String,
+    factory: FrameSurfaceFactory,
+    size: WindowPx,
+    fonts: BenchmarkFonts
+  ): SwingBenchmarkWindow =
     val window = new SwingWindow(
       new Dimension(size.width, size.height),
       fonts.codeMetrics,

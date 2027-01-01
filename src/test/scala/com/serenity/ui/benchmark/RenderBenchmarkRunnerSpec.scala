@@ -2,6 +2,7 @@ package com.serenity.ui.benchmark
 
 import java.awt.{GraphicsEnvironment, Window}
 
+import cats.effect.unsafe.implicits.global
 import com.serenity.testkit.{DisplayExclusive, TestMeasure}
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{LayerSurfaceFactory, SkiaRasterSurfaceFactory, SynchronousSkiaLayerSurfaceFactory}
@@ -25,15 +26,17 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
     rasterFactory: Option[FrameSurfaceFactory] = None
   ): BenchmarkReport =
     DisplayExclusive(
-      RenderBenchmarkRunner.run(
-        options,
-        TestMeasure.layoutMeasurerFor,
-        SwingBenchmarkWindows,
-        skiaFactory,
-        skiaProbe,
-        startup,
-        rasterFactory
-      )
+      RenderBenchmarkRunner
+        .run(
+          options,
+          TestMeasure.layoutMeasurerFor,
+          SwingBenchmarkWindows,
+          skiaFactory,
+          skiaProbe,
+          startup,
+          rasterFactory
+        )
+        .unsafeRunSync()
     )
 
   /** The report with every window still showing when the run is done, listed while the lock is still held, so none is
@@ -45,15 +48,17 @@ class RenderBenchmarkRunnerSpec extends AnyFlatSpec with Matchers:
     rasterFactory: Option[FrameSurfaceFactory] = None
   ): (BenchmarkReport, List[Window]) =
     DisplayExclusive.withShowingWindowsAfter(
-      RenderBenchmarkRunner.run(
-        options,
-        TestMeasure.layoutMeasurerFor,
-        SwingBenchmarkWindows,
-        skiaFactory,
-        Right(()),
-        "",
-        rasterFactory
-      )
+      RenderBenchmarkRunner
+        .run(
+          options,
+          TestMeasure.layoutMeasurerFor,
+          SwingBenchmarkWindows,
+          skiaFactory,
+          Right(()),
+          "",
+          rasterFactory
+        )
+        .unsafeRunSync()
     )
 
   private def withDisplay(): Unit =

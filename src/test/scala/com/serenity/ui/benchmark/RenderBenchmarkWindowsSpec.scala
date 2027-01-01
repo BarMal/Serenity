@@ -2,6 +2,8 @@ package com.serenity.ui.benchmark
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import cats.effect.unsafe.implicits.global
+import cats.effect.{IO, Resource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.TestMeasure
@@ -28,8 +30,6 @@ class RenderBenchmarkWindowsSpec extends AnyFlatSpec with Matchers:
     def deviceScale    = 2.0
     def facts          = BenchmarkWindow.Facts(Some(s"FAKE $name"), Some(1), None)
     def settle(): Unit = ()
-    def close(): Unit =
-      val _ = closed.incrementAndGet()
 
     def resize(wanted: WindowPx): Unit = size.set(wanted)
 
@@ -48,19 +48,28 @@ class RenderBenchmarkWindowsSpec extends AnyFlatSpec with Matchers:
     val opened               = new AtomicReference(Vector.empty[(String, FakeWindow)])
     def windowSystem: String = "fake window system"
 
-    def open(name: String, factory: FrameSurfaceFactory, size: WindowPx, fonts: BenchmarkFonts): BenchmarkWindow =
-      val window = FakeWindow(name, size)
-      val _      = opened.updateAndGet(_ :+ (name -> window))
-      window
+    def open(
+      name: String,
+      factory: FrameSurfaceFactory,
+      size: WindowPx,
+      fonts: BenchmarkFonts
+    ): Resource[IO, BenchmarkWindow] =
+      Resource.make(IO {
+        val window = FakeWindow(name, size)
+        val _      = opened.updateAndGet(_ :+ (name -> window))
+        window
+      })(window => IO(window.closed.incrementAndGet()).void)
 
   private def run(windows: FakeWindows, raster: Option[FrameSurfaceFactory] = None): BenchmarkReport =
-    RenderBenchmarkRunner.run(
-      small,
-      TestMeasure.layoutMeasurerFor,
-      windows,
-      SynchronousSkiaLayerSurfaceFactory,
-      rasterFactory = raster
-    )
+    RenderBenchmarkRunner
+      .run(
+        small,
+        TestMeasure.layoutMeasurerFor,
+        windows,
+        SynchronousSkiaLayerSurfaceFactory,
+        rasterFactory = raster
+      )
+      .unsafeRunSync()
 
   "The render benchmark" should "time every scenario in whatever window it is given, with the frames asked for" in {
     val report = run(FakeWindows())

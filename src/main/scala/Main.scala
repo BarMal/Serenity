@@ -38,7 +38,7 @@ import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingBenchmarkWindows, SwingFailureDialog}
+import com.serenity.ui.terminal.{AwtScreenInfo, SwingFailureDialog}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -83,7 +83,7 @@ object Main extends IOApp:
                 startup =
                   s"toolkit ${graphics.toolkit.choice} (${graphics.toolkit.reason}); ${graphics.backend.logLine}",
                 screens = AwtScreenInfo,
-                windows = SwingBenchmarkWindows
+                windowSystem = RenderBenchmarkWindows.forHost(options.windowHost)
               )
             )
           )
