@@ -62,6 +62,9 @@ Scenarios cover:
   with a new letter every call, in lines mixing Latin, Cyrillic, Korean and emoji, and in Latin lines full of joined
   emoji and variants. Run alone with
   `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"`.
+- `laptop.render.font_switch_frame_2x.skia_raster` (#3426): a full frame of prose in another font or size each time,
+  thirty in turn. It fails if Skia's glyph cache reaches its limit on them, since it would then drop glyphs the next
+  round draws again.
 - `laptop.input.state_manager.first_page_down_cold` (#2575): the first PageDown of a session over the
   300-paragraph prose, once the page it needs has been wrapped ahead (#2489). Every sample pages a new `StateManager`, built off the
   clock (`BenchmarkRunner.Benchmark.fresh`), so it sees what `page_down_up`'s already wrapped pages cannot. It fails,

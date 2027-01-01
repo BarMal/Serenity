@@ -579,7 +579,7 @@ private[perf] object LaptopFrameBenchmarks:
 
   /** The typing frame in floating chrome, kept out of [[interactionBenchmarks]], whose rows are pinned. */
   private[perf] def floatingTypingBenchmarks()(using StateManagerOwner): List[BenchmarkRunner.Benchmark] =
-    List(FloatingTypingFrames.benchmark(SkiaFrames))
+    List(FloatingTypingFrames.benchmark(SkiaFrames), FontSwitchFrames.benchmark)
 
   private[perf] def interactionBenchmarks(transitions: => InteractionTransitions): List[BenchmarkRunner.Benchmark] =
     lazy val built = transitions
