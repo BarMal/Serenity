@@ -48,6 +48,8 @@ final private[serenity] class LayoutMemos(
 
   val boundaries: BoundaryScratch = BoundaryScratch()
 
+  private[serenity] val uiRows: UiRows = UiRows(this)
+
   lazy val dropCapWidths: DropCapWidths =
     DropCapWidths((font, text) => measurer.fold(0.0f)(_.glyphWidthPx(font, text)))
 

@@ -293,7 +293,14 @@ class StateManagerReducerRoutingSpec extends AnyFlatSpec with Matchers with Even
 
     val updatedState = stateManager.getCurrentState.unsafeRunSync()
     updatedState.modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of("need"), Vector.empty, 0))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of("need"),
+          Vector.empty,
+          0,
+          origin = Some(FindOrigin(CursorPosition(0, 0), updatedState.persisted.buffers(bufferId).viewport))
+        )
+      )
     )
     updatedState.persisted.buffers(bufferId).findState shouldBe None
   }

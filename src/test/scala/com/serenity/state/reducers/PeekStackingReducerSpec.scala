@@ -4,6 +4,7 @@ import java.nio.file.Paths
 
 import com.serenity.AboveCursorStackFixtures.*
 import com.serenity.rope.Balance
+import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
 import com.serenity.ui.layout.{PanelPosition, PeekContent}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -37,6 +38,23 @@ class PeekStackingReducerSpec extends AnyFlatSpec with Matchers:
     second.runtime.uiSurfaces.map(_.content).collect { case quickInfo: SurfaceContent.QuickInfo => quickInfo } shouldBe
       List(SurfaceContent.QuickInfo("second"))
     second.commentLensSurface shouldBe first.commentLensSurface
+  }
+
+  it should "keep the replaced peek's id and place among the surfaces" in {
+    val first  = withPeek(withLens(line), line)
+    val second = PeekStateReducer.show(PeekContent.QuickInfo("second"), cursorAt(line), first).state
+
+    second.peekSurface.map(_.id) shouldBe first.peekSurface.map(_.id)
+    second.runtime.uiSurfaces.map(_.id) shouldBe first.runtime.uiSurfaces.map(_.id)
+  }
+
+  it should "have a replaced peek redrawn as that surface alone, not the whole frame" in {
+    val first =
+      PeekStateReducer.showBelow(PeekContent.QuickInfo("lorem\nlord"), cursorAt(line), editorWithComment(line)).state
+    val second = PeekStateReducer.showBelow(PeekContent.QuickInfo("lorem"), cursorAt(line), first).state
+    val peekId = second.peekSurface.map(_.id).getOrElse(fail("no peek after the update"))
+
+    DamageProducer.forTransition(first, second) shouldBe Damage.Surface(peekId)
   }
 
   it should "leave the command runner's above-cursor peek in place" in {

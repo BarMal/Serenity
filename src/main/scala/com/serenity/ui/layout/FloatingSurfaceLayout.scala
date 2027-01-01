@@ -123,9 +123,13 @@ object FloatingSurfaceLayout:
             contentRect.x,
             math.min(horizontalAnchorX - (preferredWidth / 2), contentRect.right - preferredWidth)
           )
+      // Below the anchor's whole text line: a tall prose row reaches past the cell under its top.
+      val belowAnchorY = panes
+        .anchorBottomRow(paneId, anchor)
+        .fold(screenPosition.y + 1 + gapRows)(bottom => math.max(screenPosition.y + 1 + gapRows, bottom))
       val preferredBelowY = toolbarSelectionEndScreenPosition(surface, buffer, paneId, panes)
         .map(_.y + 1 + gapRows)
-        .getOrElse(screenPosition.y + 1 + gapRows)
+        .getOrElse(belowAnchorY)
       val roomOnPreferredSide = surface.presentation match
         case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => screenPosition.y - gapRows - contentRect.y
         case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => contentRect.bottom - preferredBelowY

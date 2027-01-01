@@ -3,7 +3,6 @@ package com.serenity.state.manager
 import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.command.{CommandRegistry, scope}
-import com.serenity.config.AppConfigOps.*
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
@@ -168,14 +167,8 @@ private[manager] object EditorContextMenuHitTesting:
             for
               node <- scene.nodesInPaintOrder.find(_.id == SceneNodeId.Surface(surface.id))
               _    <- Option.when(node.frameRect.contains(event.col, event.row))(())
-              hit <- ContextMenuSurfaceComposition
-                .forMenu(
-                  menu,
-                  node.frameRect,
-                  state.persisted.config.effectiveCommandRunnerItemGapRows,
-                  SurfaceFrameLayout.itemTargetRowsFor(surface.content, state)
-                )
-                .hitAt(event.col.toDouble, event.row.toDouble)
+              (x, y) = MouseHitTestGeometry.sceneCell(event, state)
+              hit <- ContextMenuSurfaceComposition.forState(menu, node.frameRect, state).hitAt(x, y)
             yield (surface, menu, hit, depth)
         }
         .nextOption()
@@ -191,14 +184,10 @@ private[manager] object EditorContextMenuHitTesting:
       val scene = UiSceneSnapshot.from(state, viewportSize)
       ContextMenuChain.of(state).exists { (surface, menu) =>
         scene.nodesInPaintOrder.find(_.id == SceneNodeId.Surface(surface.id)).exists { node =>
-          val composition = ContextMenuSurfaceComposition.forMenu(
-            menu,
-            node.frameRect,
-            state.persisted.config.effectiveCommandRunnerItemGapRows,
-            SurfaceFrameLayout.itemTargetRowsFor(surface.content, state)
-          )
-          SurfaceFrameLayout(node.frameRect).contentRect.contains(event.col, event.row) &&
-          !composition.paintBoxes.exists(_.rect.contains(event.col.toDouble, event.row.toDouble))
+          val composition = ContextMenuSurfaceComposition.forState(menu, node.frameRect, state)
+          val (x, y)      = MouseHitTestGeometry.sceneCell(event, state)
+          composition.bounds.contains(x, y) &&
+          !composition.paintBoxes.exists(_.rect.contains(x, y))
         }
       }
     }
