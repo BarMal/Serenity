@@ -62,7 +62,7 @@ object AnimationClock:
   final private case class Playing(transition: Transition, startedAt: FiniteDuration, interval: FiniteDuration)
 
   /** A clock ticking into `sink` at the frame rate `refresh` gives as each transition starts, reporting a failing sink
-    * to `onFailure`.
+    * or refresh rate to `onFailure`.
     */
   def resource(
     refresh: IO[RefreshRate],
@@ -90,9 +90,13 @@ object AnimationClock:
     private def taken(command: Command): IO[Unit] =
       state.update(current => State(current.queued - 1, active = current.active || command != Command.Stop))
 
+    /** The rate to tick at. A display can fail to report it (a monitor being unplugged); the panel still animates. */
+    private val tickRate: IO[RefreshRate] =
+      refresh.handleErrorWith(error => onFailure(error).as(RefreshRate.Assumed60))
+
     /** The transition `command` starts: from `playingPose`, the pose on screen, when one plays. */
     private def begin(command: Command, playingPose: Option[AnimationPose]): IO[Option[Playing]] =
-      (clock.now, refresh).flatMapN { (now, rate) =>
+      (clock.now, tickRate).flatMapN { (now, rate) =>
         val interval = AnimationSchedule.frameInterval(rate)
         IO.pure(command match
           case Command.Play(transition) => Some(Playing(transition, now, interval))

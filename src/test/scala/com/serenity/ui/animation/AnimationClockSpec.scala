@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
+import cats.syntax.all.*
 import com.serenity.state.effects.DelayClock
 import com.serenity.testkit.ManualDelayClock
 import com.serenity.ui.display.RefreshRate
@@ -317,4 +318,36 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
       }
     yield result).timeout(30.seconds).unsafeRunSync()
     counts shouldBe ((13 + 1, 29 + 1))
+  }
+
+  it should "be taken as 60 Hz when reading it fails, the failure reported, and the clock play on" in {
+    val boom  = new RuntimeException("display gone")
+    val brief = Transition(hidden, AnimationPose.Rest, interval * 2)
+    val result = (for
+      delay    <- ManualDelayClock.create
+      reads    <- Ref.of[IO, Int](0)
+      shown    <- SignallingRef.of[IO, Vector[Option[AnimationPose]]](Vector.empty)
+      failures <- Ref.of[IO, Vector[Throwable]](Vector.empty)
+      refresh = reads.getAndUpdate(_ + 1).flatMap(read => if read == 0 then IO.raiseError(boom) else IO.pure(at60))
+      result <- AnimationClock
+        .resource(refresh, pose => shown.update(_ :+ pose), error => failures.update(_ :+ error), delay)
+        .use { clock =>
+          def playOut: IO[Vector[Option[AnimationPose]]] =
+            for
+              base <- shown.get.map(_.size)
+              _    <- clock.start(brief)
+              _    <- shown.waitUntil(_.size > base).timeout(10.seconds)
+              _    <- delay.advance(interval) >> shown.waitUntil(_.size > base + 1).timeout(10.seconds)
+              _    <- delay.advance(interval)
+              _    <- clock.awaitIdle.timeout(10.seconds)
+              all  <- shown.get
+            yield all.drop(base)
+          (playOut, playOut, failures.get).tupled
+        }
+    yield result).timeout(30.seconds).unsafeRunSync()
+    val (first, second, failed) = result
+    val played                  = (0L to 2L).map(tick => Some(poseOf(brief, tick))).toVector :+ None
+    failed shouldBe Vector(boom)
+    first shouldBe played
+    second shouldBe played
   }
