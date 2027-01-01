@@ -6,6 +6,7 @@ import com.serenity.project.ProjectPresence
 import com.serenity.state.effects.{Lane, LaneKey, LanePolicy}
 import com.serenity.state.models.{
   AppState,
+  ListPicker,
   ListPickerSearch,
   Modal,
   PickerSource,
@@ -62,24 +63,32 @@ private[manager] object CommandRunnerOpening:
           case SurfaceContent.CommandPalette(runner) if runner.isActive =>
             Some(replacedContent(state, surfaceId, SurfaceContent.CommandPalette(update(runner))))
           case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) =>
-            picker.source.collect {
-              case PickerSource.Commands(runner, registry) =>
-                val refreshed = ListPickerSearch.refreshed(
-                  picker.copy(source = Some(PickerSource.Commands(update(runner), registry))),
-                  state
-                )
-                val highlighted = picker.selectedChoice
-                  .flatMap(choice => refreshed.items.toOption.map(_.items.indexWhere(_.label == choice.label)))
-                  .filter(_ >= 0)
-                val kept = highlighted.fold(refreshed)(index =>
-                  refreshed.copy(items =
-                    refreshed.items.map(_.select(index, com.serenity.ui.layout.ListPickerComposition.VisibleRows))
-                  )
-                )
-                replacedContent(state, surfaceId, SurfaceContent.ModalWorkflow(Modal.ListPicker(kept)))
-            }
+            withCommandRunnerUpdated(picker, state)(update)
+              .map(kept => replacedContent(state, surfaceId, SurfaceContent.ModalWorkflow(Modal.ListPicker(kept))))
           case _ => None
       )
+
+  /** A command picker searching with its runner updated: its choices recomputed for its current query, with the
+    * highlight kept on the same row where it still exists. None for any other picker.
+    */
+  def withCommandRunnerUpdated(picker: ListPicker, state: AppState)(
+    update: CommandRunner => CommandRunner
+  ): Option[ListPicker] =
+    picker.source.collect {
+      case PickerSource.Commands(runner, registry) =>
+        val refreshed = ListPickerSearch.refreshed(
+          picker.copy(source = Some(PickerSource.Commands(update(runner), registry))),
+          state
+        )
+        val highlighted = picker.selectedChoice
+          .flatMap(choice => refreshed.items.toOption.map(_.items.indexWhere(_.label == choice.label)))
+          .filter(_ >= 0)
+        highlighted.fold(refreshed)(index =>
+          refreshed.copy(items =
+            refreshed.items.map(_.select(index, com.serenity.ui.layout.ListPickerComposition.VisibleRows))
+          )
+        )
+    }
 
   private def replacedContent(state: AppState, surfaceId: SurfaceId, content: SurfaceContent): AppState =
     state.copy(runtime =

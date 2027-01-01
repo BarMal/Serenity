@@ -1,5 +1,7 @@
 package com.serenity.config
 
+import scala.concurrent.duration.{FiniteDuration, MILLISECONDS}
+
 import com.serenity.state.models.IndentationSettings
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.FontLoader.FontConfig
@@ -47,19 +49,32 @@ final case class CursorConfig(
 final case class EditorConfig(
     fontConfig: FontConfig = FontConfig(),
     minimumPaneWidth: Int = 50,
-    indentation: IndentationSettings = IndentationSettings.Default
+    indentation: IndentationSettings = IndentationSettings.Default,
+    find: FindConfig = FindConfig()
 ):
 
   def normalized: EditorConfig =
-    copy(minimumPaneWidth = math.max(1, minimumPaneWidth), indentation = indentation.normalized)
+    copy(minimumPaneWidth = math.max(1, minimumPaneWidth), indentation = indentation.normalized, find = find.normalized)
+
+/** Find as you type: `liveSearch` looks for matches while the query is typed, the view following the nearest; every
+  * match is looked for once typing has paused `settleDelayMillis`. Off, find searches when Enter is pressed.
+  */
+final case class FindConfig(liveSearch: Boolean = true, settleDelayMillis: Long = 250L):
+  def normalized: FindConfig = copy(settleDelayMillis = settleDelayMillis.max(0L))
+
+  def settleDelay: FiniteDuration = FiniteDuration(settleDelayMillis.max(0L), MILLISECONDS)
 
 final case class DocumentConfig(
     markdownViewMode: MarkdownViewMode = MarkdownViewMode.Source,
     defaultMode: DefaultDocumentMode = DefaultDocumentMode.PlainText,
-    // A target word count for the active document; `None` means no goal is set. Progress is shown by the
-    // `StatusSegment.WordGoal` status-line segment as the document's total word count against this target -- not a
-    // daily-delta tracker, since that would need date-based session state this config has no home for yet.
+    // A target word count for the active document, or for a book that sets no goal of its own; `None` means no goal is
+    // set. Progress is shown by the `StatusSegment.WordGoal` status-line segment.
     wordGoal: Option[Int] = None,
+    // How the `StatusSegment.WordsToday` segment counts, and when its day starts (#3225). The day's tally itself lives
+    // in the session (`Persisted.writingDays`), not here.
+    wordsToday: WordsTodayCount = WordsTodayCount.Net,
+    dayStart: DayStartMode = DayStartMode.Midnight,
+    dayStartIdleHours: Int = 4,
     // Gates the multi-line drop cap paragraph role (issue: "Drop caps"). When false, a paragraph already tagged
     // ParagraphRole.DropCap keeps that role in the document (no data loss), but rendering/layout treats it as plain
     // Body -- see RichTextStyling/TextLayoutSnapshot's drop-cap gating.

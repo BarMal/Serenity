@@ -180,6 +180,9 @@ object CommandRunnerSettingsGroups:
         Some(CommandRunnerSettingsTextDisplayItems.settingsGroupPreviewsOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteResultCountOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteUnderlineMatchesOptionItem(optionSelections)),
+        Some(CommandRunnerSettingsTextDisplayItems.paletteSectionHeadingsOptionItem(optionSelections)),
+        Some(CommandRunnerSettingsTextDisplayItems.paletteInlineCompletionOptionItem(optionSelections)),
+        input("palette-recent-count").headOption,
         Some(summonGroup)
       ).flatten
     )
@@ -279,7 +282,8 @@ object CommandRunnerSettingsGroups:
       bufferLanguageGroup :: Option.when(showProseSettings)(spellCheckGroup).toList
     )
     // A code workspace on a terminal has no typography row left to show.
-    List(workspaceGroup, presetsGroup, editorGroup) ++ Option.when(typographyGroup.children.nonEmpty)(
+    val groups = List(workspaceGroup, presetsGroup, editorGroup) ++ Option.when(typographyGroup.children.nonEmpty)(
       typographyGroup
     ) ++
       List(headingsGroup, lookGroup, languageToolsGroup, keysGroup)
+    CommandRunnerSettingsGenerated.addedTo(groups, optionSelections, inputItems, onFrontend)

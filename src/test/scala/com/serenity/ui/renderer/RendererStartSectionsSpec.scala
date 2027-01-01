@@ -1,11 +1,9 @@
 package com.serenity.ui.renderer
 
-import java.nio.file.Path
-
 import com.serenity.MockRenderSurface
 import com.serenity.config.StartPageStyle
 import com.serenity.state.models.{StartupPage, StartupPageContent}
-import com.serenity.testkit.{TestFontSpecs, TestMeasure}
+import com.serenity.testkit.{TestFontSpecs, TestMeasure, TestPaths}
 import com.serenity.ui.layout.{CellMetrics, ViewportSize}
 import com.serenity.ui.theme.{TextStyle, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -16,7 +14,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   private val theme  = Theme.dark
   private val font   = TestFontSpecs.logical("SansSerif", 13f)
   private val pixels = TestMeasure.cellMetrics(TestFontSpecs.logical("Monospaced", 13f))
-  private val home   = Path.of("/home/reader")
+  private val home   = TestPaths.absolute("home/reader")
 
   private val page: StartupPage = StartupPageContent.createStartPage(
     sessionExists = true,
@@ -61,10 +59,12 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   it should "put folders and keys at one right edge, and names at one left edge, when justified" in {
     val surface  = drawn(StartPageStyle.Justified)
     val keyEdges = surface.fillPixelRectCalls.filter(call => call.color == theme.border && call.heightPx == 1)
-    val folderEdges = List("~/writing", "~/notes", "~/code").map { text =>
-      val folder = run(surface, text)
-      folder.xPx + folder.bgWidthPx
-    }
+    val folderEdges =
+      List(s"~${TestPaths.separator}writing", s"~${TestPaths.separator}notes", s"~${TestPaths.separator}code").map {
+        text =>
+          val folder = run(surface, text)
+          folder.xPx + folder.bgWidthPx
+      }
 
     List("Start", "New document", "chapter-12.md", "a.md", "tidewatch")
       .map(run(surface, _).xPx)
@@ -79,7 +79,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
     val surface   = drawn(StartPageStyle.Justified)
     val title     = run(surface, page.title)
     val name      = run(surface, "chapter-12.md")
-    val folder    = run(surface, "~/writing")
+    val folder    = run(surface, s"~${TestPaths.separator}writing")
     val columnMid = (name.xPx + folder.xPx + folder.bgWidthPx) / 2
 
     title.xPx + title.bgWidthPx / 2 shouldBe columnMid +- 1f
@@ -106,7 +106,8 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
   it should "mute headings and folders, and not names" in {
     val surface = drawn(StartPageStyle.Left)
 
-    List("Recent files", "~/writing", "~/code").foreach(run(surface, _).foreground shouldBe theme.muted)
+    List("Recent files", s"~${TestPaths.separator}writing", s"~${TestPaths.separator}code")
+      .foreach(run(surface, _).foreground shouldBe theme.muted)
     List("chapter-12.md", "tidewatch").foreach(run(surface, _).foreground shouldBe theme.foreground)
   }
 
@@ -131,7 +132,7 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
     val rows = inTerminal(StartPageStyle.Left)
 
     rows.exists(row => row.contains("New document") && row.contains("[1]")) shouldBe true
-    rows.exists(row => row.contains("chapter-12.md ~/writing")) shouldBe true
+    rows.exists(row => row.contains(s"chapter-12.md ~${TestPaths.separator}writing")) shouldBe true
     rows.exists(_.contains("[W] Writing")) shouldBe true
   }
 
@@ -143,5 +144,5 @@ class RendererStartSectionsSpec extends AnyFlatSpec with Matchers:
 
   "The list" should "be the page as it was, with whole paths" in {
     drawn(StartPageStyle.Plain).drawRunPxCalls
-      .exists(_.s.contains("/home/reader/writing/chapter-12.md  Recent")) shouldBe true
+      .exists(_.s.contains(s"${home.resolve("writing/chapter-12.md")}  Recent")) shouldBe true
   }

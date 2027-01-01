@@ -30,6 +30,7 @@ final case class SurfaceConfig(
     noticeTint: NoticeTint = NoticeTint.Subtle,
     noticeAccentBar: Boolean = true,
     contextMenuDividers: Boolean = true,
+    lineNumberDivider: LineNumberDivider = LineNumberDivider.Default,
     // E-reader-style column layout (issue #1338, Phase 1): global toggle, no per-document/per-pane settings
     // infrastructure exists today. Only takes effect while `wordWrapEnabled` is also on -- otherwise a no-op, falling
     // back to ordinary vertical scrolling.
@@ -60,6 +61,12 @@ final case class SurfaceConfig(
     paletteResultCount: Boolean = true,
     // The palette's matched label letters, underlined in the accent colour.
     paletteUnderlineMatches: Boolean = true,
+    // The palette's results grouped under a heading per section, sections in the order of their best result.
+    paletteSectionHeadings: Boolean = true,
+    // How many recently run commands open an empty palette query under Recent; 0 drops the section.
+    paletteRecentCount: Int = SurfaceConfig.DefaultPaletteRecentCount,
+    // The palette's query offering to finish as the highlighted result's label, as ghost text Tab takes.
+    paletteInlineCompletion: Boolean = false,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.
@@ -111,3 +118,8 @@ final case class SurfaceConfig(
       tabMaxWidth = TabMaxWidth.clamp(tabMaxWidth),
       diagnosticHighlightBlendWeight = AppConfig.clampDiagnosticHighlightBlendWeight(diagnosticHighlightBlendWeight)
     )
+
+object SurfaceConfig:
+  val DefaultPaletteRecentCount: Int = 5
+  val MinPaletteRecentCount: Int     = 0
+  val MaxPaletteRecentCount: Int     = 10

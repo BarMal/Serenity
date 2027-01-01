@@ -194,7 +194,7 @@ class OverlayViewModelSpec extends AnyFlatSpec with Matchers:
     // `Modal.Find`'s actual paint content in detail.
     overlay.rect shouldBe layout.belowCursorOverlayRect.get
     overlay.composition shouldBe defined
-    overlay.composition.toList.flatMap(_.hitRegions).map(_.semanticLabel) shouldBe List("Find", "1. 2:1")
+    overlay.composition.toList.flatMap(_.hitRegions).map(_.semanticLabel) shouldBe List("Find")
   }
 
   it should "allocate spaced framed rows for a context menu at compact density" in {

@@ -36,7 +36,7 @@ class SdlKeyGesturesSpec extends AnyFlatSpec with Matchers:
     val settings = SdlInputTranslation.Settings(
       () => cells,
       () => cells,
-      wheelScrollLines = 3,
+      wheelScrollLines = () => 3,
       SdlKeyGestures.Settings(() => summon, () => cursorPeek)
     )
     events
