@@ -1,5 +1,6 @@
 package com.serenity.state.manager
 
+import cats.Monoid
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.{Diagnostic, DiagnosticSeverity, LspPosition, LspRange}
 import com.serenity.rope.{Balance, Rope}
@@ -314,16 +315,68 @@ class DamageProducerStateChangesSpec extends AnyFlatSpec with Matchers:
     DamageProducer.forTransition(before, after) shouldBe Damage.Nothing
   }
 
-  it should "report Everything when a floating/pinned surface appears" in {
-    val before = stateWithContent("alpha")
-    val surface = UiSurface(
-      SurfaceId("palette"),
-      SurfaceContent.Comments(Nil),
-      SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
-    )
-    val after = before.copy(runtime = before.runtime.copy(uiSurfaces = surface :: before.runtime.uiSurfaces))
+  private def floating(id: String, placement: SurfacePlacement = SurfacePlacement.BelowCursor): UiSurface =
+    UiSurface(SurfaceId(id), SurfaceContent.Comments(Nil), SurfacePresentation.Floating(None, placement))
 
-    DamageProducer.forTransition(before, after) shouldBe Damage.Everything
+  private def showing(state: AppState, surfaces: UiSurface*): AppState =
+    state.copy(runtime = state.runtime.copy(uiSurfaces = surfaces.toList))
+
+  private def focusing(state: AppState, focus: Focus): AppState =
+    state.copy(persisted = state.persisted.copy(focus = focus))
+
+  private def surfaces(ids: String*): Damage =
+    Monoid[Damage].combineAll(ids.map(id => Damage.Surface(SurfaceId(id)): Damage))
+
+  it should "report the floating surface that appears or goes, and no more (#3429)" in {
+    val bare = stateWithContent("alpha")
+    val open = showing(bare, floating("menu"))
+
+    DamageProducer.forTransition(bare, open) shouldBe surfaces("menu")
+    DamageProducer.forTransition(open, bare) shouldBe surfaces("menu")
+  }
+
+  it should "report every floating surface when one appears or goes, as the others may move or dim (#3429)" in {
+    val one = showing(stateWithContent("alpha"), floating("find"))
+    val two = showing(one, floating("find"), floating("menu"))
+
+    DamageProducer.forTransition(one, two) shouldBe surfaces("find", "menu")
+    DamageProducer.forTransition(two, one) shouldBe surfaces("find", "menu")
+  }
+
+  it should "report Everything when a docked panel, a band across the window or the start page appears" in {
+    val bare = stateWithContent("alpha")
+    val reshaping = List(
+      UiSurface(SurfaceId("outline"), SurfaceContent.Outline(Nil), SurfacePresentation.Docked),
+      floating("notice", SurfacePlacement.Strip),
+      floating("fallback", SurfacePlacement.TopEdge),
+      floating("start").copy(content =
+        SurfaceContent.StartPage(com.serenity.app.AppStartup.createStartPage(sessionExists = false))
+      )
+    )
+
+    reshaping.foreach { surface =>
+      withClue(s"${surface.id}: ") {
+        DamageProducer.forTransition(bare, showing(bare, surface)) shouldBe Damage.Everything
+        DamageProducer.forTransition(showing(bare, surface), bare) shouldBe Damage.Everything
+      }
+    }
+  }
+
+  it should "report the floating surfaces and the document's caret cells when focus passes between them (#3429)" in {
+    val inDocument = stateWithContent("alpha\nbeta", cursors = List(CursorPosition(1, 2)))
+    val inMenu     = focusing(showing(inDocument, floating("menu")), Focus.Surface(SurfaceId("menu")))
+    val expected =
+      Monoid[Damage].combineAll(List(surfaces("menu"), Damage.BufferCells(bufferId, 1, 2, Some(3))))
+
+    DamageProducer.forTransition(inDocument, inMenu) shouldBe expected
+    DamageProducer.forTransition(inMenu, inDocument) shouldBe expected
+  }
+
+  it should "report Everything when focus passes to a docked panel" in {
+    val panel      = UiSurface(SurfaceId("outline"), SurfaceContent.Outline(Nil), SurfacePresentation.Docked)
+    val inDocument = showing(stateWithContent("alpha"), panel)
+
+    DamageProducer.forTransition(inDocument, focusing(inDocument, Focus.Surface(panel.id))) shouldBe Damage.Everything
   }
 
   it should "report Damage.Surface scoped to a floating surface when only its own content changes (#1100 stage 3)" in {
@@ -381,12 +434,13 @@ class DamageProducerStateChangesSpec extends AnyFlatSpec with Matchers:
     DamageProducer.forTransition(before, after) shouldBe Damage.Everything
   }
 
-  it should "report Everything when focus moves between two already-open floating surfaces" in {
-    val bare   = stateWithContent("alpha")
-    val before = bare.copy(persisted = bare.persisted.copy(focus = Focus.Surface(SurfaceId("a"))))
-    val after  = before.copy(persisted = before.persisted.copy(focus = Focus.Surface(SurfaceId("b"))))
+  it should "report both floating surfaces when focus moves between two already open (#3429)" in {
+    val open = showing(stateWithContent("alpha"), floating("a"), floating("b"))
 
-    DamageProducer.forTransition(before, after) shouldBe Damage.Everything
+    DamageProducer.forTransition(
+      focusing(open, Focus.Surface(SurfaceId("a"))),
+      focusing(open, Focus.Surface(SurfaceId("b")))
+    ) shouldBe surfaces("a", "b")
   }
 
   it should "report no damage from uiSurfaces, modalStack or focus when neither changes" in {

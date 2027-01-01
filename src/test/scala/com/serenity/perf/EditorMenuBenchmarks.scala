@@ -10,7 +10,7 @@ import com.serenity.testkit.StateManagerOwner
 
 /** The editor's context menu over the laptop prose: a right click building it, short and full, and the frames it is
   * drawn in. Two baselines without a menu: the closed frame has nothing to draw, and the closed redraw draws the whole
-  * page, as any surface that appears or goes does (see `SurfaceDamage.fullRender`).
+  * page, which opening or closing a menu did until it drew only what the menu covers (#3429).
   */
 private[perf] object EditorMenuBenchmarks:
 

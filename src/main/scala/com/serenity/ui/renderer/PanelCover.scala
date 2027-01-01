@@ -17,8 +17,8 @@ final private[renderer] class PanelCover(
     bleed: PixelRect => PixelRect
 ):
 
-  /** The rows of `rowRects` that a panel `damage` names covered before and does not hide now. A panel not painted in
-    * the last frame has uncovered nothing.
+  /** The rows of `rowRects` that a panel `damage` names covered before and does not hide now, in the row or in the
+    * pixels beside it that are kept with it. A panel not painted in the last frame has uncovered nothing.
     */
   def uncoveredRows(damage: Damage, rowRects: IndexedSeq[PixelRect]): Set[Int] =
     val uncovered =
@@ -28,7 +28,7 @@ final private[renderer] class PanelCover(
         piece <- hidden(id).fold(List(stood))(PreservedPixels.outside(stood, _))
       yield piece
     if uncovered.isEmpty then Set.empty
-    else rowRects.indices.filter(row => uncovered.exists(rowRects(row).intersects)).toSet
+    else rowRects.indices.filter(row => uncovered.exists(bleed(rowRects(row)).intersects)).toSet
 
   /** `damage`, naming too each panel painted again because a row it makes dirty (`dirtyBands`) lies under it. What that
     * panel does not hide is then repainted with it: its corners would otherwise be composited a second time over what
