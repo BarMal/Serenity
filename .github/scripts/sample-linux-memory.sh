@@ -9,8 +9,8 @@
 # swap-ins and swap-outs (pages), CPU ticks in all, steal ticks and iowait ticks, then the sbt JVM's pid, cumulative
 # major faults, resident MB and MB read from the disk ("-" before it starts). Every SAMPLE_MAPS_EVERY samples (default
 # 6, so every 30 s at the CI interval) it also appends to DIR/linux-maps.log the resident KB of each file the JVM maps,
-# one "time, pid, KB, path" line a file: a file whose resident size jumps between two snapshots is one the JVM had to
-# read from the disk (#3378). `sample-linux-memory.sh maps` prints one such snapshot. It reads only /proc (SAMPLE_PROC_ROOT, for the tests). On a
+# one "time, pid, KB, path, mappings" line a file: a file whose resident size jumps between two snapshots is one the JVM
+# had to read from the disk (#3378), unless the jump is new mappings of a file already in memory (#3426). `sample-linux-memory.sh maps` prints one such snapshot. It reads only /proc (SAMPLE_PROC_ROOT, for the tests). On a
 # machine without /proc it records nothing. It always exits 0, and a sample it cannot read is skipped, because a
 # diagnostic must not fail the job.
 set -uo pipefail
@@ -81,10 +81,11 @@ maps() {
       # The path is what follows the fifth field, and may hold spaces. (No {5}: not every awk has intervals.)
       if (NF >= 6) { path = $0; for (i = 1; i <= 5; i++) sub(/^[^ ]+ +/, "", path) }
       if (substr(path, 1, 1) != "/") path = ""
+      if (path != "") mappings[path]++
       next
     }
     $1 == "Rss:" && path != "" { rss[path] += $2 }
-    END { for (p in rss) if (rss[p] > 0) printf "%s\t%s\t%d\t%s\n", stamp, pid, rss[p], p }
+    END { for (p in rss) if (rss[p] > 0) printf "%s\t%s\t%d\t%s\t%d\n", stamp, pid, rss[p], p, mappings[p] }
   ' "$proc/$pid/smaps" 2>/dev/null
 }
 

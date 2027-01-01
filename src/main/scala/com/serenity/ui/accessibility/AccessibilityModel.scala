@@ -243,43 +243,27 @@ object AccessibilitySnapshot:
     frameRect: LayoutRect,
     state: AppState
   ): List[AccessibleNode] =
-    val frame = SurfaceFrameLayout.forContent(frameRect, SurfaceContent.ContextMenu(menu))
-    val targetRows =
-      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state)
-    val window = frame.itemWindow(
-      menu.items.size,
-      menu.selectedIndex,
-      hasHeader = true,
-      hasFooter = menu.items.nonEmpty,
-      itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-      itemTargetRows = targetRows
-    )
-    val bounds = itemBounds(
-      frame,
-      window.rowCount,
-      hasHeader = true,
-      hasFooter = menu.items.nonEmpty,
-      state.persisted.config.effectiveCommandRunnerItemGapRows,
-      targetRows
-    )
-    window.slice(menu.items).zip(bounds).zipWithIndex.map {
-      case ((item, bound), index) =>
-        val selected = window.offset + index == menu.selectedIndex
-        AccessibleNode(
-          s"surface:${surfaceId.value}/item:${item.id}",
-          AccessibilityRole.Button,
-          item.label,
-          None,
-          selected,
-          state.persisted.focus == Focus.Surface(surfaceId) && selected,
-          bound,
-          enabled = item.enabled,
-          checked = item.checked,
-          expanded = item.action match
-            case ContextMenuAction.Open(_) => Some(openedRows(surfaceId, state).contains(window.offset + index))
-            case _                         => None
-        )
-    }
+    val boxes = ContextMenuSurfaceComposition.forState(menu, frameRect, state).paintBoxes
+    for
+      (item, index) <- menu.items.zipWithIndex
+      box           <- boxes.find(_.focusId.contains(ContextMenuSurfaceComposition.itemFocusId(index)))
+    yield
+      val selected = index == menu.selectedIndex
+      val top      = math.floor(box.rect.y).toInt
+      AccessibleNode(
+        s"surface:${surfaceId.value}/item:${item.id}",
+        AccessibilityRole.Button,
+        item.label,
+        None,
+        selected,
+        state.persisted.focus == Focus.Surface(surfaceId) && selected,
+        LayoutRect(box.rect.x.toInt, top, box.rect.width.toInt, math.ceil(box.rect.bottom).toInt - top),
+        enabled = item.enabled,
+        checked = item.checked,
+        expanded = item.action match
+          case ContextMenuAction.Open(_) => Some(openedRows(surfaceId, state).contains(index))
+          case _                         => None
+      )
 
   /** The rows of the menu `surfaceId` whose submenu is open now. */
   private def openedRows(surfaceId: SurfaceId, state: AppState): Set[Int] =

@@ -106,8 +106,12 @@ class SampleLinuxMemoryTest(unittest.TestCase):
     def test_a_snapshot_lists_the_resident_kb_of_each_file_the_jvm_maps(self) -> None:
         lines = _run(["maps"], _proc(self.root)).stdout.splitlines()
         rows = sorted(line.split("\t")[1:] for line in lines)
-        self.assertEqual([["4242", "64", "/usr/lib/libskiko linux.so"], ["4242", "768", "/opt/jdk/lib/modules"]], rows)
-        self.assertTrue(all(len(line.split("\t")) == 4 for line in lines))
+        # pid, resident KB, path, and how many mappings of the file the JVM holds: one file mapped many times reads as
+        # many times its size (#3426).
+        self.assertEqual(
+            [["4242", "64", "/usr/lib/libskiko linux.so", "1"], ["4242", "768", "/opt/jdk/lib/modules", "2"]], rows
+        )
+        self.assertTrue(all(len(line.split("\t")) == 5 for line in lines))
 
     def test_the_loop_snapshots_the_mapped_files_every_few_samples(self) -> None:
         directory = self.root / "diag"
