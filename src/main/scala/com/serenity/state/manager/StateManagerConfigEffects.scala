@@ -12,6 +12,7 @@ import com.serenity.config.{
   ConfigLoadResult,
   ConfigManager,
   ConfigNotice,
+  ConfigRegistry,
   ConfigRestart,
   FocusedKeymapConfig,
   HotkeyConfig,
@@ -128,6 +129,7 @@ final private[manager] class StateManagerConfigEffects(
         interpretInterfaceChromeIntent(interfaceChromeIntent)
       case SettingsIntent.SpellCheck(spellCheckIntent) => interpretSpellCheckIntent(spellCheckIntent, state)
       case SettingsIntent.General(generalIntent)       => interpretGeneralSettingsIntent(generalIntent, state)
+      case SettingsIntent.Registered(key, text)        => setRegistered(key, text)
 
   private def interpretFontIntent(intent: FontIntent): IO[Unit] =
     intent match
@@ -523,6 +525,15 @@ final private[manager] class StateManagerConfigEffects(
               "settings from this session were kept."
           )
       }
+
+  /** Sets one setting as editing the config file would, with whatever follows from it. */
+  private def setRegistered(key: String, text: String): IO[Unit] =
+    for
+      before <- currentState.map(_.persisted.config)
+      after  <- applyConfigUpdate(config => ConfigRegistry.read(config, key, text).getOrElse(config))
+      _      <- configApplied(before, after)
+      _      <- showConfigNotice(ConfigRestart.notice(ConfigRestart.changed(before, after)).toList)
+    yield ()
 
   private def configApplied(before: AppConfig, config: AppConfig): IO[Unit] =
     IO(renderCaches.frameState.configureCacheCapacity(config.surfaceConfig.rendererFrameStateCacheCapacity)) >>
