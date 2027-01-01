@@ -6,9 +6,9 @@ import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
-import com.serenity.keystroke.events.{Event, PageDown, ScrollDown}
+import com.serenity.keystroke.events.{Event, OpenFind, PageDown, ScrollDown, ToggleCommandRunner}
 import com.serenity.rope.Balance
-import com.serenity.state.manager.{DamageProducer, RenderCaches}
+import com.serenity.state.manager.{DamageProducer, EditorMenuFixture, RenderCaches}
 import com.serenity.state.models.*
 import com.serenity.testkit.{BundledFontSpecs, StateManagerOwner, TestMeasure}
 import com.serenity.ui.benchmark.ShapingTraffic
@@ -229,6 +229,28 @@ private[perf] object FrameCountScenarios:
       tuiFrame("tui_page_down_frame", TuiFrameCountScenario.pageDownFrame)
     )
 
+  /** A panel coming and going over the prose: what each costs is what it covers, not the page (#3429). */
+  private def panelFrames(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Vector[Counted] =
+    def openedBy(event: Event): (AppState, AppState) =
+      val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(config = pinnedConfig, grid = viewport)
+      val closed            = stateManager.getCurrentState.unsafeRunSync()
+      stateManager.applyEvent(event).unsafeRunSync()
+      stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      (closed, stateManager.getCurrentState.unsafeRunSync())
+    val (page, _) = transition()
+    List(
+      "find"    -> openedBy(OpenFind),
+      "palette" -> openedBy(ToggleCommandRunner),
+      "menu"    -> (page, EditorMenuFixture.opened(page))
+    ).toVector.flatMap { case (panel, (closed, open)) =>
+      val frames = newFrames()
+      val _      = frames.render(closed, Damage.Everything)
+      Vector(
+        counted(s"${panel}_opens", frames.render(open, DamageProducer.forTransition(closed, open))),
+        counted(s"${panel}_closes", frames.render(closed, DamageProducer.forTransition(open, closed)))
+      )
+    }
+
   /** The scenarios a window's frame loop draws, each on a fresh frame loop from `newFrames`, in baseline order. */
   def surfaceScenarios(newFrames: () => SurfaceFrames)(using IORuntime, StateManagerOwner): Vector[Counted] =
     Vector(
@@ -238,7 +260,7 @@ private[perf] object FrameCountScenarios:
       damagedFrame("scroll_1_line", newFrames, ScrollDown(1)),
       damagedFrame("scroll_3_lines", newFrames, ScrollDown(3)),
       damagedFrame("page_down", newFrames, PageDown)
-    )
+    ) ++ panelFrames(newFrames)
 
   /** Every scenario at one device scale, in the order the baseline lists them. */
   def measure(scale: Double)(using IORuntime, StateManagerOwner): Vector[Counted] =
