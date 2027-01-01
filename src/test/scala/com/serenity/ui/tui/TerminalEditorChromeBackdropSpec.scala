@@ -3,7 +3,7 @@ package com.serenity.ui.tui
 import java.io.StringWriter
 
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{AppConfig, PaneHeaderStyle, StatusLineColors, StatusLinePlacement}
+import com.serenity.config.{AppConfig, LineNumberDivider, PaneHeaderStyle, StatusLineColors, StatusLinePlacement}
 import com.serenity.rope.Balance
 import com.serenity.state.models.{AppState, Buffer, BufferId, EditorPane, Focus, PaneId}
 import com.serenity.testkit.{NamedColours, TestFontSpecs, TestMeasure}
@@ -91,7 +91,8 @@ class TerminalEditorChromeBackdropSpec extends AnyFlatSpec with Matchers:
 
   "the line-number gutter in the TUI under a transparent theme" should
     "paint the opaque panel colour, keeping its divider" in {
-      val screen = render(editorState(transparent))
+      val screen =
+        render(editorState(transparent, ChromeOn.config.withLineNumberDivider(LineNumberDivider.Stripe)))
 
       val (digitCol, row) = lineNumberCell(screen)
       val (alphaCol, _)   = screen.find("alpha").getOrElse(fail(screen.render))

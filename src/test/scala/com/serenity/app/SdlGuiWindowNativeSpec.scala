@@ -83,7 +83,7 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
     InputRouter
       .create[IO, Event](new TextEntryTranslator)
       .flatMap(
-        window.host.inputHandler(_, InputSettings(() => cellMetrics, () => cellMetrics, 3, FrameTimings(), None))
+        window.host.inputHandler(_, InputSettings(() => cellMetrics, () => cellMetrics, () => 3, FrameTimings(), None))
       )
 
   private def eventsFrom(window: GuiWindow, asked: IO[Unit], count: Long): IO[List[Event]] =
