@@ -9,8 +9,8 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.FrameTimings
-import com.serenity.ui.renderer.RenderSurface
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
+import com.serenity.ui.renderer.{CaretPaint, RenderSurface}
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlWindow, WindowBuffers}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
 
 /** The clock readings the presenter's own hooks give: `beforeSwap` runs on the render thread just before the swap and
@@ -82,8 +82,17 @@ final private[perf] class SdlPresentedFrames private (
       case Left(reason) => throw new IllegalStateException(reason)
       case Right(())    => ()
     Await.result(presenter.drained(), SdlPresentedFrames.FrameTimeout)
+    presentAt(requested)(presenter.requestPresent())
+
+  /** Presents the last frame again with `carets` over it and waits for the swap to return: a blink draws no frame. */
+  def carets(carets: List[CaretPaint]): Unit =
+    val requested = clock()
+    presenter.afterQueued(() => watch.markDrawn())
+    presentAt(requested)(presenter.showCarets(carets))
+
+  private def presentAt(requested: Long)(present: => Unit): Unit =
     presenter.afterQueued(() => watch.beginPresent())
-    presenter.requestPresent()
+    present
     if !watch.awaitRendered(SdlPresentedFrames.FrameTimeout) then
       throw new IllegalStateException("the frame was never swapped")
     val _ = taken.add(watch.stamps(requested))
@@ -110,11 +119,12 @@ private[perf] object SdlPresentedFrames:
     window: SdlGlWindow,
     settings: GlFrameSettings,
     finish: Option[() => Unit],
-    frameTimings: Option[FrameTimings] = None
+    frameTimings: Option[FrameTimings] = None,
+    buffers: (Sdl, SdlWindow) => WindowBuffers = WindowBuffers.of
   ): Resource[IO, Either[SdlError, SdlPresentedFrames]] =
     val watch = SdlPresentWatch(System.nanoTime, finish.getOrElse(() => ()), frameTimings)
     SkiaGlPresenter
-      .open(window, watch.beforeSwap)
+      .open(window, watch.beforeSwap, buffers = buffers)
       .map(_.map { presenter =>
         presenter.onRendered(() => watch.afterSwap())
         new SdlPresentedFrames(presenter, watch, settings, System.nanoTime)

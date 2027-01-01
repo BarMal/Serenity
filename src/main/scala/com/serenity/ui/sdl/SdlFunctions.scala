@@ -74,6 +74,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GlMakeCurrent         extends SdlFunction("SDL_GL_MakeCurrent", FunctionDescriptor.of(Bool, Pointer, Pointer))
   case GlDestroyContext      extends SdlFunction("SDL_GL_DestroyContext", FunctionDescriptor.of(Bool, Pointer))
   case GlSetSwapInterval     extends SdlFunction("SDL_GL_SetSwapInterval", FunctionDescriptor.of(Bool, Int32))
+  case GlGetSwapInterval     extends SdlFunction("SDL_GL_GetSwapInterval", FunctionDescriptor.of(Bool, Pointer))
   case GlSwapWindow          extends SdlFunction("SDL_GL_SwapWindow", FunctionDescriptor.of(Bool, Pointer))
   case GlGetProcAddress      extends SdlFunction("SDL_GL_GetProcAddress", FunctionDescriptor.of(Pointer, Pointer))
   case EglGetCurrentDisplay  extends SdlFunction("SDL_EGL_GetCurrentDisplay", FunctionDescriptor.of(Pointer))

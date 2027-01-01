@@ -25,6 +25,7 @@ class SdlNativeSuite
       new com.serenity.ui.skia.SkiaGlTargetsNativeSpec,
       new com.serenity.ui.skia.SkiaGlFramesNativeSpec,
       new com.serenity.ui.skia.SkiaGlPresenterNativeSpec,
+      new com.serenity.ui.skia.SkiaGlPartialPresentNativeSpec,
       new com.serenity.ui.skia.SkiaGlMovingPanelNativeSpec,
       new com.serenity.ui.skia.SkiaGlParityNativeSpec,
       new com.serenity.app.SdlFramePainterNativeSpec,
@@ -35,5 +36,6 @@ class SdlNativeSuite
       new com.serenity.perf.SdlPresentWindowNativeSpec,
       new com.serenity.perf.SdlKeyToSwapNativeSpec,
       new com.serenity.perf.GlFrameCountNativeSpec,
+      new com.serenity.perf.GlPartialPresentNativeSpec,
       new com.serenity.perf.SkiaGlMoveNativeSpec
     )
