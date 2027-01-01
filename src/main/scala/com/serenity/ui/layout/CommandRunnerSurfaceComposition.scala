@@ -39,7 +39,8 @@ object CommandRunnerSurfaceComposition:
         val wanted = runner.settingsSurfaceItems.size.max(1).min(FloatingSurfaceLayout.paletteMaxRows(state))
         val limit  = math.min(maxHeight, roomOnPreferredSide)
         // Whole rows only, so no spare room sits above the key hints when the side it opened on is short.
-        val rows = (wanted to 1 by -1).find(FloatingSurfaceLayout.commandSurfaceFrameHeight(state, _) <= limit).getOrElse(1)
+        val rows =
+          (wanted to 1 by -1).find(FloatingSurfaceLayout.commandSurfaceFrameHeight(state, _) <= limit).getOrElse(1)
         FloatingSurfaceLayout.commandSurfaceFrameHeight(state, rows)
       case _ => paletteFrameHeight(state, maxHeight, roomOnPreferredSide)
 
