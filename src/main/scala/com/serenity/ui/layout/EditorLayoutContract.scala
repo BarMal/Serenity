@@ -385,7 +385,9 @@ object EditorLayoutContract:
       .toMap
     val aboveCursorOverlayRects = calculatedLayout.aboveCursorOverlayStack
     val belowCursorOverlayRects = calculatedLayout.belowCursorOverlayStack
-    val floatingOverlayRects    = aboveCursorOverlayRects ++ belowCursorOverlayRects
+    val menuIds                 = ContextMenuChain.of(state).map(_._1.id).toSet
+    val menuRects               = calculatedLayout.cornerOverlayStack.filter((id, _) => menuIds.contains(id))
+    val floatingOverlayRects    = aboveCursorOverlayRects ++ belowCursorOverlayRects ++ menuRects
     val floatingGeometryById = floatingOverlayRects.flatMap {
       case (surfaceId, frameRect) =>
         state
