@@ -270,29 +270,37 @@ if [ -s "$linux_mem_log" ]; then
         if (prevStamp != "" && pid == prevPid)
           for (path in cur) {
             grew = cur[path] - ((path in prev) ? prev[path] : 0)
-            if (grew > best[path]) { best[path] = grew; from[path] = prevStamp; to[path] = stamp }
+            if (grew > best[path]) {
+              best[path] = grew; from[path] = prevStamp; to[path] = stamp
+              maps[path] = (curMaps[path] == "-") ? "-" : ((path in prevMaps) ? prevMaps[path] : 0) " → " curMaps[path]
+            }
           }
         delete prev
-        for (path in cur) prev[path] = cur[path]
+        delete prevMaps
+        for (path in cur) { prev[path] = cur[path]; prevMaps[path] = curMaps[path] }
         delete cur
+        delete curMaps
         prevStamp = stamp; prevPid = pid
       }
       NF >= 4 {
         if ($1 != stamp && stamp != "") close_snapshot()
-        stamp = $1; pid = $2; cur[$4] = $3
+        stamp = $1; pid = $2; cur[$4] = $3; curMaps[$4] = (NF >= 5) ? $5 : "-"
       }
       END {
         if (stamp != "") close_snapshot()
-        for (path in best) if (best[path] >= 64) printf "%.1f\t%s\t%s\t%s\n", best[path] / 1024, path, from[path], to[path]
+        for (path in best) if (best[path] >= 64) printf "%.1f\t%s\t%s\t%s\t%s\n", best[path] / 1024, path, from[path], to[path], maps[path]
       }
     ' "$maps_log" | sort -t "$tab" -k1,1nr > "$growth"
     if [ -s "$growth" ]; then
       echo
       echo "Mapped files whose resident size grew most between two snapshots (pages brought in, from the disk when the same interval shows major faults):"
       echo
-      echo "| File | Grew MB | From | To |"
-      echo "|---|---:|---|---|"
-      head -n 10 "$growth" | awk -F '\t' '{ printf "| %s | %s | %s | %s |\n", $2, $1, $3, $4 }'
+      echo "Resident size counts every mapping, so a file mapped many times over reads as many times its size: Mappings"
+      echo "gives how many the JVM held at each snapshot."
+      echo
+      echo "| File | Grew MB | Mappings | From | To |"
+      echo "|---|---:|---:|---|---|"
+      head -n 10 "$growth" | awk -F '\t' '{ printf "| %s | %s | %s | %s | %s |\n", $2, $1, $5, $3, $4 }'
     fi
     rm -f "$growth"
   fi
