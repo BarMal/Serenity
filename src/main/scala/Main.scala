@@ -407,16 +407,15 @@ object Main extends IOApp:
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
       initialDisplay = displayState.snapshot
-      frameTimings   = FrameTimings(backend = launchOptions.windowHost.timedAs(startup.backend))
       _ <- (
         ShutdownTrace.traced("window")(
           GuiWindowSelection.open(
-            launchOptions.windowHost,
+            launchOptions.windowHostRequest,
             GuiWindowSelection.Opening(
               initialDisplay.codeMetrics,
               initialDisplay.uiMetrics,
               appConfig,
-              frameTimings,
+              host => FrameTimings(backend = host.timedAs(startup.backend)),
               startup.plan.windowTitle,
               reason => logger.warn(s"[WINDOW] $reason"),
               session.desktop.windowOpens,
@@ -428,8 +427,9 @@ object Main extends IOApp:
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
-        .use { (window, paintEc, drops) =>
-          import window.{host, painter}
+        .use { (opened, paintEc, drops) =>
+          import opened.window.{host, painter}
+          val frameTimings        = opened.frameTimings
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
           val fontFamilies        = RememberedFontFamilies.in(FontFamilyStore(FontFamilyStore.defaultPath))
@@ -546,7 +546,7 @@ object Main extends IOApp:
                   checkResize = IO(host.control.doResizeIfNecessary()),
                   runtime = frontendRuntime,
                   appConfig = appConfig,
-                  configNotice = configNotice,
+                  configNotice = Option((configNotice.toList ++ opened.notice).mkString(" ")).filter(_.nonEmpty),
                   recovery = startup.plan,
                   onQuitPersisted = watchdog.armHalt(windowState = host.shutdownState),
                   onFirstFrame = startup.markStarted >> host.control.reportFirstPaints(logger) >> announceFirstFrame >>

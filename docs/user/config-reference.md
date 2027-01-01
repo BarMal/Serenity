@@ -249,7 +249,7 @@ Look
 | `ui.readout.enabled` | `false` | Show a quiet line after the cursor's line saying where the resting caret is |
 | `ui.readout.rest_ms` | `600` | Milliseconds the caret rests before the readout shows |
 | `ui.layout` | `minimal` | minimal starts with line numbers, pane headers, the status bar, the tab strip and the scrollbar all off, and a margin at each side of the text; conventional with all of them on and no margin. It only chooses what those start as: any of their own keys (editor.line_numbers, editor.pane_headers, status.placement, editor.tab_strip, editor.scrollbar, editor.text_area.left, editor.text_area.right) set anywhere in this file wins |
-| `ui.menu_bar` | `hidden` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
+| `ui.menu_bar` | `alt` | Menu bar in the desktop window: hidden (every command stays in the command runner), alt (shown while Alt is tapped on its own) or visible (always shown). Applies after restart |
 | `ui.menu_bar_letters` | `on-alt` | Underline menu letters: on-alt (Alt held, bar shown by Alt, menu open) or always |
 
 Summon: hold a chord to show hidden chrome for as long as it is held: the modifiers with the letter of the element. Press the lock key while holding it to keep the element shown; press the chord again to hide it. The terminal cannot see a key released, so there the chord shows and locks, and pressing it again hides

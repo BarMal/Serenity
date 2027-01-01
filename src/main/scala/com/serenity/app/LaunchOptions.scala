@@ -40,8 +40,12 @@ import com.serenity.ui.benchmark.RenderBenchmarkOptions
   *   out of `--help` like `--startup-probe`. It types into the window, so [[RendererTrialChild.refusal]] stops it
   *   unless safe mode is on.
   * @param windowHost
-  *   `--window-host=swing|sdl3`: the window system the window is opened through, left out of `--help` while SDL's is on
-  *   trial (#2380). Always the windowed interface when it is not Swing.
+  *   the window system the window is opened through: what `--window-host=swing|sdl3` names, or else the platform's
+  *   default ([[WindowHostChoice.defaultFor]]) (#2380).
+  * @param windowHostNamed
+  *   whether `--window-host` named [[windowHost]]. A named host is always the windowed interface, and one that cannot
+  *   open fails the launch; the platform's default gives way to the terminal where there is no display, and SDL's to
+  *   Swing's window where SDL's cannot open.
   * @param renderBenchmark
   *   `--render-benchmark`: time the Skia layer on one scripted document, print and write the report, and quit without
   *   starting the editor. `None` unless the flag is given.
@@ -67,16 +71,19 @@ final case class LaunchOptions(
     thorough: Boolean = false,
     apply: Boolean = false,
     rendererTrial: Option[Candidate] = None,
-    windowHost: WindowHostChoice = WindowHostChoice.Swing,
+    windowHost: WindowHostChoice = WindowHostChoice.defaultFor(sys.props.getOrElse("os.name", "")),
+    windowHostNamed: Boolean = false,
     startPageFirst: Boolean = false
 ):
   /** The file the first frame shows, and those that open behind that frame. */
   def openPath: Option[Path]     = if startPageFirst then None else openPaths.headOption
   def extraOpenPaths: List[Path] = if startPageFirst then openPaths else openPaths.drop(1)
 
+  def windowHostRequest: WindowHostRequest = WindowHostRequest(windowHost, windowHostNamed)
+
   /** Launches that asked for the window by name, so the terminal is no answer to them. */
   def forcesWindow: Boolean =
-    gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHost != WindowHostChoice.Swing
+    gui || smokeTest || startupProbe || rendererTrial.isDefined || windowHostNamed
 
   /** Runs that quit themselves, so closing their window ends the run outright rather than asking about unsaved work. */
   def endsItself: Boolean = smokeTest || startupProbe || rendererTrial.isDefined
@@ -87,8 +94,6 @@ object LaunchOptions:
   private val StartupProbeFlag = "--startup-probe"
 
   private val RendererTrialPrefix = "--renderer-trial="
-
-  private val WindowHostPrefix = "--window-host="
 
   /** `--open`/`--file` first, then any bare paths, which a file manager passes several of for a multi-file selection.
     */
@@ -151,6 +156,19 @@ object LaunchOptions:
         "Move the saved session aside to a timestamped backup folder, then start without it."
       )
       .orFalse
+
+  private val windowHost: Opts[Option[WindowHostChoice]] =
+    Opts
+      .option[String](
+        "window-host",
+        "Which window system opens the window: sdl3, the default on Linux, or swing, the default elsewhere and the " +
+          "way back when SDL's window misbehaves.",
+        metavar = "swing|sdl3"
+      )
+      .mapValidated(key =>
+        WindowHostChoice.fromKey(key).toValidNel(s"Unknown window host '$key'; expected swing, sdl3.")
+      )
+      .orNone
 
   private val renderer: Opts[Option[RenderBackendSetting]] =
     Opts
@@ -253,7 +271,8 @@ object LaunchOptions:
         renderBenchmark,
         optimizeRenderer,
         thorough,
-        apply
+        apply,
+        windowHost
       ).mapN {
         (
           open,
@@ -271,7 +290,8 @@ object LaunchOptions:
           benchmark,
           optimize,
           thorough,
-          apply
+          apply,
+          host
         ) =>
           LaunchOptions(
             open,
@@ -289,7 +309,9 @@ object LaunchOptions:
             benchmark,
             optimizeRenderer = optimize,
             thorough = thorough,
-            apply = apply
+            apply = apply,
+            windowHost = host.getOrElse(WindowHostChoice.defaultFor(osNameProperty)),
+            windowHostNamed = host.isDefined
           )
       }.mapValidated(options =>
         Validated.condNel(
@@ -308,18 +330,16 @@ object LaunchOptions:
     * opened nothing at all, `--open` with no path started with no file, and a misspelled flag was indistinguishable
     * from a correct one. Issue #1280.
     */
-  def parse(args: List[String]): Either[Help, LaunchOptions] =
+  def parse(args: List[String], osName: String = osNameProperty): Either[Help, LaunchOptions] =
     val (probe, afterProbe) = args.partition(_ == StartupProbeFlag)
-    val (trial, afterTrial) = afterProbe.partition(_.startsWith(RendererTrialPrefix))
-    val (host, rest)        = afterTrial.partition(_.startsWith(WindowHostPrefix))
+    val (trial, rest)       = afterProbe.partition(_.startsWith(RendererTrialPrefix))
     for
       candidate <- hidden(trial, RendererTrialPrefix, "renderer trial mode", Candidate.values.toList)(_.label)
-      window    <- hidden(host, WindowHostPrefix, "window host", WindowHostChoice.values.toList)(_.key)
       options   <- command.parse(rest, sys.env)
     yield options.copy(
       startupProbe = probe.nonEmpty,
       rendererTrial = candidate,
-      windowHost = window.getOrElse(WindowHostChoice.Swing)
+      windowHost = if options.windowHostNamed then options.windowHost else WindowHostChoice.defaultFor(osName)
     )
 
   /** The value of the last of `flags`, which all start with `prefix`, or the help text saying what it could be. */
