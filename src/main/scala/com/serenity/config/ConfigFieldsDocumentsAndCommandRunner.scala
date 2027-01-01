@@ -53,6 +53,18 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.documentConfig.wordGoal,
       (config, value) => config.withWordGoal(value)
     ),
+    field("document.words_today")(enumeratedValues(WordsTodayCount.values, _.configKey))(
+      _.documentConfig.wordsToday,
+      (config, value) => config.withWordsToday(value)
+    ),
+    field("document.day_start")(enumeratedValues(DayStartMode.values, _.configKey))(
+      _.documentConfig.dayStart,
+      (config, value) => config.withDayStart(value)
+    ),
+    field("document.day_start_idle_hours")(int.atLeast(1))(
+      _.documentConfig.dayStartIdleHours,
+      (config, value) => config.withDayStartIdleHours(value)
+    ),
     field("document.comment_author")(string.filtered(_.nonEmpty).orAuto)(
       _.documentConfig.commentAuthor,
       (config, value) => config.withCommentAuthor(value)
@@ -196,6 +208,30 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette.underline.matches",
       "palette_underline_matches"
     )(boolean)(_.surfaceConfig.paletteUnderlineMatches, (config, value) => config.withPaletteUnderlineMatches(value)),
+    field(
+      "ui.palette.section_headings",
+      "palette.section_headings",
+      "palette.section.headings",
+      "palette_section_headings"
+    )(boolean)(_.surfaceConfig.paletteSectionHeadings, (config, value) => config.withPaletteSectionHeadings(value)),
+    field(
+      "ui.palette.inline_completion",
+      "palette.inline_completion",
+      "palette.inline.completion",
+      "palette_inline_completion"
+    )(boolean)(
+      _.surfaceConfig.paletteInlineCompletion,
+      (config, value) => config.withPaletteInlineCompletion(value)
+    ),
+    field(
+      "ui.palette.recent_count",
+      "palette.recent_count",
+      "palette.recent.count",
+      "palette_recent_count"
+    )(int.between(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount))(
+      _.surfaceConfig.paletteRecentCount,
+      (config, value) => config.withPaletteRecentCount(value)
+    ),
     field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",

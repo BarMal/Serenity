@@ -9,6 +9,10 @@ object KeyHintVocabulary:
   private val Move      = "↑↓ move"
   private val Change    = "←→ change"
   private val Separator = " • "
+  private val Complete  = "Tab complete"
+
+  /** `hints` with the key that takes an inline completion into the query. */
+  def completing(hints: String): String = hints + Separator + Complete
 
   def browse(enterAction: String, escapeAction: String, changesOptions: Boolean = false): String =
     (List(Move, s"Enter $enterAction", s"Esc $escapeAction") ++ Option.when(changesOptions)(Change))
