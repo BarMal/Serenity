@@ -84,6 +84,25 @@ private[command] object CommandRunnerSettingsInputItemsUiLayout:
     )
   )
 
+  private[command] def paletteItems(recentCount: Int): List[CommandSurfaceItem.InputItem] = List(
+    CommandSurfaceItem.InputItem(
+      id = "palette-recent-count",
+      label = "Palette Recent Commands",
+      hint = "How many recently run commands an empty palette lists first " +
+        s"(${SurfaceConfig.MinPaletteRecentCount}-${SurfaceConfig.MaxPaletteRecentCount}, 0 for none)",
+      currentValue = recentCount.toString,
+      kind = CommandSurfaceItem.InputKind.Numeric(decimal = false),
+      parse = text =>
+        text.trim.toIntOption
+          .filter(count => count >= SurfaceConfig.MinPaletteRecentCount && count <= SurfaceConfig.MaxPaletteRecentCount)
+          .map(count =>
+            CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteRecentCount(count)))
+          ),
+      category = CommandCategory.Settings,
+      defaultValue = Some(SurfaceConfig.DefaultPaletteRecentCount.toString)
+    )
+  )
+
   private[command] def indentationItems(tabSize: Int): List[CommandSurfaceItem.InputItem] = List(
     CommandSurfaceItem.InputItem(
       id = "tab-size",

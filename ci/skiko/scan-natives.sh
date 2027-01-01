@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks the natives a runner group built (#2028): exactly the expected jars exist, none carries the DNG SDK, and the scan is
+# Checks the natives a runner group built (#2028, #2879): exactly the expected jars of all three runtime families exist,
+# none carries the DNG SDK, and the scan is
 # proved on stock libraries first, so a scanner that has stopped seeing DNG cannot pass a build.
 #
 #   ci/skiko/scan-natives.sh <linux-x64|linux-arm64|macos|windows> <repository dir>
@@ -26,11 +27,16 @@ esac
 
 found=()
 expected=()
-for target in "${targets[@]}"; do
-  name="skiko-awt-runtime-$target"
-  expected+=("$name-$NATIVES_VERSION.jar")
+# Skiko's three runtime families since 0.158.0: the core library (Skia itself), and the ganesh and platform libraries
+# that link against it.
+families=(skiko-awt-runtime skiko-ganesh-awt-runtime skiko-platform-awt-runtime)
+for family in "${families[@]}"; do
+  for target in "${targets[@]}"; do
+    expected+=("$family-$target-$NATIVES_VERSION.jar")
+  done
 done
-while IFS= read -r jar; do found+=("$(basename "$jar")"); done < <(find "$repo" -name "skiko-awt-runtime-*-$NATIVES_VERSION.jar" | sort)
+runtime_jars() { find "$repo" -name "skiko*-awt-runtime-*-$NATIVES_VERSION.jar" | sort; }
+while IFS= read -r jar; do found+=("$(basename "$jar")"); done < <(runtime_jars)
 if [ "$(printf '%s\n' "${found[@]:-}" | sort | tr '\n' ' ')" != "$(printf '%s\n' "${expected[@]}" | sort | tr '\n' ' ')" ]; then
   echo "expected jars: ${expected[*]}" >&2
   echo "found jars:    ${found[*]:-none}" >&2
@@ -53,6 +59,6 @@ echo "::endgroup::"
 
 echo "::group::The libraries built here must have none"
 jars=()
-while IFS= read -r jar; do jars+=("$jar"); done < <(find "$repo" -name "skiko-awt-runtime-*-$NATIVES_VERSION.jar" | sort)
+while IFS= read -r jar; do jars+=("$jar"); done < <(runtime_jars)
 python3 "$root/scripts/check_no_dng.py" "${jars[@]}"
 echo "::endgroup::"
