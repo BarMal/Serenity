@@ -17,18 +17,22 @@ final private[renderer] class PanelCover(
     bleed: PixelRect => PixelRect
 ):
 
-  /** The rows of `rowRects` that a panel `damage` names covered before and does not hide now, in the row or in the
-    * pixels beside it that are kept with it. A panel not painted in the last frame has uncovered nothing.
+  /** The rows of `rowRects` that a panel covered before and does not hide now, in the row or in the pixels beside it
+    * that are kept with it. The panel is one `damage` names, or one that has moved since: a change to the text moves a
+    * panel the caret places, and names only the text. A panel not painted in the last frame has uncovered nothing.
     */
   def uncoveredRows(damage: Damage, rowRects: IndexedSeq[PixelRect]): Set[Int] =
     val uncovered =
       for
-        id    <- Damage.surfaceIds(damage).toList
+        id    <- (Damage.surfaceIds(damage) ++ moved).toList
         stood <- before.get(id).toList
         piece <- hidden(id).fold(List(stood))(PreservedPixels.outside(stood, _))
       yield piece
     if uncovered.isEmpty then Set.empty
     else rowRects.indices.filter(row => uncovered.exists(bleed(rowRects(row)).intersects)).toSet
+
+  private def moved: Set[SurfaceId] =
+    before.collect { case (id, stood) if painted.get(id).exists(_ != stood) => id }.toSet
 
   /** `damage`, naming too each panel painted again because a row it makes dirty (`dirtyBands`) lies under it. What that
     * panel does not hide is then repainted with it: its corners would otherwise be composited a second time over what
