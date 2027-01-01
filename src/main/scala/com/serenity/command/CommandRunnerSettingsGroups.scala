@@ -2,7 +2,7 @@ package com.serenity.command
 
 import com.serenity.config.{AppMode, StatusSegment}
 import com.serenity.frontend.FrontendCapabilities
-import com.serenity.state.models.Shell
+import com.serenity.state.models.{BufferKind, Shell}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.presets.UiPreset
 
@@ -44,6 +44,11 @@ object CommandRunnerSettingsGroups:
     val showAllSettingsRegardlessOfMode = optionSelections.getOrElse("settings-show-all", 1) == 0
     val showProseSettings               = showAllSettingsRegardlessOfMode || appMode == AppMode.Prose
     val showCodeSettings                = showAllSettingsRegardlessOfMode || appMode == AppMode.Code
+    // A document is drawn in the font its kind calls for whatever the workspace's mode (`Buffer.typographyRole`), so
+    // its typography is offered too; plain text, which could be either, follows the mode, as prose commands do.
+    val document            = context.editingContext.flatMap(_.buffer)
+    val showProseTypography = showProseSettings || document.exists(isProseDocument)
+    val showCodeTypography  = showCodeSettings || document.exists(isCodeDocument)
     val onFrontend = SettingsFrontendFilter(Shell.of(capabilities), showAllSettingsRegardlessOfMode)
     val guiOnly    = FrontendSupport.GuiOnly
     def input(ids: String*): List[CommandSurfaceItem.InputItem] =
@@ -260,12 +265,12 @@ object CommandRunnerSettingsGroups:
         guiOnly,
         List(
           Some(CommandRunnerSettingsFontSizes.group(inputItems, context)),
-          Option.when(showProseSettings)(proseFontGroup),
-          Option.when(showCodeSettings)(codeFontGroup),
+          Option.when(showProseTypography)(proseFontGroup),
+          Option.when(showCodeTypography)(codeFontGroup),
           Some(uiFontGroup),
           Some(textScaleGroup)
         ).flatten
-      ) ++ Option.when(showProseSettings && richTextGroup.children.nonEmpty)(richTextGroup)
+      ) ++ Option.when(showProseTypography && richTextGroup.children.nonEmpty)(richTextGroup)
     )
     val headingsGroup =
       CommandRunnerSettingsHeadingItems.group(optionSelections, inputItems, fontFamilies, onFrontend)
@@ -287,3 +292,13 @@ object CommandRunnerSettingsGroups:
     ) ++
       List(headingsGroup, lookGroup, languageToolsGroup, keysGroup)
     CommandRunnerSettingsGenerated.addedTo(groups, optionSelections, inputItems, onFrontend)
+
+  private def isProseDocument(kind: BufferKind): Boolean =
+    kind match
+      case BufferKind.Markdown | BufferKind.RichText => true
+      case BufferKind.PlainText | BufferKind.Code(_) => false
+
+  private def isCodeDocument(kind: BufferKind): Boolean =
+    kind match
+      case BufferKind.Code(_)                                            => true
+      case BufferKind.PlainText | BufferKind.Markdown | BufferKind.RichText => false
