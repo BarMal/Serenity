@@ -235,9 +235,10 @@ if [ -s "$linux_mem_log" ]; then
       }
       if (samples > 1) {
         ticks = $9 - prevTicks
-        printf "%d\t%s\t%d\t%d\t%.1f\t%.1f\t%s\t%d\n", $6 - prevFaults, $1, $7 - prevIn, $8 - prevOut, pct($10 - prevSteal, ticks), pct($11 - prevWait, ticks), $3, jvmFaults > intervals
+        reads = (NF < 15 || $15 == "-") ? "-" : (($12 == prevPid && prevReads != "-") ? $15 - prevReads : $15)
+        printf "%d\t%s\t%d\t%d\t%.1f\t%.1f\t%s\t%d\t%s\n", $6 - prevFaults, $1, $7 - prevIn, $8 - prevOut, pct($10 - prevSteal, ticks), pct($11 - prevWait, ticks), $3, jvmFaults, reads > intervals
       }
-      prevFaults = $6; prevIn = $7; prevOut = $8; prevTicks = $9; prevSteal = $10; prevWait = $11; prevJvm = $13; prevPid = $12
+      prevFaults = $6; prevIn = $7; prevOut = $8; prevTicks = $9; prevSteal = $10; prevWait = $11; prevJvm = $13; prevPid = $12; prevReads = (NF < 15) ? "-" : $15
       lastEpoch = $2; lastFaults = $6; lastIn = $7; lastOut = $8; lastTicks = $9; lastSteal = $10; lastWait = $11
     }
     END {
@@ -251,12 +252,50 @@ if [ -s "$linux_mem_log" ]; then
   ' "$linux_mem_log"
   if [ -s "$intervals" ]; then
     echo
-    echo "| Interval ending | Major faults | Swap-ins | Swap-outs | Steal % | iowait % | MemAvailable MB | JVM major faults |"
-    echo "|---|---:|---:|---:|---:|---:|---:|---:|"
+    echo "| Interval ending | Major faults | Swap-ins | Swap-outs | Steal % | iowait % | MemAvailable MB | JVM major faults | JVM disk reads MB |"
+    echo "|---|---:|---:|---:|---:|---:|---:|---:|---:|"
     sort -t "$tab" -k1,1nr "$intervals" | head -n 5 |
-      awk -F '\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $2, $1, $3, $4, $5, $6, $7, $8 }'
+      awk -F '\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", $2, $1, $3, $4, $5, $6, $7, $8, $9 }'
   fi
   rm -f "$intervals"
+
+  # Snapshots of the files the JVM maps. A file's resident size grows when its pages are brought in: from the page cache
+  # (a minor fault) or from the disk (a major fault), so it is read beside the intervals above. Only snapshots of the
+  # same JVM are compared; growth under 64 KB is left out.
+  maps_log="$dir/linux-maps.log"
+  if [ -s "$maps_log" ]; then
+    growth="$(mktemp)"
+    awk -F '\t' '
+      function close_snapshot(   path, grew) {
+        if (prevStamp != "" && pid == prevPid)
+          for (path in cur) {
+            grew = cur[path] - ((path in prev) ? prev[path] : 0)
+            if (grew > best[path]) { best[path] = grew; from[path] = prevStamp; to[path] = stamp }
+          }
+        delete prev
+        for (path in cur) prev[path] = cur[path]
+        delete cur
+        prevStamp = stamp; prevPid = pid
+      }
+      NF >= 4 {
+        if ($1 != stamp && stamp != "") close_snapshot()
+        stamp = $1; pid = $2; cur[$4] = $3
+      }
+      END {
+        if (stamp != "") close_snapshot()
+        for (path in best) if (best[path] >= 64) printf "%.1f\t%s\t%s\t%s\n", best[path] / 1024, path, from[path], to[path]
+      }
+    ' "$maps_log" | sort -t "$tab" -k1,1nr > "$growth"
+    if [ -s "$growth" ]; then
+      echo
+      echo "Mapped files whose resident size grew most between two snapshots (pages brought in, from the disk when the same interval shows major faults):"
+      echo
+      echo "| File | Grew MB | From | To |"
+      echo "|---|---:|---|---|"
+      head -n 10 "$growth" | awk -F '\t' '{ printf "| %s | %s | %s | %s |\n", $2, $1, $3, $4 }'
+    fi
+    rm -f "$growth"
+  fi
 fi
 
 exit 0
