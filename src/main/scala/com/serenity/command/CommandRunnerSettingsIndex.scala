@@ -75,7 +75,7 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
   private def matchingSettingLeaves(term: String, anyGroupMatches: Boolean): List[CommandSurfaceItem.SettingSearchItem] =
     val terms = term.split(" ").filter(_.nonEmpty).toList
     val ranked = searchableLeaves
-      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> choiceRank(leaf, _)))
+      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> choiceRank(leaf, term, _)))
     val better = ranked.filter(_._2 < CommandRunnerSearch.LastResortRank)
     (if better.nonEmpty || anyGroupMatches then better else ranked)
       .sortBy { case (item, rank) => (rank, item.breadcrumb, item.targetItemId) }
@@ -157,8 +157,9 @@ object CommandRunnerSettingsIndex:
   // A picker's choice (a font family, a buffer language) is one of its row's values: found by its exact name, as
   // "markdown" finds Buffer Language > Markdown, and otherwise only when nothing else is, so "Unifont" never crowds the
   // font settings out of a search for "font".
-  private def choiceRank(leaf: SettingLeaf, rank: Int): Int =
-    if leaf.isPickerChoice && rank > 1 then CommandRunnerSearch.LastResortRank else rank
+  private def choiceRank(leaf: SettingLeaf, term: String, rank: Int): Int =
+    val exact = leaf.haystack.label == term || leaf.haystack.id == term
+    if leaf.isPickerChoice && !exact then CommandRunnerSearch.LastResortRank else rank
 
   // issue #1060: a family-of-CommandItems picker (e.g. `code-font`, `rich-text-font-family`) is an inline value
   // editor embedded in its parent settings row, not an independent navigable settings section -- it has no children

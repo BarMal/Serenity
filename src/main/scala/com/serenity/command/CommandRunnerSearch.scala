@@ -84,9 +84,9 @@ private[command] object CommandRunnerSearch:
     // Whole words only: an id's namespace ("keymap-...") would otherwise answer for "key".
     def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.idWords.contains)
     if haystack.label == term then Some(0)
-    else if haystack.id == term then Some(1)
-    else if haystack.label.startsWith(term) then Some(2)
-    else if allMatch(haystack.label) then Some(if haystack.isGenerated then 4 else 3)
+    else if haystack.label.startsWith(term) then Some(1)
+    else if allMatch(haystack.label) then Some(if haystack.isGenerated then 3 else 2)
+    else if haystack.id == term then Some(4)
     else if idHasEveryWord then Some(5)
     else if haystack.isGenerated then Option.when(allMatch(haystack.labelAndHint) || narrowedByPath)(LastResortRank)
     else if narrowedByPath then Some(6)
