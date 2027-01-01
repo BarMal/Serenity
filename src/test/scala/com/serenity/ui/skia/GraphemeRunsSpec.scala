@@ -184,7 +184,8 @@ final class GraphemeRunsSpec extends AnyFlatSpec with Matchers:
   private def routedTexts: Vector[(String, Font, String, ClusterStretch)] =
     for
       (name, font) <- baseFonts
-      routed = new SkiaShapedTextCache()
+      // `TextLine` does not put emoji in the bundled face first, as the application does (PanelEmojiSpec).
+      routed = new SkiaShapedTextCache(fallbacks = FallbackFonts.system)
       text <- samples(150) ++ Words.map(_._2)
       stretch <- Vector(routed.stretchOf(text, ShapingFont(font, ligatures = true))).collect {
         case c: ClusterStretch => c

@@ -60,9 +60,11 @@ private[skia] object GraphemeRuns:
         val shown                      = text.substring(from, until).codePoints().toArray
         def draws(font: Font): Boolean = shown.forall(font.getTypeface.getUTF32Glyph(_) != 0)
         val isTab                      = text.charAt(from) == '\t'
+        val emoji = Option.when(fallbacks.bundledEmojiFirst)(BundledEmoji.fontFor(base, text, from, until)).flatten
         val chosen =
           // As in FallbackRuns: a tab keeps the base font's advance (#3123).
           if isTab then Some(base)
+          else if emoji.isDefined then emoji
           else if FallbackRuns.staysInRun(text.charAt(from)) && draws(current) then Some(current)
           else if draws(base) then Some(base)
           else last.filter(draws).orElse(shown.iterator.flatMap(fallbacks.fontFor(base, _)).find(draws))
@@ -72,8 +74,10 @@ private[skia] object GraphemeRuns:
             val grown = runs.lastOption match
               case Some((_, previous)) if previous eq font => runs.dropRight(1) :+ ((until, font))
               case _                                       => runs :+ ((until, font))
-            val remembered = if isTab then None else if font eq base then last else Some(font)
-            walk(index + 1, font, remembered, grown)
+            val remembered =
+              if isTab then None else if (font eq base) || emoji.isDefined then last else Some(font)
+            // The emoji face sets a space as wide as an emoji, so a space after one is not left in it.
+            walk(index + 1, if emoji.isDefined then base else font, remembered, grown)
     walk(0, base, None, Vector.empty)
 
   /** Characters several scripts share go with the script before them, or after them at the start of the text. */
