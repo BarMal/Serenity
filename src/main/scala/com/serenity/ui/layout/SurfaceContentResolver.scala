@@ -79,6 +79,8 @@ final case class OverlayRow(
     leadingPadding: Int = 0,
     segmentHighlightRadiusPx: Int = 0,
     segmentInsetPx: Double = 0.0,
+    // In a surface framed by the pixel, what is on the right of a split row ends at its edge, to the pixel.
+    endsByPixel: Boolean = false,
     preedit: Option[ShownPreedit] = None
 )
 

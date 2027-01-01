@@ -2,7 +2,9 @@ package com.serenity.state.manager
 
 import cats.effect.IO
 import cats.syntax.all.*
-import com.serenity.command.{CommandRegistry, scope}
+import com.serenity.command.CommandRegistry
+import com.serenity.command.menu.{EditorMenu, MenuTitle}
+import com.serenity.config.HotkeyOverrides
 import com.serenity.keystroke.events.*
 import com.serenity.state.components.ContextMenuChoice
 import com.serenity.state.models.*
@@ -34,7 +36,12 @@ final private[manager] class EditorContextMenuHitTesting(port: EditorContextMenu
     resolveMouseTarget(click, state).flatMap { target =>
       target
         .traverse((_, buffer, clicked) => spellingItems(state, buffer, clicked))
-        .flatMap(spelling => commit(EditorContextMenuHitTesting.open(target, spelling.getOrElse(Nil))))
+        .flatMap(spelling =>
+          commit(
+            EditorContextMenuHitTesting
+              .open(target, spelling.getOrElse(Nil), Some(ScreenPosition(click.col, click.row)))
+          )
+        )
     }
 
   def handleContextMenuMouseHover(event: MouseInputEvent, state: AppState): IO[Boolean] =
@@ -47,52 +54,34 @@ private[manager] object EditorContextMenuHitTesting:
 
   private val ContextMenuSurfaceId = ContextMenuChain.RootId
 
-  private val EditorContextMenuGroups: List[List[String]] =
-    List(
-      List("copy", "cut", "paste", "select-all"),
-      List("save", "save-as"),
-      List("find", "replace"),
-      List("bold", "italic", "underline"),
-      List("heading-1", "heading-2", "heading-3", "paragraph-body"),
-      List("align-left", "align-center", "align-right", "align-justify"),
-      List("goto-line", "toggle-bookmark", "next-bookmark", "previous-bookmark"),
-      List("add-document-comment", "delete-document-comment", "next-document-comment", "previous-document-comment"),
-      List("navigate-back", "navigate-forward", "next-document-symbol", "previous-document-symbol"),
-      List("markdown-preview", "toggle-outline-panel")
-    )
-
-  /** Opens the menu below a resolved editor target; a secondary click on no editor target only dismisses a menu that is
-    * already open.
+  /** Opens the menu on a resolved editor target, with its corner at `pointer` or else below the target; a secondary
+    * click on no editor target only dismisses a menu that is already open.
     */
   def open(
     target: Option[(PaneId, Buffer, CursorPosition)],
-    spelling: List[ContextMenuItem] = Nil
+    spelling: List[ContextMenuItem] = Nil,
+    pointer: Option[ScreenPosition] = None
   ): Transition[Unit] =
     target match
-      case Some((paneId, _, clickedCursor)) =>
-        Transition
-          .inspect(_.editingContext)
-          .flatMap(editing => openMenu(paneId, clickedCursor, editing, spelling))
+      case Some((paneId, buffer, clicked)) =>
+        Transition.modify { state =>
+          editorContextMenu(Focus.EditorPane(paneId), EditorMenu.Site(state, buffer, clicked), spelling).fold(state) {
+            menu => pointer.fold(withMenu(state, menu, clicked))(withMenuAtPointer(state, menu, _))
+          }
+        }
       case None =>
         dismissIfOpen
 
-  private def openMenu(
-    paneId: PaneId,
-    clickedCursor: CursorPosition,
-    editing: EditingContext,
-    spelling: List[ContextMenuItem]
-  ): Transition[Unit] =
-    editorContextMenu(Focus.EditorPane(paneId), editing, spelling).fold(Transition.unit) { menu =>
-      Transition.modify(withMenu(_, menu, clickedCursor))
-    }
-
   /** `state` with `menu` open just below `at`, replacing any menu already open. */
   def withMenu(state: AppState, menu: ContextMenu, at: CursorPosition): AppState =
-    val surface = UiSurface(
-      id = ContextMenuSurfaceId,
-      content = SurfaceContent.ContextMenu(menu),
-      presentation = SurfacePresentation.Floating(Some(at), SurfacePlacement.BelowCursor)
-    )
+    shown(state, menu, SurfacePresentation.Floating(Some(at), SurfacePlacement.BelowCursor))
+
+  /** `state` with `menu` open with its corner at `pointer`, replacing any menu already open. */
+  def withMenuAtPointer(state: AppState, menu: ContextMenu, pointer: ScreenPosition): AppState =
+    shown(state, menu, SurfacePresentation.Floating(None, SurfacePlacement.AtPointer(pointer.x, pointer.y)))
+
+  private def shown(state: AppState, menu: ContextMenu, presentation: SurfacePresentation): AppState =
+    val surface = UiSurface(ContextMenuSurfaceId, SurfaceContent.ContextMenu(menu), presentation)
     state
       .copy(runtime =
         state.runtime.copy(uiSurfaces = state.runtime.uiSurfaces.filterNot(isContextMenuSurface) :+ surface)
@@ -107,6 +96,18 @@ private[manager] object EditorContextMenuHitTesting:
         Transition.pure(false)
 
   def click(click: MouseClick, state: AppState): Transition[Boolean] =
+    scrolledBy(click, state).fold(clickOnItem(click, state))(Transition.modify(_).as(true))
+
+  /** What scrolls the menu, where `click` is on a row that says there is more. */
+  private def scrolledBy(click: MouseClick, state: AppState): Option[AppState => AppState] =
+    contextMenuHitAt(click, state).flatMap { (_, menu, hit, depth) =>
+      ContextMenuSurfaceComposition.scrollsTo(hit).map { next =>
+        val step = if next < menu.centre then -1 else 1
+        ContextMenuChain.scrolledTo(_, depth, ContextMenuChoice.nearestEnabled(menu, next, step))
+      }
+    }
+
+  private def clickOnItem(click: MouseClick, state: AppState): Transition[Boolean] =
     contextMenuSelectionAt(click, state) match
       case Some((_, menu, index, depth)) =>
         menu.items.lift(index) match
@@ -194,20 +195,18 @@ private[manager] object EditorContextMenuHitTesting:
 
   private def editorContextMenu(
     targetFocus: Focus,
-    editing: EditingContext,
+    site: EditorMenu.Site,
     spelling: List[ContextMenuItem]
   ): Option[ContextMenu] =
-    val registry = CommandRegistry.withToggleUI
-    val groups = EditorContextMenuGroups.map(_.flatMap { name =>
-      registry
-        .findCommand(name)
-        .filter(_.scope.admits(editing))
-        .map(command => ContextMenuItem.running(command.name, command.label, command))
-    })
-    val offered = (spelling :: groups).filter(_.nonEmpty) match
-      case first :: later => first ++ later.flatMap(startingGroup)
-      case Nil            => Nil
-    Option.when(offered.nonEmpty)(ContextMenu("editor", targetFocus, offered))
+    val contents = site.app.persisted.config.surfaceConfig.contextMenuContents
+    val editing = MenuBarCatalog.contextItems(
+      EditorMenu.items(site, contents, CommandRegistry.withToggleUI, HotkeyOverrides.runningOs)
+    )
+    val offered = if spelling.isEmpty then editing else spelling ++ startingGroup(editing)
+    Option.when(offered.nonEmpty) {
+      val menu = ContextMenu(MenuTitle.Editor.text, targetFocus, offered, clicked = Some(site.clicked))
+      menu.withSelectedIndex(ContextMenuChoice.nearestEnabled(menu, 0, 1))
+    }
 
   private def startingGroup(items: List[ContextMenuItem]): List[ContextMenuItem] =
     items.zipWithIndex.map((item, index) => if index == 0 then item.copy(startsGroup = true) else item)

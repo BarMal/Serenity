@@ -219,6 +219,7 @@ object LayoutEngine:
       PinnedSurfaceLayout.calculate(state, textRect) ++
       OverlayStackLayout.calculateTopEdgeOverlays(state, viewportSize) ++
       OverlayStackLayout.calculateUnderTitleOverlays(state, viewportSize, frame) ++
+      OverlayStackLayout.calculateAtPointerOverlays(state, viewportSize) ++
       NoticeStripLayout.placed(state, viewportSize, frame).toList
     val submenus = OverlayStackLayout.calculateBesideRowOverlays(
       state,

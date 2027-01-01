@@ -129,7 +129,11 @@ final private[manager] class StateManagerEventPipeline(
       spellingItems = (state, buffer, at) =>
         SpellChecker
           .misspellingAt(state, buffer, at)
-          .traverse(found => operations.spellingSuggestions(found.word).map(SpellingMenu.items(found, _)))
+          .traverse(found =>
+            operations
+              .spellingSuggestions(found.word)
+              .map(SpellingMenu.items(found, _, state.persisted.config.surfaceConfig.contextMenuContents))
+          )
           .map(_.getOrElse(Nil))
     )
   )

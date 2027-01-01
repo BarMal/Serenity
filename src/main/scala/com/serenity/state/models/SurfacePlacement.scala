@@ -30,6 +30,11 @@ enum SurfacePlacement:
     */
   case UnderTitle(column: Int)
 
+  /** With its top left corner at a cell of the window, where the pointer was; turned to the other side of it, or moved,
+    * where it would leave the window.
+    */
+  case AtPointer(column: Int, row: Int)
+
   /** A submenu beside the row `row` of the menu it opened from, the one before it in the chain of open menus: to that
     * menu's right, or to its left where the window ends first.
     */

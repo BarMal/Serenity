@@ -29,13 +29,17 @@ final private[serenity] case class MenuBarCatalog(spec: MenuSpec, registry: Comm
   def dropdown(app: AppState, title: Int, focus: Focus, canUndo: Boolean, canRedo: Boolean): Option[ContextMenu] =
     resolved(app).lift(title).map { menu =>
       val keys  = MenuAccelerators.of(app.persisted.config.inputConfig.hotkeyConfig)
-      val items = MenuBarItems.of(menu, app, registry, canUndo, canRedo, keys, osName).zipWithIndex.map(contextItem)
+      val items = MenuBarCatalog.contextItems(MenuBarItems.of(menu, app, registry, canUndo, canRedo, keys, osName))
       val shown = ContextMenu(menu.title.text, focus, items)
       shown.copy(selectedIndex = ContextMenuChoice.nearestEnabled(shown, 0, 1))
     }
 
   private def resolved(app: AppState): List[ResolvedMenu] =
     MenuModel.resolve(spec, registry, app.editingContext.mode, app.editingContext.shell)
+
+private[serenity] object MenuBarCatalog:
+
+  def contextItems(items: List[MenuBarItem]): List[ContextMenuItem] = items.zipWithIndex.map(contextItem)
 
   private def contextItem(item: MenuBarItem, index: Int): ContextMenuItem =
     val (id, action) = item.action match
@@ -48,10 +52,8 @@ final private[serenity] case class MenuBarCatalog(spec: MenuSpec, registry: Comm
         s"recent-folder-$index" -> ContextMenuAction.Run(FileFinderCommands.openFolder(path))
       case MenuBarItem.Action.Nothing => s"note-$index" -> ContextMenuAction.Inert
       case MenuBarItem.Action.Open(items) =>
-        s"submenu-$index" -> ContextMenuAction.Open(items.zipWithIndex.map(contextItem))
+        s"submenu-$index" -> ContextMenuAction.Open(contextItems(items))
     ContextMenuItem(id, item.label, action, item.startsGroup, item.accelerator, item.enabled, item.checked)
-
-private[serenity] object MenuBarCatalog:
 
   lazy val forThisOs: MenuBarCatalog =
     val osName = HotkeyOverrides.runningOs

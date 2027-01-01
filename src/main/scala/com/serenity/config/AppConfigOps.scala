@@ -126,6 +126,9 @@ object AppConfigOps:
     def withNoticeAccentBar(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeAccentBar = enabled))
 
+    def withContextMenuContents(contents: ContextMenuContents): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuContents = contents))
+
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
 
