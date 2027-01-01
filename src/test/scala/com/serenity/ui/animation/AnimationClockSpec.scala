@@ -44,7 +44,7 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
       rig = Rig(delay, shown, failures)
       result <- AnimationClock
         .resource(
-          at60,
+          IO.pure(at60),
           pose => sink(rig, pose) >> shown.update(_ :+ pose),
           error => failures.update(_ :+ error),
           delay
@@ -156,7 +156,7 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
       calls <- SignallingRef.of[IO, Vector[Option[AnimationPose]]](Vector.empty)
       result <- AnimationClock
         .resource(
-          at60,
+          IO.pure(at60),
           pose => calls.update(_ :+ pose) >> IO.whenA(pose.contains(hidden))(gate.get),
           _ => IO.unit,
           delay
@@ -200,7 +200,7 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
       delay <- ManualDelayClock.create
       shown <- SignallingRef.of[IO, Vector[Option[AnimationPose]]](Vector.empty)
       _ <- AnimationClock
-        .resource(at60, pose => shown.update(_ :+ pose), _ => IO.unit, delay)
+        .resource(IO.pure(at60), pose => shown.update(_ :+ pose), _ => IO.unit, delay)
         .use(clock => clock.start(opening) >> shown.waitUntil(_.nonEmpty))
       after <- shown.get
     yield after).timeout(30.seconds).unsafeRunSync()
@@ -234,7 +234,7 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
   it should "leave nothing waiting on time once a transition has ended, nor before one starts" in {
     def parked(program: AnimationClock => IO[Unit]): (Boolean, Boolean) =
       val run = AnimationClock
-        .resource(at60, _ => IO.unit, _ => IO.unit, DelayClock.real)
+        .resource(IO.pure(at60), _ => IO.unit, _ => IO.unit, DelayClock.real)
         .use(clock => program(clock) >> IO.never)
       (for
         control  <- TestControl.execute(run)
@@ -245,4 +245,76 @@ class AnimationClockSpec extends AnyFlatSpec with Matchers:
 
     parked(_ => IO.unit) shouldBe ((true, true))
     parked(clock => clock.start(opening) >> clock.awaitIdle) shouldBe ((true, true))
+  }
+
+  "A command sent just as a frame falls due" should "never be lost, however often the two coincide" in {
+    val rounds = withClock() { (rig, clock) =>
+      (1 to 300).toList.foldLeft(IO.pure(0)) { (done, _) =>
+        done.flatMap { completed =>
+          for
+            base <- rig.shown.get.map(_.size)
+            _    <- clock.start(opening)
+            _    <- rig.shownCount(base + 1)
+            _    <- IO.both(rig.advanceFrames(1), clock.cancel)
+            _    <- clock.awaitIdle.timeout(5.seconds)
+          yield completed + 1
+        }
+      }
+    }
+    rounds shouldBe 300
+  }
+
+  "Retargeting while nothing plays" should "start from the pose it is given, at rest by default, not the last one shown" in {
+    val closing = Transition(AnimationPose.Rest, hidden, 0.millis)
+    val shown = withClock() { (rig, clock) =>
+      for
+        _    <- clock.start(closing)
+        _    <- clock.awaitIdle.timeout(10.seconds)
+        base <- rig.shown.get.map(_.size)
+        _    <- clock.retarget(hidden, 120.millis)
+        _    <- rig.shownCount(base + 1)
+        _    <- clock.cancel >> clock.awaitIdle.timeout(10.seconds)
+        mark <- rig.shown.get.map(_.size)
+        handed = AnimationPose(4f, 0f, 1f, 0.5f)
+        _     <- clock.retarget(hidden, 120.millis, whenIdle = handed)
+        _     <- rig.shownCount(mark + 1)
+        after <- rig.shown.get
+      yield (after(base), after(mark))
+    }
+    shown shouldBe ((Some(AnimationPose.Rest), Some(AnimationPose(4f, 0f, 1f, 0.5f))))
+  }
+
+  "The refresh rate" should "be read as each transition starts, so a window moved to a faster screen ticks faster" in {
+    val at144 = RefreshRate(144.0, assumed = false)
+    val fast  = AnimationSchedule.frameInterval(at144)
+    val counts = (for
+      delay   <- ManualDelayClock.create
+      refresh <- Ref.of[IO, RefreshRate](at60)
+      shown   <- SignallingRef.of[IO, Vector[Option[AnimationPose]]](Vector.empty)
+      result <- AnimationClock.resource(refresh.get, pose => shown.update(_ :+ pose), _ => IO.unit, delay).use {
+        clock =>
+          def playOut(step: FiniteDuration): IO[Int] =
+            for
+              base <- shown.get.map(_.size)
+              _    <- clock.start(opening)
+              _    <- shown.waitUntil(_.size > base)
+              // One frame at a time, each advance waiting for the pose it is due, so no tick is skipped.
+              _ <- (1 to 40).toList.foldLeft(IO.unit)((done, _) =>
+                done >> shown.get.flatMap(now =>
+                  IO.unlessA(now.lastOption.contains(None))(
+                    delay.advance(step) >> shown.waitUntil(_.size > now.size).timeout(10.seconds)
+                  )
+                )
+              )
+              _    <- clock.awaitIdle.timeout(10.seconds)
+              size <- shown.get.map(_.size)
+            yield size - base
+          for
+            slow  <- playOut(interval)
+            _     <- refresh.set(at144)
+            quick <- playOut(fast)
+          yield (slow, quick)
+      }
+    yield result).timeout(30.seconds).unsafeRunSync()
+    counts shouldBe ((13 + 1, 29 + 1))
   }

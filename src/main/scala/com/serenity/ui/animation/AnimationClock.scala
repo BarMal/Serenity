@@ -4,6 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.std.Queue
 import cats.effect.{IO, Ref, Resource}
+import cats.syntax.all.*
 import com.serenity.state.effects.DelayClock
 import com.serenity.ui.display.RefreshRate
 import fs2.concurrent.SignallingRef
@@ -28,9 +29,16 @@ final class AnimationClock private (
   /** Plays `transition` from its first pose, taking over from any transition playing. */
   def start(transition: Transition): IO[Unit] = send(Command.Play(transition))
 
-  /** Plays from the pose on screen to `to`: how a panel opening turns round to close without a jump. */
-  def retarget(to: AnimationPose, duration: FiniteDuration, easing: Easing = Easing.EaseOutCubic): IO[Unit] =
-    send(Command.Retarget(to, duration, easing))
+  /** Plays from the pose on screen to `to`: how a panel opening turns round to close without a jump. With nothing
+    * playing, the panel is at rest, so it plays from `whenIdle`.
+    */
+  def retarget(
+    to: AnimationPose,
+    duration: FiniteDuration,
+    easing: Easing = Easing.EaseOutCubic,
+    whenIdle: AnimationPose = AnimationPose.Rest
+  ): IO[Unit] =
+    send(Command.Retarget(to, duration, easing, whenIdle))
 
   /** Ends the transition playing, if any, where it is. */
   def cancel: IO[Unit] = send(Command.Stop)
@@ -45,31 +53,32 @@ object AnimationClock:
 
   private enum Command:
     case Play(transition: Transition)
-    case Retarget(to: AnimationPose, duration: FiniteDuration, easing: Easing)
+    case Retarget(to: AnimationPose, duration: FiniteDuration, easing: Easing, whenIdle: AnimationPose)
     case Stop
 
   /** Commands sent but not yet taken, and whether a transition is between its first pose and its shown end. */
   final private case class State(queued: Int, active: Boolean)
 
-  final private case class Playing(transition: Transition, startedAt: FiniteDuration)
+  final private case class Playing(transition: Transition, startedAt: FiniteDuration, interval: FiniteDuration)
 
-  /** A clock ticking at `refresh`'s frame rate into `sink`, reporting a failing sink to `onFailure`. */
+  /** A clock ticking into `sink` at the frame rate `refresh` gives as each transition starts, reporting a failing sink
+    * to `onFailure`.
+    */
   def resource(
-    refresh: RefreshRate,
+    refresh: IO[RefreshRate],
     sink: Option[AnimationPose] => IO[Unit],
     onFailure: Throwable => IO[Unit],
     clock: DelayClock = DelayClock.real
   ): Resource[IO, AnimationClock] =
-    val interval = AnimationSchedule.frameInterval(refresh)
     for
       commands <- Resource.eval(Queue.unbounded[IO, Command])
       state    <- Resource.eval(SignallingRef.of[IO, State](State(0, active = false)))
       onScreen <- Resource.eval(Ref.of[IO, Option[AnimationPose]](None))
-      _        <- Driver(interval, sink, onFailure, clock, commands, state, onScreen).idle.background
+      _        <- Driver(refresh, sink, onFailure, clock, commands, state, onScreen).idle.background
     yield new AnimationClock(commands, state, onScreen)
 
   final private class Driver(
-      interval: FiniteDuration,
+      refresh: IO[RefreshRate],
       sink: Option[AnimationPose] => IO[Unit],
       onFailure: Throwable => IO[Unit],
       clock: DelayClock,
@@ -81,19 +90,24 @@ object AnimationClock:
     private def taken(command: Command): IO[Unit] =
       state.update(current => State(current.queued - 1, active = current.active || command != Command.Stop))
 
-    private def begin(command: Command, shown: Option[AnimationPose]): IO[Option[Playing]] =
-      clock.now.map { now =>
-        command match
-          case Command.Play(transition) => Some(Playing(transition, now))
-          case Command.Retarget(to, duration, easing) =>
-            Some(Playing(Transition(shown.getOrElse(to), to, duration, easing), now))
-          case Command.Stop => None
+    /** The transition `command` starts: from `playingPose`, the pose on screen, when one plays. */
+    private def begin(command: Command, playingPose: Option[AnimationPose]): IO[Option[Playing]] =
+      (clock.now, refresh).flatMapN { (now, rate) =>
+        val interval = AnimationSchedule.frameInterval(rate)
+        IO.pure(command match
+          case Command.Play(transition) => Some(Playing(transition, now, interval))
+          case Command.Retarget(to, duration, easing, whenIdle) =>
+            Some(Playing(Transition(playingPose.getOrElse(whenIdle), to, duration, easing), now, interval))
+          case Command.Stop => None)
       }
 
     def idle: IO[Nothing] =
-      commands.take.flatMap { command =>
-        taken(command) >> onScreen.get.flatMap(begin(command, _)).flatMap(_.fold(IO.unit)(span))
-      } >> idle
+      commands.take.flatMap(command => taken(command) >> begin(command, None).flatMap(_.fold(IO.unit)(span))) >> idle
+
+    /** The next command, once one is sent: `send` counts it before offering it, so the take waits at most for the
+      * offer.
+      */
+    private def nextCommand: IO[Command] = commands.take.flatTap(taken)
 
     /** Plays from `first` through any transitions that take over, then shows the end once. */
     private def span(first: Playing): IO[Unit] =
@@ -104,6 +118,7 @@ object AnimationClock:
 
       def play(playing: Playing): IO[Unit] =
         val duration = playing.transition.duration
+        val interval = playing.interval
         val last     = AnimationSchedule.lastTick(interval, duration)
         for
           now <- clock.now
@@ -111,11 +126,14 @@ object AnimationClock:
           _ <- show(playing.transition.poseAt(AnimationSchedule.timeOf(tick, interval, duration)))
           _ <- IO.whenA(tick < last) {
             val due = playing.startedAt + AnimationSchedule.timeOf(tick + 1, interval, duration)
-            IO.race(commands.take, clock.sleepUntil(due)).flatMap {
-              case Right(_) => play(playing)
-              case Left(command) =>
-                taken(command) >> onScreen.get.flatMap(begin(command, _)).flatMap(_.fold(IO.unit)(play))
-            }
+            // Only the wait races the frame: a command taken by the losing side of a race would be lost.
+            IO.race(state.waitUntil(_.queued > 0), clock.sleepUntil(due)) >>
+              state.get
+                .map(_.queued > 0)
+                .ifM(
+                  (nextCommand, onScreen.get).flatMapN(begin).flatMap(_.fold(IO.unit)(play)),
+                  play(playing)
+                )
           }
         yield ()
 
