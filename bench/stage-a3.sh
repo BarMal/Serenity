@@ -13,6 +13,10 @@
 #
 # SDL3_LIB_DIR names the directory holding libSDL3.so.0. BENCH_JAVA is as in bench-laptop.sh. Needs wtype, xdotool, wmctrl
 # and python3, a Wayland session with XWayland, and Hyprland or sway to ask which window has the focus.
+#
+# The SDL3 arm types into its own prose with its own code font unless SDL3_DOCUMENT names a file to type into and
+# SDL3_FONT a code font as FAMILY:SIZE, for typing what an in-app run typed into. SDL3_STARTUP_WARMUP=off leaves out
+# the app's startup warm-up it runs before the first key, for comparison with runs made before it.
 
 set -euo pipefail
 
@@ -63,9 +67,14 @@ sdl_ended() { ! app_alive "$sdl_pid"; }
 # sdl_arm <swap interval> <log>: types one run into the SDL3 benchmark, if its window is the Swing arm's size.
 sdl_arm() {
   local swap="$1" log="$2" window title fault
+  local sdl_typing=()
+  if [[ -n "${SDL3_DOCUMENT:-}" ]]; then sdl_typing+=("-Dserenity.sdl3.keys.document=$SDL3_DOCUMENT"); fi
+  if [[ -n "${SDL3_FONT:-}" ]]; then sdl_typing+=("-Dserenity.sdl3.keys.font=$SDL3_FONT"); fi
   "$BENCH_JAVA" --enable-native-access=ALL-UNNAMED -Dserenity.sdl3.library.path="$SDL3_LIB_DIR" \
     -Dserenity.sdl3.driver=wayland -Dserenity.sdl3.window=granted -Dserenity.sdl3.keys.driver=compositor \
-    -Dserenity.sdl3.keys="$STEADY_KEYS" -Dserenity.sdl3.keys.warmup="$STEADY_WARMUP" -Dserenity.sdl3.swap="$swap" -cp "$PERF_JAR" com.serenity.perf.SdlKeyToSwapBenchmark >"$log" 2>&1 &
+    -Dserenity.sdl3.keys="$STEADY_KEYS" -Dserenity.sdl3.keys.warmup="$STEADY_WARMUP" -Dserenity.sdl3.swap="$swap" \
+    "${sdl_typing[@]}" -Dserenity.sdl3.keys.startup_warmup="${SDL3_STARTUP_WARMUP:-on}" \
+    -cp "$PERF_JAR" com.serenity.perf.SdlKeyToSwapBenchmark >"$log" 2>&1 &
   sdl_pid=$!
   wait_for 120 grep -q "waiting for $KEYS typed characters" "$log" || stop "the SDL3 window did not come up; see $log"
   window="$(sed -nE 's/.*\[sdl3-key\] header .*window=([0-9]+x[0-9]+)px.*/\1/p' "$log" | head -1)"
