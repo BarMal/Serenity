@@ -69,8 +69,15 @@ final private[layout] class ParagraphMeasurement private (
   def measuredFit(from: Int, panelWidthPx: Int, givenBackPx: Float = 0.0f): Option[SegmentFit] =
     val remaining = spec.text.length - from
     val width     = panelWidthPx.toFloat + givenBackPx
+    // A candidate ending inside a ligature would be refused; its length is arbitrary, so it takes the whole ligature.
     @annotation.tailrec
-    def loop(limit: Int): Option[SegmentFit] =
+    def pastLigature(limit: Int): Int =
+      if limit < remaining && from + limit < end && advances.exists(_.cutsLigature(from - start + limit)) then
+        pastLigature(limit + 1)
+      else limit
+    @annotation.tailrec
+    def loop(candidate: Int): Option[SegmentFit] =
+      val limit = pastLigature(candidate)
       advances match
         case Some(measured) if from + limit <= end && measured.isMeasurable(from - start, from - start + limit) =>
           val summed       = measured.caretsFrom(from - start, limit)
@@ -82,6 +89,7 @@ final private[layout] class ParagraphMeasurement private (
               raw,
               edges,
               measured.kerningsFrom(from - start, limit),
+              IArray.from((1 until limit).filter(cut => measured.cutsLigature(from - start + cut))),
               limit,
               width
             )
@@ -161,6 +169,7 @@ private[layout] object ParagraphMeasurement:
     raw: IArray[Float],
     edges: IArray[Float],
     kerning: IArray[Float],
+    ligatureCuts: IArray[Int],
     limit: Int,
     width: Float
   ): Option[SegmentFit] =
@@ -168,4 +177,4 @@ private[layout] object ParagraphMeasurement:
     val maxFitting = if firstOver < 0 then limit else firstOver - 1
     val nearFit    = maxFitting >= 0 && width - edges(maxFitting) < DecisionGuardPx
     val nearOver   = firstOver >= 0 && edges(firstOver) - width < DecisionGuardPx
-    Option.unless(nearFit || nearOver)(SegmentFit(math.max(1, maxFitting), Some(raw), kerning))
+    Option.unless(nearFit || nearOver)(SegmentFit(math.max(1, maxFitting), Some(raw), kerning, ligatureCuts))

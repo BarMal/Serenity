@@ -16,7 +16,8 @@ final private[ui] class GlyphAdvances private (
     private val advances: Array[Float],
     private val contextFreeBefore: Array[Int],
     private val kernAfter: Array[Float],
-    private val measurableBefore: Array[Int]
+    private val measurableBefore: Array[Int],
+    private val joinsPrevious: Array[Boolean]
 ):
 
   def length: Int = advances.length
@@ -50,7 +51,8 @@ final private[ui] class GlyphAdvances private (
       join(advances, middle.advances, new Array[Float](_)),
       joinCounts(contextFreeBefore, middle.contextFreeBefore),
       join(kernAfter, middle.kernAfter, new Array[Float](_)),
-      joinCounts(measurableBefore, middle.measurableBefore)
+      joinCounts(measurableBefore, middle.measurableBefore),
+      join(joinsPrevious, middle.joinsPrevious, new Array[Boolean](_))
     )
 
   def isContextFree(from: Int, until: Int): Boolean =
@@ -60,7 +62,13 @@ final private[ui] class GlyphAdvances private (
     * only kerned (see [[GlyphAdvances.measure]]). Carets of kerned characters are read with [[caretsFrom]].
     */
   def isMeasurable(from: Int, until: Int): Boolean =
-    measurableBefore(until) - measurableBefore(from) == until - from
+    measurableBefore(until) - measurableBefore(from) == until - from && !cutsLigature(from) && !cutsLigature(until)
+
+  /** Whether a row starting or ending at `cut` splits a ligature, whose halves a row shapes alone. */
+  def cutsLigature(cut: Int): Boolean = cut > 0 && cut < joinsPrevious.length && joinsPrevious(cut)
+
+  /** Whether the character at `index` was measured, whatever the row around it. */
+  private[ui] def measuredAt(index: Int): Boolean = measurableBefore(index + 1) - measurableBefore(index) == 1
 
   /** How far each of `count` characters from `from` pulls the next one closer (negative) or pushes it away. */
   def kerningsFrom(from: Int, count: Int): IArray[Float] =
@@ -114,6 +122,16 @@ private[ui] object GlyphAdvances:
     kernAfter: Array[Float],
     measurable: Array[Boolean]
   ): GlyphAdvances =
+    of(advances, contextFree, kernAfter, measurable, new Array[Boolean](advances.length))
+
+  /** As the four-array [[of]], with `joinsPrevious` marking each character a ligature shares with the one before it. */
+  def of(
+    advances: Array[Float],
+    contextFree: Array[Boolean],
+    kernAfter: Array[Float],
+    measurable: Array[Boolean],
+    joinsPrevious: Array[Boolean]
+  ): GlyphAdvances =
     def countBefore(flags: Array[Boolean]): Array[Int] =
       val counts = new Array[Int](flags.length + 1)
       @annotation.tailrec
@@ -123,7 +141,7 @@ private[ui] object GlyphAdvances:
           fill(index + 1)
       fill(0)
       counts
-    new GlyphAdvances(advances, countBefore(contextFree), kernAfter, countBefore(measurable))
+    new GlyphAdvances(advances, countBefore(contextFree), kernAfter, countBefore(measurable), joinsPrevious)
 
   /** Whether the characters `[from, until)` of `chars` need more than one glyph per character to be laid out. */
   private[ui] def requiresLayout(chars: Array[Char], from: Int, until: Int): Boolean =
@@ -159,6 +177,7 @@ private[ui] object GlyphAdvances:
     val kernAfter   = new Array[Float](chars.length)
     val measurable  = new Array[Boolean](chars.length)
     val contextFree = new Array[Boolean](chars.length)
+    val joins       = new Array[Boolean](chars.length)
     val origin      = absoluteStartColumn + from
     resolver.fontRuns(origin, origin + chars.length).foreach { span =>
       val start = span.startColumn - origin
@@ -174,7 +193,8 @@ private[ui] object GlyphAdvances:
         def flag(index: Int): Unit =
           if index < end - start then
             contextFree(start + index) = run.isContextFree(index, index + 1)
-            measurable(start + index) = run.isMeasurable(index, index + 1)
+            measurable(start + index) = run.measuredAt(index)
+            joins(start + index) = run.cutsLigature(index)
             flag(index + 1)
         flag(0)
     }
@@ -183,4 +203,4 @@ private[ui] object GlyphAdvances:
       case (column, extraPx) =>
         if column >= origin && column < origin + chars.length then advances(column - origin) += extraPx
     }
-    of(advances, contextFree, kernAfter, measurable)
+    of(advances, contextFree, kernAfter, measurable, joins)

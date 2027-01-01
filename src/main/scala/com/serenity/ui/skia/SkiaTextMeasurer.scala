@@ -173,13 +173,22 @@ final class SkiaTextMeasurer(
     val advances   = new Array[Float](count)
     val kernAfter  = new Array[Float](count)
     val measurable = new Array[Boolean](count)
+    val joins      = new Array[Boolean](count)
     runs.foreach { run =>
       val start = run.startColumn - base
       val end   = run.endColumn - base
-      measureRun(text.substring(from + start, from + end), skia(run.font), start, advances, kernAfter, measurable)
+      measureRun(
+        text.substring(from + start, from + end),
+        skia(run.font),
+        start,
+        advances,
+        kernAfter,
+        measurable,
+        joins
+      )
     }
-    val contextFree = contextFreeOf(measurable, kernAfter)
-    GlyphAdvances.of(advances, contextFree, kernAfter, measurable)
+    val contextFree = contextFreeOf(measurable, kernAfter, joins)
+    GlyphAdvances.of(advances, contextFree, kernAfter, measurable, joins)
 
   /** A character's nominal advance, and whether shaping leaves it that advance in a glyph of its own: not part of a
     * ligature, not kerned (a variant glyph set at the nominal advance, which a contextual alternate may choose, is
@@ -192,11 +201,12 @@ final class SkiaTextMeasurer(
     offset: Int,
     advances: Array[Float],
     kernAfter: Array[Float],
-    measurable: Array[Boolean]
+    measurable: Array[Boolean],
+    joins: Array[Boolean]
   ): Unit =
     if chars.exists(Character.isSurrogate) then
       surrogateFreeStretches(chars).foreach((from, until) =>
-        measureRun(chars.substring(from, until), font, offset + from, advances, kernAfter, measurable)
+        measureRun(chars.substring(from, until), font, offset + from, advances, kernAfter, measurable, joins)
       )
     else if AsciiAdvanceTable.isPrintableAscii(chars) &&
         asciiTableOf(font, chars.length).exists(_.measure(chars, offset, advances, kernAfter, measurable))
@@ -210,7 +220,8 @@ final class SkiaTextMeasurer(
         kernAfter,
         measurable,
         (text, _) => shaped(text, font, 0.toByte),
-        (_, first, second) => pairKerning(font, first, second)
+        (_, first, second) => pairKerning(font, first, second),
+        joinsPrevious = Some(joins)
       )
 
   private def asciiTableOf(font: ShapingFont, length: Int): Option[AsciiAdvanceTable] =
@@ -248,12 +259,18 @@ final class SkiaTextMeasurer(
       )
       .floatValue
 
-  private def contextFreeOf(measurable: Array[Boolean], kernAfter: Array[Float]): Array[Boolean] =
-    val flags = new Array[Boolean](measurable.length)
+  /** A ligature's characters are measurable but never context-free: each one's share depends on the others. */
+  private def contextFreeOf(
+    measurable: Array[Boolean],
+    kernAfter: Array[Float],
+    joins: Array[Boolean]
+  ): Array[Boolean] =
+    val flags                           = new Array[Boolean](measurable.length)
+    def inLigature(index: Int): Boolean = joins(index) || index + 1 < joins.length && joins(index + 1)
     @annotation.tailrec
     def fill(index: Int): Unit =
       if index < flags.length then
-        flags(index) = measurable(index) && kernAfter(index) == 0.0f
+        flags(index) = measurable(index) && kernAfter(index) == 0.0f && !inLigature(index)
         fill(index + 1)
     fill(0)
     flags
