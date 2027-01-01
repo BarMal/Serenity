@@ -10,9 +10,7 @@ import com.serenity.ui.layout.{ColumnPaging, WrappedLineCache}
 object ScrollBoundary:
 
   /** Whether the wheel moves rows. Column mode turns whole pages instead ([[turnPage]]). */
-  def scrollsByRows(state: AppState): Boolean =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    !(surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled)
+  def scrollsByRows(state: AppState, paneId: PaneId): Boolean = !ColumnMode.showsIn(state, paneId)
 
   /** Moves the pane `rows` on-screen rows down, or up when negative. A line that wraps into many rows is scrolled
     * through row by row, which a step of whole lines cannot do for a document of one long line.
@@ -79,10 +77,8 @@ object ScrollBoundary:
       case _ => state
 
   def clampPane(state: AppState, paneId: PaneId, wrapCache: WrappedLineCache = WrappedLineCache.Uncached): AppState =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    val columnMode    = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
     shownBuffer(state, paneId) match
-      case Some(buffer) if !columnMode =>
+      case Some(buffer) if !ColumnMode.shows(state, buffer) =>
         val viewport    = buffer.viewport
         val (line, row) = CursorViewport.clampedToLastScreen(buffer, state, wrapCache)
         if line == viewport.topLine && row == viewport.topVisualLine then state
