@@ -57,12 +57,12 @@ class FloatingSurfaceSizingSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-  // A menu is as wide as its widest row (title, item label or "n/n" footer), one cell of padding each side, plus the
+  // A menu is as wide as its widest item, one cell of padding each side, plus the
   // one-cell border each side -- never the whole pane.
   it should "size a context menu to its widest row plus padding and border, not the whole pane" in {
     val width = FloatingSurfaceSizing.width(contextMenu("editor", "Save", "Cut"), state, LayoutRect(0, 0, 80, 10))
 
-    width shouldBe "editor".length + 2 + 2
+    width shouldBe "Save".length + 2 + 2
   }
 
   it should "size a context menu wider for a longer label" in {
