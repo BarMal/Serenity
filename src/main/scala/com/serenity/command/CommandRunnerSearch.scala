@@ -46,8 +46,10 @@ private[command] object CommandRunnerSearch:
   private[command] object SettingHaystack:
 
     def of(item: CommandSurfaceItem, breadcrumb: String): SettingHaystack =
-      val label = normalizedSearchTerm(itemLabel(item))
-      val id    = normalizedSearchTerm(item.id)
+      val label       = normalizedSearchTerm(itemLabel(item))
+      val isGenerated = CommandRunnerSettingsGenerated.isRowId(item.id)
+      // A generated row's key is its config path; only the last part, which its name comes from, is ever shown.
+      val id = normalizedSearchTerm(if isGenerated then item.id.split('.').last else item.id)
       val scope = normalizedSearchTerm(breadcrumb)
       val hint  = normalizedSearchTerm(itemHint(item).getOrElse(""))
       SettingHaystack(
@@ -56,7 +58,7 @@ private[command] object CommandRunnerSearch:
         id.split(' ').toSet,
         s"$label $hint",
         s"$label $id $scope $hint",
-        CommandRunnerSettingsGenerated.isRowId(item.id)
+        isGenerated
       )
 
   /** `terms` is `term` split on spaces, passed in so a query splits once rather than once per leaf. */

@@ -51,7 +51,6 @@ class SettingsSearchOrderSpec extends AnyFlatSpec with Matchers:
     val found = settings("typography")
 
     found.headOption.map(_.id) shouldBe Some("settings-typography")
-    leaves(found) should not be empty
   }
 
   "A search" should "list settings found by name before settings found only by their description" in
