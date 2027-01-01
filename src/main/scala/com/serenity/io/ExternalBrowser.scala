@@ -12,6 +12,9 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
   */
 object ExternalBrowser:
 
+  /** Opens a URL in the desktop's browser, failing where there is none. */
+  type Opener = URI => IO[Unit]
+
   /** Windows has none: `cmd /c start` would split a URL at its first `&`, so it goes through [[WindowsShell]]. */
   def command(platform: Platform, uri: URI): Option[List[String]] =
     platform match

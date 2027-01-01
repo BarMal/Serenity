@@ -10,7 +10,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.diagnostics.Platform
-import com.serenity.process.{FakeLauncher, ProcessLauncher, ProcessService}
+import com.serenity.process.{FakeLauncher, FakeProcess, OutputHandling, ProcessLauncher, ProcessService}
 import com.serenity.testkit.RecordingLogger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -37,6 +37,20 @@ class ExternalBrowserSpec extends AnyFlatSpec with Matchers:
     yield result).unsafeRunSync()
 
     failure.left.map(_.getMessage) shouldBe Left("no xdg-open")
+  }
+
+  it should "return at once, with the opener's output discarded, even when the opener never exits" in {
+    // xdg-open with no desktop runs the browser itself until the browser closes; nothing may wait for that.
+    val launcher = FakeLauncher(List(FakeProcess(pid = 7)))
+    val specs = (for
+      logger  <- RecordingLogger.create
+      service <- ProcessService.create(launcher)(using logger)
+      _       <- ExternalBrowser.open(service, Platform.Other)(page).timeout(2.seconds)
+      started <- launcher.specs
+    yield started).unsafeRunSync()
+
+    specs.map(spec => (spec.command, spec.output)) shouldBe
+      Vector((List("xdg-open", page.toString), OutputHandling.Discard))
   }
 
   it should "hand the URL, whole, to the browser xdg-open picks" in {

@@ -8,7 +8,7 @@ import com.serenity.config.MenuBarMode
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.frontend.{FramePresenting, FrontendRuntime}
 import com.serenity.input.{ImeDiagnostics, InputHandler, InputRouter, SystemClipboard}
-import com.serenity.io.{FileDialog, FileDialogSelection}
+import com.serenity.io.{ExternalBrowser, FileDialog, FileDialogSelection}
 import com.serenity.keystroke.events.Event
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.SurfaceView
@@ -71,6 +71,11 @@ trait WindowHost:
 
   /** The window system's own clipboard, or `None` for one without: the application then picks the OS's. */
   def clipboard: Option[SystemClipboard[IO]] = None
+
+  /** How the window system opens a URL in the desktop's browser, or `None` for one without: the application then uses
+    * the OS's own way.
+    */
+  def urlOpener: Option[ExternalBrowser.Opener] = None
 
   /** How this window tells which published frames it has presented, or `None` when a frame is on screen once it is
     * painted (#3225).

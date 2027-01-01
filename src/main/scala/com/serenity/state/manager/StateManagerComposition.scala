@@ -47,6 +47,7 @@ private[manager] class StateManagerComposition(
     val restarter: Option[RestartMode => IO[Unit]] = None,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
     val versionKeeper: VersionKeeper = VersionKeeper.disabled,
     keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
@@ -68,6 +69,7 @@ private[manager] class StateManagerComposition(
   private val runtimeUiPresetStore             = uiPresetStore
   private val runtimeWindowSizeProvider        = windowSizeProvider
   private val runtimeFileDialog                = fileDialog
+  private val runtimeUrlOpener                 = urlOpener
   private val runtimeFileManager               = fileManager
   private val runtimeSessionPersistence        = sessionPersistence
   private val runtimeRenderCaches              = renderCaches
@@ -217,6 +219,7 @@ private[manager] class StateManagerComposition(
     def forceSaveExistingBuffer(bufferId: BufferId): IO[Unit] = filePersistence.forceSaveExistingBuffer(bufferId)
     def loadFile(path: Path): IO[Unit]                        = filePersistence.loadFile(path)
     def openFileAtLine(path: Path, line: Int): IO[Unit]       = filePersistence.openFileAtLine(path, line)
+    override val urlOpener                                    = runtimeUrlOpener
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
     def openFile(path: Path): IO[Unit] = filePersistence.openFile(path)

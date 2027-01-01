@@ -41,17 +41,22 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
   // evdev codes, from linux/input-event-codes.h
   private val (keyH, keyE, keyL, keyO, keyEnter)            = (35, 18, 38, 24, 28)
   private val (keyA, keyC, keyV, keyS, keyQ, keyEsc)        = (30, 46, 47, 31, 16, 1)
-  private val (keyPageDown, leftCtrl)                       = (109, 29)
+  private val (keyPageDown, leftCtrl, keyP, keyR)           = (109, 29, 25, 19)
   private def tap(code: Int): List[String]                  = List(s"t$code")
   private def withCtrl(code: Int): List[String]             = List(s"p$leftCtrl", s"t$code", s"r$leftCtrl")
   private def pause(duration: FiniteDuration): List[String] = List(s"s${duration.toMillis}")
 
-  /** Type, select all, copy, paste, page down, open the file dialog and leave it, save, then quit. */
+  /** Type, select all, copy, paste, page down, open the file dialog and leave it, open the releases page from the
+    * command palette, save, then quit. Without a browser to hand the page to, as on CI's sway, opening it fails; the
+    * attempt is what must not load AWT.
+    */
   private val session: List[String] =
     List(keyH, keyE, keyL, keyL, keyO, keyEnter).flatMap(tap) ++ pause(500.millis) ++
       withCtrl(keyA) ++ withCtrl(keyC) ++ withCtrl(keyV) ++ pause(500.millis) ++
       tap(keyPageDown) ++ tap(keyPageDown) ++ pause(500.millis) ++
       withCtrl(keyO) ++ pause(3.seconds) ++ tap(keyEsc) ++ pause(1.second) ++
+      withCtrl(keyP) ++ pause(500.millis) ++ List(keyR, keyE, keyL, keyE, keyA, keyS, keyE, keyS).flatMap(tap) ++
+      pause(500.millis) ++ tap(keyEnter) ++ pause(1500.millis) ++
       withCtrl(keyS) ++ pause(1.second) ++ withCtrl(keyQ)
 
   final private case class Launch(exitCode: Int, output: Vector[String]):
@@ -79,6 +84,17 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
       ).asJava
     ).redirectErrorStream(true)
     List("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME").foreach(builder.environment.remove)
+    // The releases page goes to `xdg-open`, which would hand it to the runner's own browser through the desktop's
+    // registered handler; with no desktop and no handlers to find, it runs `$BROWSER`, here a command that does nothing.
+    val noHandlers = Files.createDirectories(home.resolveSibling("no-url-handlers"))
+    builder.environment.putAll(
+      Map(
+        "BROWSER"             -> "true",
+        "XDG_CURRENT_DESKTOP" -> "",
+        "XDG_DATA_DIRS"       -> noHandlers.toString,
+        "XDG_CONFIG_DIRS"     -> noHandlers.toString
+      ).asJava
+    )
 
     Resource
       .make(IO.blocking(builder.start()))(process => IO.blocking(process.destroyForcibly()).void)
@@ -100,9 +116,13 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
                 .flatMap(status => IO(withClue("vkbd")(status shouldBe 0)))
           )
           exited <- IO.blocking(process.waitFor(2, TimeUnit.MINUTES))
-          _      <- reader.join.timeout(10.seconds)
+          // A launch that hangs keeps its output open, so say what it last printed rather than time out on the reader.
+          _ <- lines.get.flatMap(seen => IO(withClue(s"the launch did not end:\n${tail(seen)}")(exited shouldBe true)))
+          _ <- reader.join.timeoutTo(
+            10.seconds,
+            lines.get.flatMap(seen => IO(fail(s"the launch ended but its output stayed open:\n${tail(seen)}")))
+          )
           output <- lines.get
-          _      <- IO(withClue(s"the launch did not end:\n${tail(output)}")(exited shouldBe true))
         yield Launch(process.exitValue(), output)
       }
       .unsafeRunSync()
@@ -113,8 +133,8 @@ class SdlLaunchWithoutAwtNativeSpec extends AnyFlatSpec with Matchers:
   private def document(folder: Path): Path =
     Files.writeString(folder.resolve("doc.txt"), (1 to 300).map(n => s"line $n").mkString("", "\n", "\n"))
 
-  "An SDL launch" should "load no AWT class while it types, copies, pastes, pages, opens the file dialog and quits, " +
-    "on its first run and when it returns" taggedAs SdlNativeTest in {
+  "An SDL launch" should "load no AWT class while it types, copies, pastes, pages, opens the file dialog and the " +
+    "releases page, and quits, on its first run and when it returns" taggedAs SdlNativeTest in {
       assume(onWayland, "no Wayland compositor to open a window on")
       val libraryPath = sys.props.getOrElse(SdlLibrary.PathProperty, fail(s"-D${SdlLibrary.PathProperty} is not set"))
       TestTemp.within("sdl-no-awt") { folder =>
