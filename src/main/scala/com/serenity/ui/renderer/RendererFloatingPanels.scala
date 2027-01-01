@@ -26,6 +26,15 @@ object RendererFloatingPanels:
   ): Unit =
     renderFloatingPanels(state, context, FramePanels.of(state, context, scene))
 
+  /** Paints the floating panel `id` and nothing else: what a frame that has it `lifted` leaves out. */
+  def renderLifted(id: SurfaceId, state: AppState, context: RenderContext, scene: UiSceneSnapshot): Unit =
+    context.surface.text.setFont(context.uiFont)
+    FramePanels
+      .of(state, context, scene)
+      .floating
+      .filter(_.surfaceId.contains(id))
+      .foreach(paintFloating(state, context, _))
+
   private[renderer] def renderFloatingPanels(
     state: AppState,
     context: RenderContext,
@@ -35,29 +44,10 @@ object RendererFloatingPanels:
     val overlays = panels.overlays
 
     def paintOverlay(overlay: TextOverlayView): Unit =
-      def paint(layerContext: RenderContext): Unit =
-        TextOverlayRenderer.render(
-          layerContext.surface,
-          overlay,
-          state.persisted.theme,
-          state.persisted.config,
-          layerContext.cursorVisible,
-          layerContext.uiFont,
-          layerContext.cellMetrics,
-          layerContext.caches.measuredAdvances,
-          windowOf(state, layerContext)
-        )
-      def paintWithContent(layerContext: RenderContext): Unit =
-        paint(layerContext)
-        overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
-          case SurfaceContent.VersionPreview(_, version, firstLine) =>
-            renderVersionPreview(version, firstLine, overlay.resolvedContentRect, state, layerContext)
-          case _ => ()
-        }
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintWithContent)
-        case None => paintWithContent(context)
+          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintFloating(state, _, overlay))
+        case None => paintFloating(state, context, overlay)
 
     panels.floating.foreach(paintOverlay)
 
@@ -69,6 +59,24 @@ object RendererFloatingPanels:
         overlay => overlay.surfaceId.map(_ -> floatingPanelPixelRect(overlay.rect, context.cellMetrics))
       }.toMap
     context.caches.frameState.rememberFloatingSurfaceRects(context.surface, currentFloatingRects)
+
+  private def paintFloating(state: AppState, context: RenderContext, overlay: TextOverlayView): Unit =
+    TextOverlayRenderer.render(
+      context.surface,
+      overlay,
+      state.persisted.theme,
+      state.persisted.config,
+      context.cursorVisible,
+      context.uiFont,
+      context.cellMetrics,
+      context.caches.measuredAdvances,
+      windowOf(state, context)
+    )
+    overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
+      case SurfaceContent.VersionPreview(_, version, firstLine) =>
+        renderVersionPreview(version, firstLine, overlay.resolvedContentRect, state, context)
+      case _ => ()
+    }
 
   /** `rect` (in cell/row units, as every [[LayoutRect]] floating panels are placed with is) converted to the pixel
     * rectangle it occupies on screen, using the same `cellMetrics`-based conversion `paneRowRects` uses for pane

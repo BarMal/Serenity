@@ -77,9 +77,11 @@ final private[renderer] case class FramePanels(
 private[renderer] object FramePanels:
 
   def of(state: AppState, context: RenderContext, scene: UiSceneSnapshot): FramePanels =
-    val overlays = OverlayViewModel.fromState(state, scene, context.caches.tabBarMeasures)
+    val shown = OverlayViewModel.fromState(state, scene, context.caches.tabBarMeasures)
     FrameCounting.overlayModelBuilt(context.caches.frameCounters)
-    context.caches.frameState.rememberFieldCaret(fieldCaretOf(state, context, overlays))
+    // Of every panel, lifted or not: typing still goes to the field of a panel that is moving.
+    context.caches.frameState.rememberFieldCaret(fieldCaretOf(state, context, shown))
+    val overlays = shown.without(context.lifted)
     val window = PixelRect(
       0,
       0,
