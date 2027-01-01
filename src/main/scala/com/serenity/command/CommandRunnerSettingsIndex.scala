@@ -72,10 +72,17 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
       .map(_._1)
 
   // A setting found only in a generated explanation is listed only when nothing else is, a group included.
-  private def matchingSettingLeaves(term: String, anyGroupMatches: Boolean): List[CommandSurfaceItem.SettingSearchItem] =
+  private def matchingSettingLeaves(
+    term: String,
+    anyGroupMatches: Boolean
+  ): List[CommandSurfaceItem.SettingSearchItem] =
     val terms = term.split(" ").filter(_.nonEmpty).toList
     val ranked = searchableLeaves
-      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> choiceRank(leaf, term, _)))
+      .flatMap(leaf =>
+        CommandRunnerSearch
+          .settingSearchRank(leaf.haystack, term, terms)
+          .map(leaf.searchItem -> choiceRank(leaf, term, _))
+      )
     val better = ranked.filter(_._2 < CommandRunnerSearch.LastResortRank)
     (if better.nonEmpty || anyGroupMatches then better else ranked)
       .sortBy { case (item, rank) => (rank, item.breadcrumb, item.targetItemId) }

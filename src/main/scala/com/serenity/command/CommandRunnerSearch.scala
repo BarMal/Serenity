@@ -49,7 +49,7 @@ private[command] object CommandRunnerSearch:
       val label       = normalizedSearchTerm(itemLabel(item))
       val isGenerated = CommandRunnerSettingsGenerated.isRowId(item.id)
       // A generated row's key is its config path; only the last part, which its name comes from, is ever shown.
-      val id = normalizedSearchTerm(if isGenerated then item.id.split('.').last else item.id)
+      val id    = normalizedSearchTerm(if isGenerated then item.id.split('.').last else item.id)
       val scope = normalizedSearchTerm(breadcrumb)
       val hint  = normalizedSearchTerm(itemHint(item).getOrElse(""))
       SettingHaystack(
