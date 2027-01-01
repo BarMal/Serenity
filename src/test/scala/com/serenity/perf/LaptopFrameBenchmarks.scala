@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
-import com.serenity.diagnostics.{FrameCounter, FrameCounts}
+import com.serenity.diagnostics.FrameCounts
 import com.serenity.keystroke.events.{
   DeleteBackward,
   Event,
@@ -30,7 +30,10 @@ import com.serenity.ui.renderer.{
   FontSpec,
   FrameOutput,
   FramePlan,
+  RenderContext,
+  RenderSurface,
   RendererEntryPoints,
+  RendererFloatingPanels,
   RendererFramePlanner,
   ScreenIdentity
 }
@@ -414,18 +417,8 @@ private[perf] object LaptopFrameBenchmarks:
       try work
       finally caches.frameCounters.setEnabled(false)
 
-    def render(state: AppState, damage: Damage): FramePixels =
-      val surface = backend.surfaceOver(
-        frame,
-        cellMetrics,
-        codeFont,
-        LogicalWidthPx,
-        LogicalHeightPx,
-        deviceScale,
-        persists = true,
-        caches,
-        Some(screen)
-      )
+    def render(state: AppState, damage: Damage, lifted: Set[SurfaceId] = Set.empty): FramePixels =
+      val surface = surfaceOverFrame()
       val _ = RendererFramePlanner.renderFrame(
         state,
         cursorVisible = false,
@@ -440,60 +433,44 @@ private[perf] object LaptopFrameBenchmarks:
         None,
         Some(output.updateAndGet(_ => FrameOutput(screen, new AtomicReference(None)))),
         damage,
-        caches = caches
+        caches = caches,
+        lifted = lifted
       )
       frame
 
-  /** One step of a transition and back again, each frame carrying the damage `damageOf` reports for its step --
-    * computed once up front, so the benchmark times the frame alone. `damageOf` is `DamageProducer.forTransition`
-    * except where a spec shows that [[verify]] catches damage that is wrong.
-    */
-  final private[perf] class AlternatingTransition(
-      backend: FrameBackend,
-      before: AppState,
-      after: AppState,
-      damageOf: (AppState, AppState) => Damage = DamageProducer.forTransition
-  ):
-    private val frames   = PersistingFrames(backend = backend)
-    private val forward  = damageOf(before, after)
-    private val backward = damageOf(after, before)
-    private val steps    = Iterator.continually(List(after -> forward, before -> backward)).flatten
-    val _                = frames.render(before, Damage.Everything)
+    /** Paints a lifted panel over the pixels of the latest frame. */
+    def paintLifted(state: AppState, id: SurfaceId): FramePixels =
+      val surface = surfaceOverFrame()
+      val scene   = caches.authoritativeScene.forState(state, viewport, codeFont, textFont)
+      val context = RenderContext(
+        surface,
+        scene.calculatedLayout,
+        cursorVisible = false,
+        None,
+        codeFont,
+        textFont,
+        uiFont,
+        cellMetrics,
+        uiMetrics,
+        caches,
+        Some(viewport)
+      )
+      RendererFloatingPanels.renderLifted(id, state, context, scene)
+      surface.flush()
+      frame
 
-    def forwardDamage: Damage = forward
-
-    def nextFrame(): FramePixels = drawNext()._2
-
-    /** The next frame with the state it shows. A check pairs each frame with this state rather than with its position,
-      * so it holds after any number of timed frames, odd or even.
-      */
-    def drawNext(): (AppState, FramePixels) =
-      val (state, damage) = steps.next()
-      state -> frames.render(state, damage)
-
-    /** Both damaged frames must match a frame drawn from scratch for the same state, pixel for pixel: a line number
-      * repaints only with its own row (#1839), so no ink of it is left over a row that was kept. They must also redraw
-      * no more than `maxRowsDrawn` rows, so damage that widens, or a row reuse that stops reusing, fails here rather
-      * than showing up only as milliseconds.
-      */
-    def verify(name: String, maxRowsDrawn: Long): Unit =
-      List.fill(2)(()).foreach { _ =>
-        val ((expected, drawn), counts) = frames.counting((drawNext(), frames.lastFrame))
-        val diff =
-          differingPixels(
-            drawn,
-            LaptopColdFrames.of(backend, expected, TestMeasure.renderCaches(), cursorVisible = false)
-          )
-        assert(
-          diff.isEmpty,
-          s"$name: the damaged frame differs from a full frame in ${diff.size} pixels: ${diff.take(8).mkString(" ")}"
-        )
-        assert(
-          counts(FrameCounter.RowsDrawn) <= maxRowsDrawn,
-          s"$name: the damaged frame redrew ${counts(FrameCounter.RowsDrawn)} rows of " +
-            s"${counts(FrameCounter.RowsDrawn) + counts(FrameCounter.RowsPreserved)}, more than the $maxRowsDrawn allowed"
-        )
-      }
+    private def surfaceOverFrame(): RenderSurface =
+      backend.surfaceOver(
+        frame,
+        cellMetrics,
+        codeFont,
+        LogicalWidthPx,
+        LogicalHeightPx,
+        deviceScale,
+        persists = true,
+        caches,
+        Some(screen)
+      )
 
   /** An [[AlternatingTransition]] on Skia's CPU raster, which the scaling rows draw their frames with. */
   private[perf] def rasterTransition(before: AppState, after: AppState): AlternatingTransition =
