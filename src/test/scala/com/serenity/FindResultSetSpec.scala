@@ -29,7 +29,7 @@ class FindResultSetSpec extends AnyFlatSpec with Matchers:
     )
 
     resultSet.selectedResult.shouldBe(Some(FindResult(5, 8)))
-    resultSet.selectionSummary.shouldBe("3 matches, 2/3 at 6:9")
+    resultSet.selectionSummary.shouldBe("2 of 3 · 6:9")
   }
 
   it should "window visible results around the selected result" in {

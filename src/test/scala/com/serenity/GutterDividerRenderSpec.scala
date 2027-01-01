@@ -1,5 +1,7 @@
 package com.serenity
 
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, LineNumberDivider}
 import com.serenity.state.models.*
 import com.serenity.testkit.ActivePane
 import com.serenity.ui.layout.*
@@ -22,11 +24,12 @@ class GutterDividerRenderSpec extends AnyFlatSpec with Matchers:
     val buffer = Buffer
       .fromString(BufferId(1), lines)
       .copy(viewport = Viewport(topLine = 0, leftColumn = 0, visibleLines = 10, visibleColumns = 20))
+    val config = AppConfig.conventional.withLineNumberDivider(LineNumberDivider.Stripe)
     val state = AppState
-      .initial(com.serenity.config.AppConfig.conventional)
+      .initial(config)
       .copy(persisted =
         AppState
-          .initial(com.serenity.config.AppConfig.conventional)
+          .initial(config)
           .persisted
           .copy(
             buffers = Map(buffer.id -> buffer),
