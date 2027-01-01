@@ -166,14 +166,14 @@ object ThemeConfig:
         panelBorder = Some("#22313E"),
         activePane = Some("#F2C94C"),
         margin = Some("#0C1218"),
-        muted = "#8FA1B3",
+        muted = "#A3B5C7",
         placeholder = "#8FA1B3",
         textSelection = Some(UiTokenConfig(foreground = "#FFFFFF", background = "#2A546D"))
       ),
       syntax = SyntaxColors(
         keyword = SyntaxElementConfig("#7CC4E0", Some("#0C1218"), StyleConfig(bold = true)),
         string = SyntaxElementConfig("#7FD1A0", Some("#0C1218")),
-        comment = SyntaxElementConfig("#8FA1B3", Some("#0C1218"), StyleConfig(italic = true)),
+        comment = SyntaxElementConfig("#A3B5C7", Some("#0C1218"), StyleConfig(italic = true)),
         number = SyntaxElementConfig("#F2C94C", Some("#0C1218")),
         operator = SyntaxElementConfig("#B4C6D6", Some("#0C1218")),
         identifier = SyntaxElementConfig("#E6ECF2", Some("#0C1218")),

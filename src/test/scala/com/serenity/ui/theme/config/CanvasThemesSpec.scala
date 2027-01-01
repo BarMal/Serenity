@@ -1,7 +1,7 @@
 package com.serenity.ui.theme.config
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.ui.theme.{Theme, ThemeContrastSpec}
+import com.serenity.ui.theme.{SyntaxElement, Theme, ThemeContrastSpec}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -48,6 +48,24 @@ class CanvasThemesSpec extends AnyFlatSpec with Matchers:
       val theme = bundled(name)
       Theme.contrastRatio(theme.textSelection.background, theme.background) should be >
         Theme.contrastRatio(theme.selection.background, theme.background)
+    }
+  }
+
+  // WCAG's ratios flatter light text on dark pages, so a dark theme's small quiet text is held to more than 4.5:1.
+  List("harbour-dark", "graphite-dark").foreach { name =>
+    s"The $name theme's quiet text" should "be 7.5:1 or better on its page and its panels" in {
+      val theme   = bundled(name)
+      val comment = theme.colorFor(SyntaxElement.Comment).foreground
+
+      Theme.contrastRatio(theme.muted, theme.background) should be >= 7.5
+      Theme.contrastRatio(theme.muted, theme.panel.background) should be >= 7.5
+      Theme.contrastRatio(comment, theme.background) should be >= 7.5
+    }
+
+    it should "still stand back from its body text" in {
+      val theme = bundled(name)
+      Theme.contrastRatio(theme.foreground, theme.background) should be >
+        Theme.contrastRatio(theme.muted, theme.background) * 1.5
     }
   }
 
