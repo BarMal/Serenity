@@ -1,14 +1,14 @@
 package com.serenity.state.manager
 
 import com.serenity.config.AppConfig
-import com.serenity.state.models.{AppState, SurfaceContent, UiSurface}
+import com.serenity.state.models.{AppState, Modal, SurfaceContent, UiSurface}
 import com.serenity.state.reducers.SettingsPreviewReducer
 
 /** The pure state changes a config update makes; `StateManagerConfigEffects` commits them and persists the file. */
 private[manager] object ConfigTransitions:
 
-  /** The whole state change of a config update: the new config, the live command runner and contextual toolbar
-    * refreshed for it, and `syncState`.
+  /** The whole state change of a config update: the new config, the live command runner, an open command picker's
+    * runner and the contextual toolbar refreshed for it, and `syncState`.
     */
   def configTransition(
     model: Model,
@@ -54,6 +54,10 @@ private[manager] object ConfigTransitions:
       // original `if updatedRunner.isDefined` guard produced by skipping to the `case other => other` tail.
       case current if commandRunnerSurfaceId.contains(current.id) =>
         updatedRunner.fold(current)(runner => current.copy(content = SurfaceContent.CommandPalette(runner)))
+      case current @ UiSurface(_, SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)), _, _) =>
+        CommandRunnerOpening
+          .withCommandRunnerUpdated(picker, state)(_.updateInputItems(config))
+          .fold(current)(refreshed => current.copy(content = SurfaceContent.ModalWorkflow(Modal.ListPicker(refreshed))))
       case current @ UiSurface(_, SurfaceContent.ContextualToolbar(toolbarState), _, _) =>
         current.copy(
           content = SurfaceContent.ContextualToolbar(
