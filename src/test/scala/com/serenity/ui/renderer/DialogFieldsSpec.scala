@@ -123,6 +123,39 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
       .exists(_.contains("Format Markdown")) shouldBe true
   }
 
+  "A field with more in it than fits" should "show what is before the caret, up to the right edge" in {
+    val typed = "the quick brown fox jumps over the lazy dog " * 4
+    val find  = Modal.Find(com.serenity.ui.widget.TextField.of(typed.trim), Vector.empty, 0)
+    val drawn = painted(find, measures = true).drawRunPxCalls
+      .find(run => typed.contains(run.s.trim) && run.s.length > 20)
+      .getOrElse(fail("the field was not drawn"))
+    val right = metrics.toPixelX(frame.width - 1) + math.round(SurfaceTextInset.px(AppConfig.default)).toInt
+
+    drawn.s should endWith("lazy dog")
+    caretXPx(find) should be <= right
+    caretXPx(find) should be > right - 3 * metrics.charWidth
+  }
+
+  it should "show all of it when it fits in pixels, though it has more letters than the row has cells" in {
+    val typed = "i" * (frame.width + 10)
+    val find  = Modal.Find(com.serenity.ui.widget.TextField.of(typed), Vector.empty, 0)
+
+    painted(find, measures = true).styledPutStringCalls.map(_.s) should contain(typed)
+  }
+
+  "A confirmation's answers" should "have the whole height of their rows to be drawn in" in {
+    val confirm = Modal.Confirm(ConfirmPrompt.startedInSafeMode(2))
+    val answer = planned(confirm, cellGrid = false).paintBoxes
+      .find(_.text.contains("Restart normally"))
+      .getOrElse(fail("no answer"))
+    val rowPx = math.round(answer.rect.height * metrics.lineHeight).toInt
+    val topPx = math.round(answer.rect.y * metrics.lineHeight).toInt
+    val clips = painted(confirm, measures = true).pixelClipCalls.filter(_.yPx == topPx)
+
+    rowPx shouldBe 2 * metrics.lineHeight
+    clips.map(_.heightPx).distinct shouldBe List(rowPx)
+  }
+
   "A dialog's text" should "fill the width it is drawn in before it wraps" in {
     val message =
       "Safe mode uses default settings, without your session, language servers or project tasks, and changes nothing on disk."
