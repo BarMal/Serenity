@@ -84,7 +84,11 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case ClearComposition       extends SdlFunction("SDL_ClearComposition", FunctionDescriptor.of(Bool, Pointer))
   case SetTextInputArea
       extends SdlFunction("SDL_SetTextInputArea", FunctionDescriptor.of(Bool, Pointer, Pointer, Int32))
-  case GetKeyName              extends SdlFunction("SDL_GetKeyName", FunctionDescriptor.of(Pointer, Int32))
+  case GetKeyName extends SdlFunction("SDL_GetKeyName", FunctionDescriptor.of(Pointer, Int32))
+  case CreateSurfaceFrom
+      extends SdlFunction("SDL_CreateSurfaceFrom", FunctionDescriptor.of(Pointer, Int32, Int32, Int32, Pointer, Int32))
+  case DestroySurface          extends SdlFunction("SDL_DestroySurface", FunctionDescriptor.ofVoid(Pointer))
+  case SetWindowIcon           extends SdlFunction("SDL_SetWindowIcon", FunctionDescriptor.of(Bool, Pointer, Pointer))
   case CreateSystemCursor      extends SdlFunction("SDL_CreateSystemCursor", FunctionDescriptor.of(Pointer, Int32))
   case SetCursor               extends SdlFunction("SDL_SetCursor", FunctionDescriptor.of(Bool, Pointer))
   case DestroyCursor           extends SdlFunction("SDL_DestroyCursor", FunctionDescriptor.ofVoid(Pointer))

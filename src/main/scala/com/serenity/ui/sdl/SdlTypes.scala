@@ -13,6 +13,15 @@ final case class SdlCursor private[sdl] (handle: MemorySegment)
 
 final case class SdlRect(x: Int, y: Int, width: Int, height: Int)
 
+/** A window icon: `rgba` holds red, green, blue and alpha bytes, row by row, with alpha not multiplied in. */
+final case class SdlIcon(width: Int, height: Int, rgba: IArray[Byte])
+
+object SdlIcon:
+  private val Desktopless = Set("offscreen", "dummy")
+
+  /** Whether the video driver has a desktop that shows window icons; the others refuse one as unsupported. */
+  def shownOn(driver: Option[String]): Boolean = !driver.exists(Desktopless.contains)
+
 /** The frame the window system draws around a window, in the window's coordinates. */
 final case class WindowBorders(top: Int, left: Int, bottom: Int, right: Int)
 
