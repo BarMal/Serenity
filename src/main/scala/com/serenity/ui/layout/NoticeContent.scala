@@ -30,7 +30,7 @@ private[serenity] object NoticeContent:
   // A cell beyond the text, so a GUI frame's text inset never clips the last letter.
   private val ChromeCells = 2 * BorderCells + 1
 
-  private val PromptHint  = "left/right choose, enter confirm, esc dismiss"
+  private val PromptHint  = "Left/Right choose, Enter confirm, Esc dismiss"
   private val UnboundHint = "command palette: Focus Notice"
 
   // Wide enough for the longest level's label and two cells before the message, so every notice's message starts at

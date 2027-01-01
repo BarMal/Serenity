@@ -105,7 +105,7 @@ class KeysShownSpec extends AnyFlatSpec with Matchers:
       .resolve(notice, LayoutRect(0, 0, 120, 6), NoticeContent.NoticeDisplay(focused = true, focusKey = None, queued = 0))
       .rows
 
-    rows.map(_.plainText).mkString("\n") should include("Left/Right choose, Enter confirm, Esc dismiss")
+    rows.flatMap(_.segments).map(_.text) should contain("Left/Right choose, Enter confirm, Esc dismiss")
   }
 
   private val summon = CommandRunnerSettingsInputItemsSummon.items(SummonConfig())

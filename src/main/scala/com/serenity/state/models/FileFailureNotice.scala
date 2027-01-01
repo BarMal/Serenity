@@ -10,7 +10,7 @@ import java.nio.file.{
   ReadOnlyFileSystemException
 }
 
-import com.serenity.config.{AppConfig, HotkeyAction}
+import com.serenity.config.{AppConfig, HotkeyAction, shown}
 import com.serenity.io.{AtomicFileWriteException, DocumentStorageError, FileManagerError}
 import com.serenity.richtext.LossyRichTextOverwriteException
 
@@ -18,7 +18,7 @@ import com.serenity.richtext.LossyRichTextOverwriteException
   */
 object FileFailureNotice:
 
-  val Dismiss: String = "esc dismiss"
+  val Dismiss: String = "Esc dismiss"
 
   def fileSaveFailed(bufferId: BufferId, target: Path, error: Throwable, config: AppConfig): Notice =
     saveFailed(bufferId, fileName(target), error, config)
@@ -133,7 +133,7 @@ object FileFailureNotice:
   private def saveHint(config: AppConfig): String =
     val hotkeys = config.inputConfig.hotkeyConfig
     def keys(action: HotkeyAction, label: String): Option[String] =
-      hotkeys.bindingsFor(action).headOption.map(trigger => s"${trigger.render} $label")
+      hotkeys.bindingsFor(action).headOption.map(trigger => s"${trigger.shown} $label")
     (keys(HotkeyAction.Save, "retry").toList ++ keys(HotkeyAction.SaveAs, "save as").toList :+ Dismiss)
       .mkString(" · ")
 

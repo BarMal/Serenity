@@ -1,6 +1,6 @@
 package com.serenity.state.models
 
-import com.serenity.config.{AppConfig, EditorKeyAction, HotkeyAction, HotkeyConfig, HotkeyPurpose, HotkeyTrigger}
+import com.serenity.config.{AppConfig, EditorKeyAction, HotkeyAction, HotkeyConfig, HotkeyPurpose, HotkeyTrigger, shown}
 
 /** Builds the toggleable keyboard-shortcuts reference (issue #1247) from the app's actual, currently-configured
   * bindings -- never a hardcoded list, so it cannot drift from what a user has customized via `HotkeyConfig` /
@@ -59,7 +59,7 @@ object ShortcutsHelpContent:
       .flatMap(action => entryFor(action.configKey, bindings.getOrElse(action, Nil)))
 
   private def entryFor(configKey: String, triggers: List[HotkeyTrigger]): Option[ShortcutHelpEntry] =
-    Option.when(triggers.nonEmpty)(ShortcutHelpEntry(displayLabel(configKey), triggers.map(_.render).mkString(" / ")))
+    Option.when(triggers.nonEmpty)(ShortcutHelpEntry(displayLabel(configKey), triggers.map(_.shown).mkString(" / ")))
 
   private def displayLabel(configKey: String): String =
     configKey.split("_").filter(_.nonEmpty).map(_.capitalize).mkString(" ")
