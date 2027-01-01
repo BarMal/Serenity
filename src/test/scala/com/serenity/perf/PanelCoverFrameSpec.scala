@@ -10,6 +10,8 @@ import com.serenity.keystroke.events.{
   ModalNavigate,
   ToggleCommandRunner
 }
+import com.serenity.state.manager.EditorMenuFixture
+import com.serenity.state.models.ContextMenuChain
 import org.scalatest.flatspec.AnyFlatSpec
 
 /** The text under a panel is drawn when the panel leaves it, not with every key typed into the panel. */
@@ -40,6 +42,16 @@ class PanelCoverFrameSpec extends AnyFlatSpec with FramesFromNothing:
       rows
     }.max should be <= MostRowsPerKey
   }
+
+  for radiusPx <- List(0, 12) do
+    s"Pointing at another row of the context menu with corners of $radiusPx px" should
+      "draw none of the text beneath it" in {
+        val session = Session(prepare = withCorners(radiusPx))
+        session.shouldDrawChangeAsFromNothing("the menu opens")(EditorMenuFixture.opened)
+        session.shouldDrawChangeAsFromNothing("the first row")(ContextMenuChain.pointedAt(_, 0, 0))
+
+        session.rowsDrawnBy(ContextMenuChain.pointedAt(_, 0, 1)) shouldBe 0L
+      }
 
   for (scale, radiusPx) <- List((1.0, 0), (1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 0), (2.0, 12))
   do
