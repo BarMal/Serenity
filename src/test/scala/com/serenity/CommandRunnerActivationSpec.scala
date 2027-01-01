@@ -158,7 +158,22 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "settings-group-previews",
         "palette-result-count",
         "palette-underline-matches",
-        "settings-summon"
+        "palette-section-headings",
+        "palette-inline-completion",
+        "palette-recent-count",
+        "settings-summon",
+        "setting-ui.start_page",
+        "setting-ui.panel_title_style",
+        "setting-ui.pane_header_style",
+        "setting-ui.list_rows",
+        "setting-ui.file_name.pane_header",
+        "setting-ui.file_name.tab",
+        "setting-ui.file_name.window_title",
+        "setting-ui.readout.enabled",
+        "setting-ui.readout.rest_ms",
+        "setting-ui.menu_bar_letters",
+        "setting-ui.context_menu.dividers",
+        "setting-ui.file_dialog"
       )
     )
     settingsGroup(runner, "settings-interface-layout")
@@ -220,7 +235,19 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "wheel-scroll-lines",
         "focused-text-body",
         "contextual-toolbar",
-        "contextual-toolbar-display"
+        "contextual-toolbar-display",
+        "setting-editor.wrap_column",
+        "setting-editor.column_mode",
+        "setting-editor.pane_headers",
+        "setting-editor.tab_strip",
+        "setting-editor.scrollbar",
+        "setting-editor.comments",
+        "setting-editor.syntax_highlighting",
+        "setting-editor.unhighlighted_code",
+        "setting-editor.clipboard.primary_selection",
+        "setting-editor.line_number_divider",
+        "setting-editor.find.live_search",
+        "setting-editor.find.settle_delay_ms"
       )
     )
   }
@@ -248,8 +275,16 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     "status-char-count",
     "status-reading-time",
     "status-word-goal",
+    "status-words-today",
     "status-line-ending",
     "status-indentation"
+  )
+
+  /** The rows made from the config registry, after the group's own. */
+  private val generatedStatusIds = List(
+    "setting-status.foreground_color",
+    "setting-status.background_color",
+    "setting-status.background_alpha"
   )
 
   it should "expose the status line's placement and one toggle per segment in its own settings group" in {
@@ -259,7 +294,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     runner.optionSelections.get("status-position") shouldBe Some(0)
     runner.optionSelections.get("status-title") shouldBe Some(1)
     settingsGroup(runner, "settings-status-line").map(_.children.map(_.id)) shouldBe
-      Some(("status-placement" :: statusToggleIds) :+ "word-goal")
+      Some(("status-placement" :: statusToggleIds) ++ ("word-goal" :: generatedStatusIds))
   }
 
   // #1298: reorder commands are listed in the segments' real current order (Position, then Title) and only offer
@@ -272,7 +307,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     settingsGroup(runner, "settings-status-line").map(_.children.map(_.id)) shouldBe
       Some(
         "status-placement" :: statusToggleIds ++
-          List("move-status-position-later", "move-status-title-earlier", "word-goal")
+          List("move-status-position-later", "move-status-title-earlier", "word-goal") ++ generatedStatusIds
       )
   }
 

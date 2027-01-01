@@ -1,7 +1,7 @@
 package com.serenity
 
 import com.serenity.rope.{Balance, Rope}
-import com.serenity.state.manager.CursorViewport
+import com.serenity.state.manager.{CursorViewport, FindViewport}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.ModalEventReducer
 import com.serenity.ui.widget.TextField
@@ -52,7 +52,7 @@ trait FindModalFixtures:
 
   def completeFind(state: AppState): AppState =
     activeFindModal(state) match
-      case Some(Modal.Find(query, _, _, _, _)) =>
+      case Some(Modal.Find(query, _, _, _, _, _, _)) =>
         val bufferId = BufferId(0)
         val content  = state.persisted.buffers(bufferId).document.content
         val reducedState = ModalEventReducer.applyFindSearchResults(
@@ -60,6 +60,6 @@ trait FindModalFixtures:
           FindSearchRequest(SurfaceId("find"), bufferId, query.text, content),
           FindSearch.results(content, query.text)
         )
-        CursorViewport.ensureVisibleCursors(state, reducedState)
+        FindViewport.showingMatch(CursorViewport.ensureVisibleCursors(state, reducedState), bufferId)
       case _ =>
         state
