@@ -171,7 +171,16 @@ final class SkiaRenderSurface(
     recordChange(xPx - lineHeightPx, yPx - lineHeightPx / 4.0, widthPx + 2.0 * lineHeightPx, lineHeightPx * 1.5)
 
   private lazy val roundedOutlines =
-    SkiaRoundedOutlines(this, canvas, metrics, argbOf, recordPaint(_, _, _, _, _), userClipDepth)
+    SkiaRoundedOutlines(
+      this,
+      canvas,
+      metrics,
+      argbOf,
+      recordPaint(_, _, _, _, _),
+      userClipDepth,
+      devicePixelScaleX,
+      devicePixelScaleY
+    )
 
   private def restoreTo(saveCount: Int): Unit =
     val _ = canvas.restoreToCount(saveCount)

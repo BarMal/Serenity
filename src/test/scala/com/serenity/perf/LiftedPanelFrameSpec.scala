@@ -12,7 +12,7 @@ class LiftedPanelFrameSpec extends AnyFlatSpec with FramesFromNothing:
 
   for
     (name, opening)   <- List[(String, Event)]("The palette" -> ToggleCommandRunner, "The find panel" -> OpenFind)
-    (scale, radiusPx) <- List((1.0, 12), (1.5, 0), (2.0, 12))
+    (scale, radiusPx) <- List((1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 12))
   do
     val where = s"at ${scale}x with corners of $radiusPx px"
 
