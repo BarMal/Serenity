@@ -12,6 +12,7 @@ import com.serenity.config.PreferredWindowSize
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.benchmark.{BenchmarkFonts, BenchmarkWindow, BenchmarkWindows, FrameTimer, WindowPx}
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{FrameOverlay, FrameSurfaceFactory, RenderSurface, RendererCursorOverlay}
@@ -116,7 +117,7 @@ object SdlBenchmarkWindows:
 
     def viewportSize: ViewportSize = control.surface.viewportSize
 
-    private def draw(caches: RenderCaches)(render: RenderSurface => Unit): Unit =
+    private def draw(caches: RenderCaches, page: RenderColor)(render: RenderSurface => Unit): Unit =
       val view     = control.surface
       val geometry = view.geometry
       val settings = GlFrameSettings(
@@ -128,12 +129,13 @@ object SdlBenchmarkWindows:
         caches.surfaceText,
         caches.backendCaches,
         geometry.identity,
-        geometry.windowPixels
+        geometry.windowPixels,
+        page
       )
       if Await.result(presenter.draw(settings)(render), FrameTimeout).isLeft then failed.set(true)
 
     def drawFull(state: AppState, damage: Damage, caches: RenderCaches): Unit =
-      draw(caches) { surface =>
+      draw(caches, state.persisted.theme.background) { surface =>
         overlay.set(
           RendererCursorOverlay.renderWithOverlay(
             state,
