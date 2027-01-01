@@ -56,7 +56,8 @@ class SettingsSearchMessagesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "offer Left/Right on a page with a row they change" in {
-    val layout = runner.openSettingsAt("settings-interface-layout", Some("palette-section-headings"), "section headings")
+    val layout =
+      runner.openSettingsAt("settings-interface-layout", Some("palette-section-headings"), "section headings")
 
     resolved(layout).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back • ←→ change")
   }

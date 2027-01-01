@@ -35,8 +35,8 @@ private[renderer] object OverlayRowCaret:
       case OverlayRowLayout.Distributed | OverlayRowLayout.List(_, _) =>
         None
 
-  /** A row's segments are drawn one after another, a space apart -- in cells on a grid, measured in the font on a surface
-    * that measures text -- so the caret follows all the row's text before it, whichever segment it is in.
+  /** A row's segments are drawn one after another, a space apart -- in cells on a grid, measured in the font on a
+    * surface that measures text -- so the caret follows all the row's text before it, whichever segment it is in.
     */
   private def plainCursorPlacement(
     row: OverlayRow,

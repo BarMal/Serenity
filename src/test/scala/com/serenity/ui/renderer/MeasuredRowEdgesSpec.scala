@@ -44,7 +44,13 @@ class MeasuredRowEdgesSpec extends AnyFlatSpec with Matchers:
         LayoutRect(0, 0, 40, 2),
         borderCells = 0,
         composition = Some(
-          ResolvedSurfaceComposition(LogicalPixelRect(0, 0, 40, 2), SurfaceIntrinsicSize(40, 2), List(heading), Nil, Nil)
+          ResolvedSurfaceComposition(
+            LogicalPixelRect(0, 0, 40, 2),
+            SurfaceIntrinsicSize(40, 2),
+            List(heading),
+            Nil,
+            Nil
+          )
         )
       ),
       Theme.dark,

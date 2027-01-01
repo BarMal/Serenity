@@ -150,5 +150,7 @@ class FieldCaretSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
         .getOrElse(fail("no caret"))
     val rowStart = metrics.toPixelX(5)
     caretAt("Settings search: ".length) shouldBe rowStart + math.round(advances.advanceOf("Settings search: ", ui))
-    caretAt("Settings search: size".length) shouldBe rowStart + math.round(advances.advanceOf("Settings search: size", ui))
+    caretAt("Settings search: size".length) shouldBe rowStart + math.round(
+      advances.advanceOf("Settings search: size", ui)
+    )
   }
