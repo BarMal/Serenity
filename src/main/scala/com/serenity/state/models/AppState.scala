@@ -210,7 +210,8 @@ final case class AppState(
       editingContext = Some(editingContext),
       projectPresence = runtime.projectPresence,
       opensFileOrFolder = runtime.capabilities.opensFileOrFolder,
-      noticeQuestionOpen = hasNoticeQuestion
+      noticeQuestionOpen = hasNoticeQuestion,
+      documentOpen = activeBuffer.isDefined
     )
 
   /** The active editor pane's buffer, if any. */

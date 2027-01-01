@@ -27,6 +27,8 @@ object KeyNotices:
     CommandAvailability.of(command, context) match
       case Availability.Disabled(CommandAvailability.NeedsSelection) =>
         info(s"Select text to use ${command.label}.")
+      case Availability.Disabled(CommandPrerequisites.NoDocument) =>
+        openDocumentTo(s"use ${command.label}")
       case Availability.Disabled(CommandPrerequisites.NoProjectDetected) =>
         info(s"Open a project folder to use ${command.label}.")
       case Availability.Disabled(reason) =>

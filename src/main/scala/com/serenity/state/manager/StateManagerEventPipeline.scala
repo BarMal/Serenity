@@ -335,6 +335,8 @@ final private[manager] class StateManagerEventPipeline(
       case Redo                     => undoRecording.applyRedo(prevState)
       case resize: ResizeEvent      => resizeEvents.apply(resize)
       case appEvent: GlobalAppEvent => dispatchGlobalAppEvent(appEvent, prevState)
+      case request if NoDocumentRequestReducer.refuses(request, prevState) =>
+        reductions.commitReduced(NoDocumentRequestReducer.reduce(request, _, CommandRegistry.withToggleUI))
       case unhandled: UnhandledEvent[?] if unhandled.info.modifiers == Set(com.serenity.keystroke.Modifier.Alt) =>
         modelCommit.model.flatMap: model =>
           val menus = MenuBarCatalog.forThisOs.menusOf(model)

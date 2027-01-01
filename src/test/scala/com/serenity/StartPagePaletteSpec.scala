@@ -150,10 +150,6 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
   private val keyboardTakers = List(
     "theme-chooser",
     "theme-creator",
-    "goto-line",
-    "find",
-    "replace",
-    "paste-from-history",
     "open-session",
     "save-session-as",
     "recover-discarded-text",
@@ -180,9 +176,9 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     unplaced shouldBe Nil
   }
 
-  "Find, Replace and Go to Line with no caret" should "keep to the dialogs' 72 columns, centred" in {
+  "A text prompt with no caret" should "keep to the dialogs' 72 columns, centred" in {
     val tooWide = for
-      command <- List("find", "replace", "goto-line")
+      command <- List("save-session-as")
       d    = onStartPage()
       _    = d.dispatch(RunCommand(command)).unsafeRunSync()
       rect = drawnFocusedRect(d, s"$command-no-caret-width")
