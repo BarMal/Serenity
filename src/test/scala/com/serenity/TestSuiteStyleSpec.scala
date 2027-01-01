@@ -136,6 +136,7 @@ class TestSuiteStyleSpec extends AnyFlatSpec with Matchers:
       "diagnostics/ShutdownBoundChild.scala",
       "perf/FootprintChild.scala",
       "ui/fonts/LogicalFamiliesChild.scala",
+      "ui/skia/OpenFontFilesChild.scala",
       "ui/skia/RasterCopyPlanAllocationChild.scala",
       "ui/skia/SkiaRenderSurfaceAllocationChild.scala"
     )

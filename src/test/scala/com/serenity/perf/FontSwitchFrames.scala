@@ -83,4 +83,3 @@ private[perf] object FontSwitchFrames:
       val (used, limit) = (Graphics.Companion.getFontCacheCountUsed, Graphics.Companion.getFontCacheCountLimit)
       assert(used >= fonts.size, s"only $used fonts' glyphs are kept after ${fonts.size} fonts")
       assert(used < limit, s"$used fonts' glyphs reach the limit of $limit")
-      System.err.println(s"font_switch: $used of $limit glyph cache entries")
