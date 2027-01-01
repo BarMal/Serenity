@@ -146,6 +146,51 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
     d.state.unsafeRunSync().persisted.focus shouldBe before
   }
 
+  /** What the menu and keys can open with no caret, each of which takes the keyboard as it opens. */
+  private val keyboardTakers = List(
+    "theme-chooser",
+    "theme-creator",
+    "goto-line",
+    "find",
+    "replace",
+    "paste-from-history",
+    "open-session",
+    "save-session-as",
+    "recover-discarded-text",
+    "go-to-file",
+    "file-search",
+    "arrange-panels"
+  )
+
+  "Any surface that takes the keyboard with no caret" should "be laid out, from the start page or an emptied pane" in {
+    val unplaced = for
+      (where, open) <- List[(String, () => UiScenarioDriver)](
+        "start page"   -> (() => onStartPage()),
+        "emptied pane" -> (() => withLastDocumentClosed())
+      )
+      command <- keyboardTakers
+      d = open()
+      _ = d.dispatch(RunCommand(command)).unsafeRunSync()
+      focused <- d.state.unsafeRunSync().persisted.focus match
+        case Focus.Surface(id) => Some(id)
+        case _                 => None
+      if !d.renderFrame(s"$command-no-caret").unsafeRunSync().evidence.surfaceRects.contains(focused)
+    yield s"$command from the $where"
+
+    unplaced shouldBe Nil
+  }
+
+  "Find, Replace and Go to Line with no caret" should "keep to the dialogs' 72 columns, centred" in {
+    val tooWide = for
+      command <- List("find", "replace", "goto-line")
+      d    = onStartPage()
+      _    = d.dispatch(RunCommand(command)).unsafeRunSync()
+      rect = drawnFocusedRect(d, s"$command-no-caret-width")
+      if rect.width > 72 || (rect.x - (viewport.width - rect.x - rect.width)).abs > 1
+    yield s"$command: $rect"
+
+    tooWide shouldBe Nil
+
   "Ctrl+P on the start page" should "open the palette, laid out and drawn by the same rule" in {
     val d = onStartPage()
     d.dispatch(ToggleCommandRunner).unsafeRunSync()
