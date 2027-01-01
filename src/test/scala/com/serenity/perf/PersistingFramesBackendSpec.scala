@@ -40,7 +40,7 @@ class PersistingFramesBackendSpec extends AnyFlatSpec with Matchers with Release
 
   private def transition(backend: FrameBackend, before: AppState, after: AppState)(
     damage: (AppState, AppState) => Damage
-  ) = LaptopFrameBenchmarks.AlternatingTransition(backend, before, after, damage)
+  ) = AlternatingTransition(backend, before, after, damage)
 
   backends.foreach { (label, backend) =>
     s"A typing frame over $label" should "redraw few rows and equal a frame drawn from scratch" in
