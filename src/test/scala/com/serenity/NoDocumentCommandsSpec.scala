@@ -1,10 +1,13 @@
 package com.serenity
 
+import scala.concurrent.duration.DurationInt
+
 import cats.effect.unsafe.implicits.global
 import com.serenity.keystroke.events.*
 import com.serenity.rope.Balance
-import com.serenity.state.models.{AppState, SurfaceContent}
-import com.serenity.testkit.ReleasesStateManagers
+import com.serenity.state.models.AppState
+import com.serenity.state.reducers.NoticeReducer
+import com.serenity.testkit.{AwaitCondition, ReleasesStateManagers}
 import com.serenity.ui.layout.ViewportSize
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,12 +34,20 @@ class NoDocumentCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStat
     (d.dispatch(event) >> d.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
     (before, d.state.unsafeRunSync())
 
-  private def noticeMessages(state: AppState): List[String] =
-    state.runtime.uiSurfaces.collect { case surface if surface.content.isInstanceOf[SurfaceContent.Notice] =>
-      surface.content match
-        case SurfaceContent.Notice(notice, _) => notice.message
-        case _                                => ""
-    }
+  /** A notice arrives after the event's own commit, so this waits for one, or for the keyboard to move instead. */
+  private def afterRefusal(setup: Event, event: Event): (AppState, AppState) =
+    val d      = driverWith(setup)
+    val before = d.state.unsafeRunSync()
+    d.dispatch(event).unsafeRunSync()
+    val settled = AwaitCondition
+      .awaitValue(d.state, 5.seconds)(state =>
+        NoticeReducer.visible(state).nonEmpty || state.persisted.focus != before.persisted.focus
+      )
+      .attempt
+      .unsafeRunSync()
+    (before, settled.getOrElse(d.state.unsafeRunSync()))
+
+  private def noticeMessages(state: AppState): List[String] = NoticeReducer.visible(state).map(_.message)
 
   private val documentOnly: List[(String, Event)] = List(
     "Find"               -> RunCommand("find"),
@@ -54,7 +65,7 @@ class NoDocumentCommandsSpec extends AnyFlatSpec with Matchers with ReleasesStat
     val wrong = for
       (where, setup) <- states
       (label, event) <- documentOnly
-      (before, state) = after(setup, event)
+      (before, state) = afterRefusal(setup, event)
       problem <-
         if state.persisted.focus != before.persisted.focus then Some(s"opened something (focus ${state.persisted.focus})")
         else if !noticeMessages(state).contains(s"Open or create a document to use $label.") then
