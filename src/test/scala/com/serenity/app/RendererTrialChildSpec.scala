@@ -1,6 +1,7 @@
 package com.serenity.app
 
 import java.io.{ByteArrayOutputStream, PrintStream}
+import java.util.concurrent.atomic.AtomicLong
 
 import scala.concurrent.duration.*
 
@@ -8,6 +9,7 @@ import cats.effect.{Deferred, IO}
 import com.serenity.app.RendererChoice.{Candidate, Outcome, Workload}
 import com.serenity.app.RendererTrialChild.Setup
 import com.serenity.app.RendererWorkload.{BurstAnswer, BurstPlan, BurstWindow, Plan, Step, Window}
+import com.serenity.testkit.HangBound
 import com.serenity.testkit.VirtualTime.runVirtual
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -151,6 +153,31 @@ class RendererTrialChildSpec extends AnyFlatSpec with Matchers:
     }
     lineOf(text).outcome should matchPattern {
       case Outcome.Failed(reason) if reason.contains("no notice to dismiss") =>
+    }
+  }
+
+  // The start-up budget, kept in time the JVM was running: a stall on a loaded runner (3.7 s of time-to-safepoint,
+  // #3378) must not fail a start-up that was within it, and a start-up that is really slow must still fail.
+  private def preparedIn(startUp: FiniteDuration, stalled: Long): Outcome =
+    val stalls = AtomicLong(0L)
+    val text = output { out =>
+      Deferred[IO, Unit].flatMap { quit =>
+        val slow = setup(_ => IO.pure(Some(1.0))).copy(
+          prepare = IO(stalls.set(stalled)) >> IO.sleep(startUp),
+          prepareWithin = HangBound.policy(HangBound.PausedTime.larger(() => 0L, () => stalls.get), announce = _ => ())
+        )
+        RendererTrialChild.run(slow, quit, out)
+      }
+    }
+    lineOf(text).outcome
+
+  it should "take a stall during start-up off the start-up budget, not fail the trial for it" in {
+    preparedIn(startUp = 4.seconds, stalled = 2000L) should matchPattern { case Outcome.Measured(_) => }
+  }
+
+  it should "still fail a start-up slower than its budget when nothing stalled" in {
+    preparedIn(startUp = 4.seconds, stalled = 0L) should matchPattern {
+      case Outcome.Failed(reason) if reason.contains("took no start-up input within 3 s") =>
     }
   }
 

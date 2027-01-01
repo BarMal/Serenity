@@ -229,9 +229,15 @@ final class TestHangBoundReporter(
     transition.synchronized(stoppedWatching(ended, ending))
 
   private def stoppedWatching(ended: (Key, Running) => Boolean, ending: Ending): Map[Key, Running] =
-    val before  = running.getAndUpdate(_.filterNot(ended(_, _)))
-    val stopped = before.filter(ended(_, _))
-    val now     = nanoTime()
+    val before    = running.getAndUpdate(_.filterNot(ended(_, _)))
+    val stopped   = before.filter(ended(_, _))
+    val now       = nanoTime()
+    val pausedNow = paused.millis()
+    stopped.values.foreach { test =>
+      HangBound
+        .allowance((pausedNow - test.pausedAtStartMillis).millis, s"${test.label} on ${test.thread}")
+        .foreach(emit)
+    }
     for
       test  <- stopped.values
       since <- test.interrupted
