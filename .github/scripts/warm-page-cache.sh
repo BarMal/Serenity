@@ -3,7 +3,7 @@
 # On the Linux test runner, the first GL context loads Mesa's software renderer: some 50 MB of libLLVM and libgallium
 # read at random, about 500-800 major faults in a few seconds. A JVM thread faulting behind that burst could not reach
 # a safepoint and the whole JVM stopped for 0.5-3.7 s, failing wall-clock specs (#3378). Read once, in order, it is a
-# few seconds up front.
+# few seconds up front. The toolkit the first window brings in with it (GTK, GLib, cairo, X11) is read too.
 # Usage:
 #   warm-page-cache.sh gl | PATH_OR_GLOB...   read the GL set below, or the files named; globs may be quoted
 #   warm-page-cache.sh --list gl              print the GL set's patterns
@@ -33,6 +33,14 @@ gl_set() {
     "$lib/libgbm*.so*" \
     "$lib/libdrm*.so*" \
     "$lib/libz3*.so*" \
+    "$lib/libgtk-3.so*" \
+    "$lib/libgdk-3.so*" \
+    "$lib/libglib-2.0.so*" \
+    "$lib/libgio-2.0.so*" \
+    "$lib/libgobject-2.0.so*" \
+    "$lib/libcairo.so*" \
+    "$lib/libX11.so*" \
+    "$lib/libepoxy.so*" \
     "${JAVA_HOME:-/nonexistent}/lib/modules" \
     "${JAVA_HOME:-/nonexistent}/lib/*.so" \
     "${JAVA_HOME:-/nonexistent}/lib/server/*"

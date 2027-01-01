@@ -65,6 +65,13 @@ class WarmPageCacheTest(unittest.TestCase):
         for pattern in ("libLLVM", "libgallium", "/dri/", "libGL", "libEGL", "/opt/jdk/lib/modules", "/opt/jdk/lib/server"):
             self.assertIn(pattern, listed)
 
+    def test_the_gl_set_names_the_toolkit_a_first_window_loads_with_it(self) -> None:
+        # In the runs after the GL warm-up, the last intervals with 90-160 faults at the first GL context were GTK and
+        # GLib coming in with it (#3378).
+        listed = _run("--list", "gl").stdout
+        for library in ("libgtk-3", "libgdk-3", "libglib-2.0", "libgio-2.0", "libgobject-2.0", "libcairo", "libX11", "libepoxy"):
+            self.assertIn(library, listed)
+
     def test_nothing_to_read_still_says_so(self) -> None:
         result = _run("/no/such/file")
         self.assertEqual(0, result.returncode)
