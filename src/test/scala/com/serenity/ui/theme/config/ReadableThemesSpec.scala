@@ -92,10 +92,12 @@ class ReadableThemesSpec extends AnyFlatSpec with Matchers:
         List(
           "caret on page"          -> contrastRatio(theme.cursor, theme.background),
           "caret on selected text" -> contrastRatio(theme.cursor, theme.textSelection.background),
-          "focus on page"          -> contrastRatio(theme.focus, theme.background),
-          "focus on panel"         -> contrastRatio(theme.focus, theme.panel.background),
-          "focus on selected row"  -> contrastRatio(theme.focus, theme.selection.background),
-          "active pane on page"    -> contrastRatio(theme.activePane, theme.background)
+          // Find's field is drawn as a selected row, with a caret in it.
+          "caret on selected row" -> contrastRatio(theme.cursor, theme.selection.background),
+          "focus on page"         -> contrastRatio(theme.focus, theme.background),
+          "focus on panel"        -> contrastRatio(theme.focus, theme.panel.background),
+          "focus on selected row" -> contrastRatio(theme.focus, theme.selection.background),
+          "active pane on page"   -> contrastRatio(theme.activePane, theme.background)
         ),
         3.0
       ) shouldBe empty
