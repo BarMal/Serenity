@@ -152,6 +152,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-ui.readout.enabled",
       "setting-ui.readout.rest_ms",
       "setting-ui.menu_bar_letters",
+      "setting-ui.context_menu.contents",
       "setting-ui.context_menu.dividers",
       "setting-ui.file_dialog"
     )
