@@ -45,11 +45,6 @@ class MenuFrameSpec extends AnyFlatSpec with FramesFromNothing:
     "closes"                 -> (_.withoutContextMenu)
   )
 
-  /** At a scale that is not whole, the tab strip's rounded bottom edge is blended again with every repaint (#3401), so
-    * the strip is left out of those.
-    */
-  private val BelowTheTabStripPx = 70
-
   for
     scale    <- List(1.0, 1.25, 1.5, 2.0)
     radiusPx <- List(0, 12)
@@ -57,8 +52,7 @@ class MenuFrameSpec extends AnyFlatSpec with FramesFromNothing:
     s"A menu at ${scale}x with corners of $radiusPx px" should
       "leave the page as if drawn from nothing as it opens, moves, shrinks and closes" in {
         val session = Session(scale, withCorners(radiusPx))
-        val topPx   = if radiusPx > 0 && !scale.isWhole then BelowTheTabStripPx else 0
-        steps.foreach((label, step) => session.shouldDrawChangeAsFromNothing(s"the menu $label", topPx)(step))
+        steps.foreach((label, step) => session.shouldDrawChangeAsFromNothing(s"the menu $label")(step))
       }
 
   for scale <- List(1.0, 2.0) do

@@ -47,7 +47,7 @@ class PanelPublishFrameSpec extends AnyFlatSpec with FramesFromNothing:
 
   for
     (name, events)    <- journeys
-    (scale, radiusPx) <- List((1.0, 12), (1.5, 0), (2.0, 12))
+    (scale, radiusPx) <- List((1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 12))
   do
     s"$name, at ${scale}x with corners of $radiusPx px," should "publish every pixel that changes" in {
       val session = Session(scale, withCorners(radiusPx))
