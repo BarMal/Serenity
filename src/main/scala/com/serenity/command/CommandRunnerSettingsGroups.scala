@@ -49,8 +49,10 @@ object CommandRunnerSettingsGroups:
     val document            = context.editingContext.flatMap(_.buffer)
     val showProseTypography = showProseSettings || document.exists(isProseDocument)
     val showCodeTypography  = showCodeSettings || document.exists(isCodeDocument)
-    val onFrontend = SettingsFrontendFilter(Shell.of(capabilities), showAllSettingsRegardlessOfMode)
-    val guiOnly    = FrontendSupport.GuiOnly
+    // Rich-text selection styling has nothing to act on in a Markdown document.
+    val showRichText = showProseSettings || document.contains(BufferKind.RichText)
+    val onFrontend          = SettingsFrontendFilter(Shell.of(capabilities), showAllSettingsRegardlessOfMode)
+    val guiOnly             = FrontendSupport.GuiOnly
     def input(ids: String*): List[CommandSurfaceItem.InputItem] =
       ids.toList.flatMap(id => inputItems.find(_.id == id))
     def group(id: String, label: String, hint: String, children: List[CommandSurfaceItem]) =
@@ -270,7 +272,7 @@ object CommandRunnerSettingsGroups:
           Some(uiFontGroup),
           Some(textScaleGroup)
         ).flatten
-      ) ++ Option.when(showProseTypography && richTextGroup.children.nonEmpty)(richTextGroup)
+      ) ++ Option.when(showRichText && richTextGroup.children.nonEmpty)(richTextGroup)
     )
     val headingsGroup =
       CommandRunnerSettingsHeadingItems.group(optionSelections, inputItems, fontFamilies, onFrontend)
@@ -300,5 +302,5 @@ object CommandRunnerSettingsGroups:
 
   private def isCodeDocument(kind: BufferKind): Boolean =
     kind match
-      case BufferKind.Code(_)                                            => true
+      case BufferKind.Code(_)                                               => true
       case BufferKind.PlainText | BufferKind.Markdown | BufferKind.RichText => false
