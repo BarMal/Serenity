@@ -14,6 +14,8 @@ on:
       - scripts/**
       - src/main/resources/icons/**
       - .github/workflows/desktop-*.yml
+      - .github/actions/build-sdl3/**
+      - ci/macos.entitlements
   workflow_dispatch:
 
 permissions:
@@ -26,9 +28,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A draft, or a pull request from a claude/ branch, builds no image unless it changes how one is packaged.
+  packaging:
+    name: Look for packaging changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.changes.outputs.packaging }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Compare with the base branch
+        id: changes
+        run: python3 -m scripts.packaging_changes HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.artifact_suffix }}
-    if: "!startsWith(github.head_ref, 'claude/') && (github.event_name != 'pull_request' || !github.event.pull_request.draft)"
+    needs: packaging
+    if: "!cancelled() && (needs.packaging.outputs.changed == 'true' || (!startsWith(github.head_ref, 'claude/') && (github.event_name != 'pull_request' || !github.event.pull_request.draft)))"
     runs-on: ${{ matrix.os }}
     # Guess: one successful run (41626282949, 4.7 min on linux-x64) is too few for a p90, and the Debian package has been added since.
     timeout-minutes: 20
@@ -157,7 +178,7 @@ jobs:
             exit 1
           fi
           IMAGE_JAR="$(find dist -type f -path "*/app/Serenity.jar" -print -quit)"
-          if jar tf "$IMAGE_JAR" | grep -E 'skiko-(linux|macos|windows)-' >/dev/null; then
+          if jar tf "$IMAGE_JAR" | grep -E '^[^/]+\.(so|dylib|dll)$' >/dev/null; then
             echo "App image Serenity.jar still contains a Skiko native library" >&2
             exit 1
           fi

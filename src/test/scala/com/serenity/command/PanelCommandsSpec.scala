@@ -73,6 +73,6 @@ class PanelCommandsSpec extends AnyFlatSpec with Matchers:
       command(name).intent shouldBe CommandIntent.View(ViewIntent.FocusInDirection(direction))
       command(name).label shouldBe s"Focus $direction"
       command(name).scope shouldBe CommandScope.core
-      bindings.get(name) shouldBe Some(s"alt+${direction.toString.toLowerCase}")
+      bindings.get(name) shouldBe Some(s"Alt+$direction")
     }
   }

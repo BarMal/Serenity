@@ -1,6 +1,6 @@
 package com.serenity.command
 
-import com.serenity.config.{HotkeyAction, HotkeyConfig, HotkeyTrigger}
+import com.serenity.config.{HotkeyAction, HotkeyConfig, HotkeyTrigger, shown}
 
 /** The one table from a registry command to the keys that run it (issue #1922): the keys bound to the command by id,
   * plus those of the [[HotkeyAction]] that already performs it. The palette shows a command's key from here, so a
@@ -14,10 +14,10 @@ object CommandKeyBindings:
       HotkeyAction.values.toList.flatMap(action => commandFor(action).map(_ -> hotkeys.bindingsFor(action)))
     (byId ++ byAction).groupMap(_._1)(_._2).view.mapValues(_.flatten).toMap.filter(_._2.nonEmpty)
 
-  /** Each bound command's first key, rendered, keyed by command name -- what a palette row shows. */
+  /** Each bound command's first key, as shown, keyed by command name -- what a palette row shows. */
   def displayed(hotkeys: HotkeyConfig): Map[String, String] =
     triggers(hotkeys).toList
-      .flatMap((commandId, keys) => keys.headOption.map(key => commandId.value -> key.render))
+      .flatMap((commandId, keys) => keys.headOption.map(key => commandId.value -> key.shown))
       .toMap
 
   /** The command a key bound by id runs, when the palette would let it run here ([[CommandAvailability]]). */
