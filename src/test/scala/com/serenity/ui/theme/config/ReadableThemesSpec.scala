@@ -15,7 +15,19 @@ class ReadableThemesSpec extends AnyFlatSpec with Matchers:
 
   import Theme.contrastRatio
 
-  private val families = List("vellum", "basalt", "pewter", "cinder", "chalk")
+  private val families = List(
+    "vellum",
+    "basalt",
+    "pewter",
+    "cinder",
+    "chalk",
+    "loam",
+    "sorbet",
+    "broadsheet",
+    "phosphor",
+    "glasshouse",
+    "voltage"
+  )
 
   private val names = List("paper-dark", "harbour-light", "graphite-light", "high-contrast-light") ++
     families.flatMap(family => List(s"$family-light", s"$family-dark"))
