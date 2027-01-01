@@ -359,7 +359,6 @@ private[renderer] object OverlayRowPainter:
 
     if OverlayRowFace.wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
 
-
   final private case class OverlayRowView(row: OverlayRow, useMeasuredCursor: Boolean)
 
   private def scrolledRowView(row: OverlayRow, width: Int): OverlayRowView =
