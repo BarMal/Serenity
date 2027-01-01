@@ -3,7 +3,14 @@ package com.serenity
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfig
 import com.serenity.state.models.SurfaceContent
-import com.serenity.ui.layout.{LayoutRect, ResolvedSurfaceContent, SurfaceContentResolver, SurfaceRenderMode}
+import com.serenity.ui.layout.{
+  CommandRunnerSurfaceComposition,
+  LayoutRect,
+  OverlayTone,
+  ResolvedSurfaceContent,
+  SurfaceContentResolver,
+  SurfaceRenderMode
+}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -28,6 +35,15 @@ class SettingsSearchMessagesSpec extends AnyFlatSpec with Matchers:
     val rows = resolved(runner.openSettings.updateSettingsSearch("zzqx")).rows.map(_.plainText)
 
     rows shouldBe List("No matching settings")
+  }
+
+  it should "say so, muted, on a surface that lays it out in pixels too" in {
+    val boxes = CommandRunnerSurfaceComposition
+      .forRunner(runner.openSettings.updateSettingsSearch("zzqx"), LayoutRect(0, 0, 90, 14), 0.0, 1, true)
+      .paintBoxes
+    val notice = boxes.find(_.text.contains("No matching settings")).getOrElse(fail("no notice"))
+
+    notice.segments.map(_.tone) shouldBe List(OverlayTone.Muted)
   }
 
   it should "list what it finds as before when it finds something" in {
