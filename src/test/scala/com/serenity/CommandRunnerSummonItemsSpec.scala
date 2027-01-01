@@ -42,7 +42,7 @@ class CommandRunnerSummonItemsSpec extends AnyFlatSpec with Matchers:
       )
         .withLetter(ChromeElement.Scrollbar, None)
     )
-    items(custom).map(_.currentValue) shouldBe List("ctrl+alt", "enter", "l", "s", "t", "off", "h")
+    items(custom).map(_.currentValue) shouldBe List("Ctrl+Alt", "Enter", "l", "s", "t", "off", "h")
   }
 
   it should "offer the shipped chord as each row's default" in {
