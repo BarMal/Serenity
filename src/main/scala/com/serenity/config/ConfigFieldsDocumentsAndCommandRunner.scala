@@ -215,6 +215,15 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette_section_headings"
     )(boolean)(_.surfaceConfig.paletteSectionHeadings, (config, value) => config.withPaletteSectionHeadings(value)),
     field(
+      "ui.palette.recent_count",
+      "palette.recent_count",
+      "palette.recent.count",
+      "palette_recent_count"
+    )(int.between(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount))(
+      _.surfaceConfig.paletteRecentCount,
+      (config, value) => config.withPaletteRecentCount(value)
+    ),
+    field(
       "ui.command_runner.cursor_peek.enabled",
       "command_runner.cursor_peek.enabled",
       "command.runner.cursor.peek.enabled",
