@@ -2,6 +2,7 @@ package com.serenity.ui.skia
 
 import scala.util.Try
 
+import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{
   BackendCaches,
@@ -26,7 +27,8 @@ final case class GlFrameSettings(
     textCaches: SurfaceTextCaches,
     backendCaches: BackendCaches,
     screen: ScreenIdentity,
-    window: Option[DevicePixels] = None
+    window: Option[DevicePixels] = None,
+    page: RenderColor = RenderColor.Black
 ):
 
   def framePixels: DevicePixels = DevicePixels(

@@ -152,7 +152,7 @@ final class SkiaGlPresenter private (
       val overlay = overlayAreas(settings.deviceScale)
       val change  = changeSince(shown.get, made, overlay)
       val ledger  = shown.get.ledger.swapping(change)
-      copyFrame(made, canvas, copiesFor(ledger.lackedAt(buffers.age), made))
+      copyFrame(made, canvas, settings, copiesFor(ledger.lackedAt(buffers.age), made))
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
       panel.get.foreach(drawPanel(canvas, _))
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
@@ -174,14 +174,18 @@ final class SkiaGlPresenter private (
     if last.made.exists(_ eq made) then undrawn.get.and(WindowChange.Areas(last.overlay ++ overlay))
     else WindowChange.Whole
 
-  /** `change` as copies; a frame smaller than its window is always copied whole, its edges carried over what is left.
-    */
+  /** `change` as copies; a frame smaller than its window is always copied whole, with what it leaves over filled. */
   private def copiesFor(change: WindowChange, made: SkiaGlTargets.Made): WindowChange =
     val (width, height) = (made.window.getWidth, made.window.getHeight)
     if made.offscreen.getWidth != width || made.offscreen.getHeight != height then WindowChange.Whole
     else WindowChange.asCopies(change, width, height)
 
-  private def copyFrame(made: SkiaGlTargets.Made, canvas: Canvas, copies: WindowChange): Unit =
+  private def copyFrame(
+    made: SkiaGlTargets.Made,
+    canvas: Canvas,
+    settings: GlFrameSettings,
+    copies: WindowChange
+  ): Unit =
     val copy = new Paint()
     copy.setBlendMode(BlendMode.SRC)
     try
@@ -197,9 +201,7 @@ final class SkiaGlPresenter private (
             val _ = canvas.restoreToCount(saved)
           }
         case WindowChange.Whole =>
-          val overWidth  = (made.window.getWidth - made.offscreen.getWidth).max(0)
-          val overHeight = (made.window.getHeight - made.offscreen.getHeight).max(0)
-          if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
+          fillSurround(made, canvas, settings, copy)
           made.offscreen.draw(canvas, 0, 0, copy)
     finally copy.close()
 
@@ -222,6 +224,26 @@ final class SkiaGlPresenter private (
     val right  = math.ceil(area.getRight).toInt + 1
     val bottom = math.ceil(area.getBottom).toInt + 1
     DeviceArea(left, top, right - left, bottom - top)
+
+  /** What a window larger than its frame leaves over. The sliver an odd number of pixels leaves at a whole scale
+    * carries the frame's edges over; anything wider, as a present after the window grew and before a frame was drawn
+    * for it leaves, is cleared to the page, since the frame's edges would repeat the frame across it.
+    */
+  private def fillSurround(made: SkiaGlTargets.Made, canvas: Canvas, settings: GlFrameSettings, copy: Paint): Unit =
+    val (frameWidth, frameHeight) = (made.offscreen.getWidth, made.offscreen.getHeight)
+    val overWidth                 = (made.window.getWidth - frameWidth).max(0)
+    val overHeight                = (made.window.getHeight - frameHeight).max(0)
+    val sliver                    = math.ceil(settings.deviceScale).toInt
+    if overWidth > sliver || overHeight > sliver then
+      val page = new Paint()
+      page.setColor(settings.page.argb)
+      page.setBlendMode(BlendMode.SRC)
+      try
+        val right  = Rect.Companion.makeXYWH(frameWidth.toFloat, 0f, overWidth.toFloat, made.window.getHeight.toFloat)
+        val bottom = Rect.Companion.makeXYWH(0f, frameHeight.toFloat, frameWidth.toFloat, overHeight.toFloat)
+        List(right, bottom).foreach(strip => canvas.drawRect(strip, page): Unit)
+      finally page.close()
+    else if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
 
   /** `made`, on a window surface the size SDL last reported: a present after a resize, before the next frame is drawn,
     * would otherwise put the frame where the old size put it. The old surface if Skia cannot make one that size.
