@@ -26,6 +26,7 @@ object RendererTrialChild:
       timeout: FiniteDuration,
       prepare: IO[Unit] = IO.unit,
       prepareTimeout: FiniteDuration = 10.seconds,
+      prepareWithin: TimeoutPolicy = TimeoutPolicy.wallClock,
       progress: String => IO[Unit] = _ => IO.unit,
       inApp: Option[IO[Window]] = None,
       inAppBursts: Option[IO[BurstWindow]] = None,
@@ -69,7 +70,8 @@ object RendererTrialChild:
       else RendererWorkload.outcome(result, setup.scale, 0.0, Clock.InApp, pixels)
 
   private def prepared(setup: Setup): IO[Unit] =
-    setup.prepare.timeoutTo(
+    setup.prepareWithin.within(
+      setup.prepare,
       setup.prepareTimeout,
       IO.raiseError(
         new IllegalStateException(s"the window took no start-up input within ${setup.prepareTimeout.toSeconds} s")
