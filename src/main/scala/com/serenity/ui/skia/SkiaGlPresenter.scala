@@ -9,7 +9,10 @@ import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
 import com.serenity.ui.renderer.{CaretPaint, DeviceArea, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow, SdlWindow, WindowBuffers}
-import org.jetbrains.skia.{BlendMode, Canvas, Paint, Rect}
+import org.jetbrains.skia.{BlendMode, Canvas, Image, Paint, Rect, SamplingMode}
+
+/** A panel in motion over the page: a picture of it, where it is now in device pixels, and how opaque (0 to 1). */
+final case class MovingPanel(picture: Image, area: Rect, opacity: Float)
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
   * persistent offscreen surface ([[SkiaGlFrames]]); presenting copies onto the window's framebuffer what that buffer
@@ -34,6 +37,8 @@ final class SkiaGlPresenter private (
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
+  private val panel          = new AtomicReference(Option.empty[MovingPanel])
+  private val waitForGpu     = new AtomicBoolean(false)
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val undrawn        = new AtomicReference(WindowChange.Whole: WindowChange)
@@ -79,6 +84,17 @@ final class SkiaGlPresenter private (
     thumbs.set(nextThumbs)
     showCarets(nextCarets)
 
+  /** Shows `next` over the page and its thumbs, beneath the carets, and presents the frame again. Its picture must stay
+    * open until a present without it has run.
+    *
+    * These presents alone wait for the GPU. A panel asks for them faster than a slow GPU fills them, and each one left
+    * queued would hold up the frame of a key typed meanwhile.
+    */
+  def showPanel(next: Option[MovingPanel]): Unit =
+    panel.set(next)
+    waitForGpu.set(true)
+    requestPresent()
+
   /** `callback` runs on the render thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
@@ -116,8 +132,9 @@ final class SkiaGlPresenter private (
       val ledger  = shown.get.ledger.swapping(change)
       copyFrame(made, canvas, copiesFor(ledger.lackedAt(buffers.age), made))
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
+      panel.get.foreach(drawPanel(canvas, _))
       SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
-      context.direct.flushAndSubmit(made.window, false)
+      context.direct.flushAndSubmit(made.window, waitForGpu.getAndSet(false))
       beforeSwap(sdl)
       val swapStarted = System.nanoTime()
       val swapped     = buffers.swap(areasOf(copiesFor(change, made)), made.window.getHeight)
@@ -173,6 +190,20 @@ final class SkiaGlPresenter private (
       val bottom = math.ceil(caret.rect.bottomPx * scale).toInt + 1
       DeviceArea(left, top, right - left, bottom - top)
     }
+
+  private def drawPanel(canvas: Canvas, moving: MovingPanel): Unit =
+    val picture = moving.picture
+    val paint   = new Paint()
+    paint.setAlphaf(moving.opacity)
+    val _ = canvas.drawImageRect(
+      picture,
+      Rect.Companion.makeWH(picture.getWidth.toFloat, picture.getHeight.toFloat),
+      moving.area,
+      SamplingMode.Companion.getLINEAR,
+      paint,
+      true
+    )
+    paint.close()
 
   /** Closes the surfaces, then the context; later frames and presents are refused. Harmless a second time. */
   private def shutDown(): Unit =

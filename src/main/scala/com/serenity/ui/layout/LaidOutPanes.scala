@@ -55,6 +55,26 @@ final class LaidOutPanes(
       if rowMetrics.lineFits(visualRow)
     yield ScreenPosition(text.gridMetrics.toCol(caret.xPx), text.gridMetrics.toRow(caret.yPx))
 
+  /** The first grid row at or below the last pixel of the text line `position` is painted on, or `None` when the pane
+    * does not draw it. A prose row can be several cells tall, so a surface below it must start here, not one cell under
+    * the row its top falls in.
+    */
+  def anchorBottomRow(paneId: PaneId, position: CursorPosition): Option[Int] =
+    for
+      contentRect <- layouts.get(paneId).map(_.contentRect)
+      text        <- textLayouts.get(paneId).flatMap(_.value)
+      (snapshot, rect) <-
+        if text.columns.isEmpty then Some(text.snapshot -> contentRect)
+        else
+          TextGeometry
+            .owningColumn(text.columns, position)
+            .map(placement => placement.snapshot -> TextGeometry.columnRect(contentRect, placement))
+      rowMetrics = TextRowMetrics.forSnapshot(rect, text.gridMetrics, snapshot, snapshot.usesMeasuredLayout)
+      (visualRow, caret) <- TextGeometry.caretPlacement(position, rect, text.gridMetrics, snapshot, rowMetrics)
+      if rowMetrics.lineFits(visualRow)
+      cellHeight = math.max(1, text.gridMetrics.lineHeight)
+    yield (caret.yPx + caret.heightPx + cellHeight - 1) / cellHeight
+
   /** Where a surface hangs off `position` in pane `paneId`: the cell it is painted on, or -- when the pane does not
     * draw it -- the middle of the pane's top row for a position before what the pane shows and of its bottom row for
     * one after, so a surface is always laid out inside the pane (#2570).

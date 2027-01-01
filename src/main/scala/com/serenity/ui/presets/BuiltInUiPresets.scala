@@ -26,7 +26,7 @@ private[presets] object BuiltInUiPresets:
         .withLineNumbers(false)
         .withStatusLine(
           StatusLineConfig(
-            List(StatusSegment.WordCount, StatusSegment.WordGoal, StatusSegment.Mode),
+            List(StatusSegment.WordCount, StatusSegment.WordGoal, StatusSegment.WordsToday, StatusSegment.Mode),
             StatusLinePlacement.Floating
           )
         )
