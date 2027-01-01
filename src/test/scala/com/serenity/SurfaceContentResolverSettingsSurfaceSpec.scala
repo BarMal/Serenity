@@ -188,7 +188,7 @@ class SurfaceContentResolverSettingsSurfaceSpec extends AnyFlatSpec with Matcher
       showKeyHints = true
     )
 
-    resolved.keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back • ←→ change")
+    resolved.keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back")
     resolved.footer shouldBe None
   }
 
