@@ -159,6 +159,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "palette-result-count",
         "palette-underline-matches",
         "palette-section-headings",
+        "palette-inline-completion",
         "palette-recent-count",
         "settings-summon",
         "setting-ui.start_page",

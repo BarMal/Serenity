@@ -66,6 +66,8 @@ final case class SurfaceConfig(
     paletteSectionHeadings: Boolean = true,
     // How many recently run commands open an empty palette query under Recent; 0 drops the section.
     paletteRecentCount: Int = SurfaceConfig.DefaultPaletteRecentCount,
+    // The palette's query offering to finish as the highlighted result's label, as ghost text Tab takes.
+    paletteInlineCompletion: Boolean = false,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.

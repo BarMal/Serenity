@@ -81,7 +81,9 @@ final case class OverlayRow(
     segmentInsetPx: Double = 0.0,
     // In a surface framed by the pixel, what is on the right of a split row ends at its edge, to the pixel.
     endsByPixel: Boolean = false,
-    preedit: Option[ShownPreedit] = None
+    preedit: Option[ShownPreedit] = None,
+    // An inline completion's untyped rest, drawn muted right after a plain row's text.
+    ghost: Option[String] = None
 )
 
 object OverlayRow:

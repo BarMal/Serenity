@@ -47,6 +47,9 @@ object AppConfigOps:
     def withPaletteRecentCount(count: Int): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteRecentCount = count))
 
+    def withPaletteInlineCompletion(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteInlineCompletion = enabled))
+
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
 

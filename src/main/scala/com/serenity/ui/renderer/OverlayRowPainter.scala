@@ -2,7 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.{TextStyle, Theme}
+import com.serenity.ui.theme.Theme
 
 /** Paints one row of a floating surface: the row's background, then its glyphs in whatever arrangement its
   * [[OverlayRowLayout]] calls for, then its caret. Split out of [[TextOverlayRenderer]], which owns the surface as a
@@ -142,7 +142,7 @@ private[renderer] object OverlayRowPainter:
     val rowLeftXPx  = cellMetrics.toPixelX(x)
     val rowRightXPx = cellMetrics.toPixelX(x + width)
 
-    val glyphs = if surface.text.measuresText then withoutPreedit(rowView.row) else rowView.row
+    val glyphs = if surface.text.measuresText then OverlayRowPreedit.withoutPreedit(rowView.row) else rowView.row
     val measure = Option.when(surface.text.measuresText)(
       RowMeasure(
         advances,
@@ -194,10 +194,11 @@ private[renderer] object OverlayRowPainter:
                 font
               )
           else if rowView.useMeasuredCursor && shouldUseMeasuredCursor(surface) then
+            val yPx = pixelY.getOrElse(cellMetrics.toPixelY(y))
             renderMeasuredPlainRow(
               surface,
               indentedX,
-              pixelY.getOrElse(cellMetrics.toPixelY(y)),
+              yPx,
               indentedWidth,
               glyphs.plainText,
               font,
@@ -206,7 +207,23 @@ private[renderer] object OverlayRowPainter:
               advances,
               rowRightXPx
             )
-          else CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
+            if glyphs.ghost.isDefined then
+              CompletionGhost.renderMeasured(
+                surface,
+                indentedX,
+                yPx,
+                glyphs,
+                theme,
+                rowForeground,
+                font,
+                cellMetrics,
+                advances,
+                rowRightXPx
+              )
+          else
+            CharacterRenderer.renderStringPlain(surface, indentedX, y, glyphs.plainText.take(indentedWidth))
+            if glyphs.ghost.isDefined then
+              CompletionGhost.renderCells(surface, indentedX, y, indentedWidth, glyphs, theme, rowForeground)
         case OverlayRowLayout.Distributed =>
           OverlaySegmentRowRenderer.renderDistributedRow(
             surface,
@@ -283,12 +300,13 @@ private[renderer] object OverlayRowPainter:
 
     if surface.text.measuresText then
       rowView.row.preedit.foreach(
-        renderPreedit(
+        OverlayRowPreedit.renderPreedit(
           surface,
           x,
           width,
           pixelY.getOrElse(cellMetrics.toPixelY(y)),
-          rowView,
+          rowView.row,
+          rowView.useMeasuredCursor,
           _,
           theme,
           rowForeground,
@@ -348,90 +366,6 @@ private[renderer] object OverlayRowPainter:
 
   final private case class OverlayRowView(row: OverlayRow, useMeasuredCursor: Boolean)
 
-  /** `row` with spaces where its pre-edit and the rest of the field are: [[renderPreedit]] draws those, measured, and a
-    * row in segments would put wide characters elsewhere, on the cell grid.
-    */
-  private def withoutPreedit(row: OverlayRow): OverlayRow =
-    row.preedit.fold(row) { preedit =>
-      val drawnLater = preedit.end - preedit.start + preedit.after.length
-      def blankedFrom(text: String, from: Int): String =
-        text.take(from) + " " * drawnLater.min(text.length - from) + text.drop(from + drawnLater)
-      row.copy(
-        plainText = blankedFrom(row.plainText, preedit.start.max(0).min(row.plainText.length)),
-        segments = preedit.segment.fold(row.segments) { index =>
-          row.segments.zipWithIndex.map { (segment, at) =>
-            if at == index then
-              segment.copy(text = blankedFrom(segment.text, (segment.text.length - drawnLater).max(0)))
-            else segment
-          }
-        }
-      )
-    }
-
-  /** Draws the pre-edit in its place in the row, as the document shows one ([[CompositionStyling]]): underlined, the
-    * clause being converted on the selection background. Its place is found as the caret's is, whatever the row's
-    * layout. Only a surface that measures text has an input method composing over it; a terminal does its own.
-    */
-  private def renderPreedit(
-    surface: RenderSurface,
-    x: Int,
-    width: Int,
-    yPx: Int,
-    rowView: OverlayRowView,
-    preedit: ShownPreedit,
-    theme: Theme,
-    foreground: RenderColor,
-    background: RenderColor,
-    font: FontSpec,
-    cellMetrics: CellMetrics,
-    baselinePx: Int,
-    advances: MeasuredTextAdvances
-  ): Unit =
-    val rowStyle    = if rowView.row.selected then theme.focusStyle else TextStyle.normal
-    val rightEdgePx = cellMetrics.toPixelX(x + width).toFloat
-    def pxAt(column: Int): Option[Float] =
-      OverlayRowCaret
-        .placement(rowView.row, x, width, column, rowView.useMeasuredCursor)
-        .map(place => cellMetrics.toPixelX(place.x) + advances.advanceOf(place.textBeforeCursor, font))
-    def draw(start: Int, end: Int, style: TextStyle, foreground: RenderColor, background: RenderColor): Unit =
-      for
-        startPx <- pxAt(start)
-        endPx   <- pxAt(end).map(_.min(rightEdgePx))
-        if endPx > startPx
-      do
-        surface.setForegroundColor(foreground)
-        surface.setBackgroundColor(background)
-        surface.enableStyle(style)
-        surface.text.drawRunPx(
-          startPx,
-          yPx,
-          endPx - startPx,
-          cellMetrics.lineHeight,
-          baselinePx,
-          rowView.row.plainText.substring(start, end)
-        )
-        surface.disableStyle(style)
-    val from = preedit.start.max(0)
-    val to   = preedit.end.min(rowView.row.plainText.length)
-    val edges = (from :: to :: preedit.clauses.flatMap(clause =>
-      List(preedit.start + clause.start, preedit.start + clause.end)
-    )).filter(edge => edge >= from && edge <= to).distinct.sorted
-    edges.zip(edges.drop(1)).foreach { (start, end) =>
-      val converting = preedit.clauses.exists(clause =>
-        clause.selected && start >= preedit.start + clause.start && start < preedit.start + clause.end
-      )
-      draw(
-        start,
-        end,
-        rowStyle.copy(isUnderlined = true),
-        if converting then theme.selection.foreground else foreground,
-        if converting then theme.selection.background else background
-      )
-    }
-    draw(to, (to + preedit.after.length).min(rowView.row.plainText.length), rowStyle, foreground, background)
-    surface.setForegroundColor(foreground)
-    surface.setBackgroundColor(background)
-
   private def scrolledRowView(row: OverlayRow, width: Int): OverlayRowView =
     val useMeasuredCursor = row.cursorColumn.nonEmpty
     val scrollOffset =
@@ -454,6 +388,7 @@ private[renderer] object OverlayRowPainter:
           plainText = visibleText,
           cursorColumn = row.cursorColumn.map(_ - scrollOffset).filter(_ >= 0),
           preedit = row.preedit.map(_.shifted(-scrollOffset)),
+          ghost = None,
           segments = Nil,
           layout = OverlayRowLayout.Plain
         ),
