@@ -291,7 +291,7 @@ jobs:
             exit 1
           fi
           IMAGE_JAR="$(find dist -type f -path "*/app/Serenity.jar" -print -quit)"
-          if jar tf "$IMAGE_JAR" | grep -E 'skiko-(linux|macos|windows)-' >/dev/null; then
+          if jar tf "$IMAGE_JAR" | grep -E 'skiko-.*\.(so|dylib|dll)' >/dev/null; then
             echo "App image Serenity.jar still contains a Skiko native library" >&2
             exit 1
           fi

@@ -108,7 +108,7 @@ jobs:
           cp target/scala-*/Serenity.jar probe/Serenity.jar
           java scripts/SkikoNatives.java probe/Serenity.jar probe/natives linux-x64
           ls -l probe/natives
-          jar tf probe/Serenity.jar | { ! grep -E 'skiko-(linux|macos|windows)-'; }
+          jar tf probe/Serenity.jar | { ! grep -E 'skiko-.*\.(so|dylib|dll)'; }
 
       - name: Probe with the default render API
         shell: bash

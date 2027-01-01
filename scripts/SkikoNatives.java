@@ -15,15 +15,18 @@ import java.util.regex.Pattern;
  *
  *   java scripts/SkikoNatives.java path/to/Serenity.jar path/to/natives linux-x64
  *
- * The native for the named target is copied into the directory; every Skiko native entry (that target's, the other
+ * The libraries for the named target are copied into the directory; every Skiko native entry (that target's, the other
  * architecture's dylib that the macOS runtime jar always carries, and the .sha256 files) is then deleted from the jar.
  * The jar therefore holds no Mach-O binary for notarisation to inspect, and Skiko can only load the signed copy that
  * -Dskiko.library.path points at. On Windows the ICU data file icudtl.dat travels with the DLL: Skiko's native code
  * looks for it in the DLL's own directory.
  */
 public final class SkikoNatives {
-  private static final Pattern NATIVE_ENTRY = Pattern.compile(
-      "(?:lib)?skiko-(?:linux|macos|windows)-(?:x64|arm64)\\.(?:so|dylib|dll)(?:\\.sha256)?|icudtl\\.dat");
+  private static final Pattern NATIVE_ENTRY =
+      Pattern.compile("(?:lib)?skiko-.*\\.(?:so|dylib|dll)(?:\\.sha256)?|icudtl\\.dat");
+
+  /** Skiko loads the GPU backend and the window layer from libraries of their own, beside the one that holds Skia. */
+  private static final List<String> FAMILIES = List.of("skiko", "skiko-ganesh", "skiko-platform");
 
   private SkikoNatives() {}
 
@@ -53,7 +56,7 @@ public final class SkikoNatives {
       }
       for (Path entry : nativeEntries) {
         String name = entry.getFileName().toString();
-        boolean library = name.contains("skiko-" + target + ".") && !name.endsWith(".sha256");
+        boolean library = name.contains("-" + target + ".") && !name.endsWith(".sha256");
         boolean icuData = windows && name.equals("icudtl.dat");
         if (library || icuData) {
           Files.copy(entry, natives.resolve(name), StandardCopyOption.REPLACE_EXISTING);
@@ -64,8 +67,12 @@ public final class SkikoNatives {
       }
     }
 
-    if (extracted.stream().noneMatch(name -> name.contains("skiko-" + target + "."))) {
-      System.err.println("No Skiko native for " + target + " found in " + jar + "; was it assembled with"
+    List<String> missing = FAMILIES.stream()
+        .map(family -> libraryFile(family, target))
+        .filter(library -> !extracted.contains(library))
+        .toList();
+    if (!missing.isEmpty()) {
+      System.err.println("Missing from " + jar + ": " + String.join(", ", missing) + "; was it assembled with"
           + " SERENITY_SKIKO_TARGET=" + target + "?");
       System.exit(1);
     }
@@ -75,5 +82,12 @@ public final class SkikoNatives {
     }
     System.out.println("Extracted to " + natives + ": " + String.join(", ", extracted));
     System.out.println("Removed from " + jar + ": " + String.join(", ", removed));
+  }
+
+  private static String libraryFile(String family, String target) {
+    if (target.startsWith("windows-")) {
+      return family + "-" + target + ".dll";
+    }
+    return "lib" + family + "-" + target + (target.startsWith("macos-") ? ".dylib" : ".so");
   }
 }
