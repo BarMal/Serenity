@@ -319,26 +319,29 @@ final class SkiaTextMeasurer(
           0,
           tail.glyphs.length
         )
-    glyphsHold && {
-      if measuredAsLatin(text, font) then
-        // Latin runs are drawn from these very positions, so the glyphs agreeing glyph for glyph is the cut holding.
-        val headGlyphs = head.xs.length
-        @annotation.tailrec
-        def positionsHold(glyph: Int): Boolean =
-          glyph >= whole.xs.length ||
-            (math.abs(
-              whole.xs(glyph) - (if glyph < headGlyphs then head.xs(glyph)
-                                 else tail.xs(glyph - headGlyphs) + head.width)
-            ) <= CutTolerancePx && positionsHold(glyph + 1))
-        math.abs(whole.width - head.width - tail.width) <= CutTolerancePx && positionsHold(0)
-      else
-        val wholeCarets = shapedCarets(text, font)
-        val headCarets  = shapedCarets(text.substring(0, cut), font)
-        val tailCarets  = shapedCarets(text.substring(cut), font)
-        wholeCarets.indices.forall { index =>
-          val rebuilt = if index <= cut then headCarets(index) else headCarets(cut) + tailCarets(index - cut)
-          math.abs(wholeCarets(index) - rebuilt) <= CutTolerancePx
-        }
+    val headGlyphs = head.xs.length
+    @annotation.tailrec
+    def positionsHold(glyph: Int): Boolean =
+      glyph >= whole.xs.length ||
+        (math.abs(
+          whole.xs(glyph) - (if glyph < headGlyphs then head.xs(glyph)
+                             else tail.xs(glyph - headGlyphs) + head.width)
+        ) <= CutTolerancePx && positionsHold(glyph + 1))
+    glyphsHold && math.abs(whole.width - head.width - tail.width) <= CutTolerancePx && positionsHold(0) &&
+    (measuredAsLatin(text, font) || drawnCaretsHold(text, cut, font))
+
+  /** Whether the carets of `text` as it is drawn are those of its halves. Latin runs are drawn from the positions the
+    * font gives them. Other text may be drawn in fallback fonts, which can also hide what the font itself does at the
+    * cut: a full stop after a character it lacks is drawn in that character's font, and kerns with the next letter only
+    * once a row begins at it.
+    */
+  private def drawnCaretsHold(text: String, cut: Int, font: ShapingFont): Boolean =
+    val wholeCarets = shapedCarets(text, font)
+    val headCarets  = shapedCarets(text.substring(0, cut), font)
+    val tailCarets  = shapedCarets(text.substring(cut), font)
+    wholeCarets.indices.forall { index =>
+      val rebuilt = if index <= cut then headCarets(index) else headCarets(cut) + tailCarets(index - cut)
+      math.abs(wholeCarets(index) - rebuilt) <= CutTolerancePx
     }
 
   /** [[shapedCarets]] and how far kerning pulled each character's glyph towards the glyphs before it, which a row that

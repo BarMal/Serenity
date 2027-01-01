@@ -210,4 +210,53 @@ else
   echo "No OS memory samples."
 fi
 
+linux_mem_log="$dir/linux-mem.log"
+if [ -s "$linux_mem_log" ]; then
+  echo
+  # Records from sample-linux-memory.sh (Linux runners). A JVM thread that is runnable yet misses a safepoint for a
+  # second is one the machine did not run: a major fault waits on the disk, steal is time the host gave elsewhere.
+  intervals="$(mktemp)"
+  awk -F '\t' -v intervals="$intervals" '
+    function pct(part, whole) { return whole > 0 ? 100 * part / whole : 0 }
+    NF >= 14 {
+      samples++
+      if (samples == 1) { firstEpoch = $2; firstFaults = $6; firstIn = $7; firstOut = $8; firstTicks = $9; firstSteal = $10; firstWait = $11; lowest = $3 }
+      if ($3 + 0 < lowest + 0) lowest = $3
+      used = $4 - $5
+      if (used > mostSwap) mostSwap = used
+      swapTotal = $4
+      # Each sbt invocation is a JVM of its own, whose fault count starts again from zero.
+      jvmFaults = 0
+      if ($12 != "-") {
+        seenJvm = 1
+        jvmFaults = ($12 == prevPid) ? $13 - prevJvm : $13
+        allJvmFaults += jvmFaults
+        if ($14 + 0 > largestRss) largestRss = $14
+      }
+      if (samples > 1) {
+        ticks = $9 - prevTicks
+        printf "%d\t%s\t%d\t%d\t%.1f\t%.1f\t%s\t%d\n", $6 - prevFaults, $1, $7 - prevIn, $8 - prevOut, pct($10 - prevSteal, ticks), pct($11 - prevWait, ticks), $3, jvmFaults > intervals
+      }
+      prevFaults = $6; prevIn = $7; prevOut = $8; prevTicks = $9; prevSteal = $10; prevWait = $11; prevJvm = $13; prevPid = $12
+      lastEpoch = $2; lastFaults = $6; lastIn = $7; lastOut = $8; lastTicks = $9; lastSteal = $10; lastWait = $11
+    }
+    END {
+      printf "Linux memory: %d samples over %d s.\n", samples, lastEpoch - firstEpoch
+      printf "Lowest MemAvailable: %d MB. Most swap in use: %d MB of %d MB.\n", lowest, mostSwap, swapTotal
+      ticks = lastTicks - firstTicks
+      printf "Across the run: %d major faults, %d pages swapped in, %d swapped out; steal %.1f%% and iowait %.1f%% of CPU time.\n", lastFaults - firstFaults, lastIn - firstIn, lastOut - firstOut, pct(lastSteal - firstSteal, ticks), pct(lastWait - firstWait, ticks)
+      if (seenJvm) printf "sbt JVM: largest resident %d MB, %d major faults.\n", largestRss, allJvmFaults
+      else print "sbt JVM: not seen."
+    }
+  ' "$linux_mem_log"
+  if [ -s "$intervals" ]; then
+    echo
+    echo "| Interval ending | Major faults | Swap-ins | Swap-outs | Steal % | iowait % | MemAvailable MB | JVM major faults |"
+    echo "|---|---:|---:|---:|---:|---:|---:|---:|"
+    sort -t "$tab" -k1,1nr "$intervals" | head -n 5 |
+      awk -F '\t' '{ printf "| %s | %s | %s | %s | %s | %s | %s | %s |\n", $2, $1, $3, $4, $5, $6, $7, $8 }'
+  fi
+  rm -f "$intervals"
+fi
+
 exit 0
