@@ -6,7 +6,7 @@ import com.serenity.config.AppConfig
 import com.serenity.state.models.UiSurface
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{TextStyle, Theme}
 
 object TextOverlayRenderer:
 
@@ -114,13 +114,18 @@ object TextOverlayRenderer:
     // A floating panel is painted rarely, and keeps the exact shape clip.
     val radiusPx   = config.scaledUiCornerRadiusPx
     val shapedFill = isQuietLine && corners.any && radiusPx > 0
-    withOptionalRoundRectClip(surface, rect, if shapedFill then RoundedCorners.None else corners, radiusPx) {
+    val framePx    = overlay.framePx(cellMetrics)
+    withOptionalRoundRectClip(surface, rect, framePx, if shapedFill then RoundedCorners.None else corners, radiusPx) {
       surface.setForegroundColor(fg)
       surface.setBackgroundColor(bg)
       val filled = shapedFill && surface.panelOutlines.exists(
         _.fillRoundRect(rect.x, rect.y, rect.width, rect.height, corners, radiusPx, bg)
       )
-      if !filled then for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " " * rect.width)
+      framePx match
+        case Some(frame) => surface.pixels.fillPixelRect(frame.xPx, frame.yPx, frame.widthPx, frame.heightPx, bg)
+        case None if !filled =>
+          for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " " * rect.width)
+        case None => ()
       overlay.noticeLevel
         .filter(_ => config.surfaceConfig.noticeAccentBar)
         .foreach(level => drawAccentBar(surface, rect, NoticeTinting.hue(theme, level), cellMetrics))
@@ -152,7 +157,7 @@ object TextOverlayRenderer:
         )
     }
     // The status row and the tab strip are both quiet single lines, not floating panels: no border.
-    if !isQuietLine then drawBorder(surface, overlay, theme, config, corners)
+    if !isQuietLine then drawBorder(surface, overlay, framePx, theme, config, corners)
 
     surface.effects.foreach(_.setAlpha(1.0f))
     surface.setForegroundColor(theme.foreground)
@@ -200,6 +205,7 @@ object TextOverlayRenderer:
   private def drawBorder(
     surface: RenderSurface,
     overlay: TextOverlayView,
+    framePx: Option[PixelRect],
     theme: Theme,
     config: AppConfig,
     corners: RoundedCorners
@@ -209,18 +215,14 @@ object TextOverlayRenderer:
     // bar is kept out by its caller instead: it paints edge to edge although `borderCellsFor` gives its content kind
     // the default border.
     if overlay.borderCells > 0 && rect.width >= 2 && rect.height >= 2 then
-      surface.panelOutlines.foreach(
-        _.strokeRoundRect(
-          rect.x,
-          rect.y,
-          rect.width,
-          rect.height,
-          corners,
-          config.scaledUiCornerRadiusPx,
-          theme.border,
-          config.scaledUiOutlineThicknessPx
-        )
-      )
+      val (radiusPx, thicknessPx) = (config.scaledUiCornerRadiusPx, config.scaledUiOutlineThicknessPx)
+      surface.panelOutlines.foreach { outlines =>
+        framePx match
+          case Some(frame) => outlines.strokeRoundPixelRect(frame, corners, radiusPx, theme.border, thicknessPx)
+          case None =>
+            outlines
+              .strokeRoundRect(rect.x, rect.y, rect.width, rect.height, corners, radiusPx, theme.border, thicknessPx)
+      }
 
   /** Falls back to running `render` unclipped when the surface can't clip -- content still draws. A rounded clip shapes
     * the fill like the outline, so no square corner shows outside an arc; with nothing to round it is the plain
@@ -229,10 +231,13 @@ object TextOverlayRenderer:
   private def withOptionalRoundRectClip(
     surface: RenderSurface,
     rect: LayoutRect,
+    framePx: Option[PixelRect],
     corners: RoundedCorners,
     radiusPx: Int
   )(render: => Unit): Unit =
     surface.panelOutlines match
+      case Some(outlines) if framePx.isDefined =>
+        framePx.foreach(outlines.withRoundPixelClip(_, corners, radiusPx)(render))
       case Some(outlines) if corners.any && radiusPx > 0 =>
         outlines.withRoundRectClip(rect.x, rect.y, rect.width, rect.height, corners, radiusPx)(render)
       case Some(outlines) => outlines.withRectClip(rect.x, rect.y, rect.width, rect.height)(render)
@@ -281,8 +286,9 @@ object TextOverlayRenderer:
           // away -- pixel positioning must come from the box's own exact offset, not from that rounded cell row, or a
           // fractional gap renders as no gap at all.
           pixelY = Some(math.round(rect.y * cellMetrics.lineHeight).toInt),
-          pixelHeight = Some(math.max(1, math.round(rect.height).toInt) * cellMetrics.lineHeight)
+          pixelHeight = Some(math.round(math.max(1.0, rect.height) * cellMetrics.lineHeight).toInt)
         )
+        if box.bold then surface.enableStyle(TextStyle.bold)
         if box.selected && highlightRadiusPx > 0 && isCloseBox(box) then
           // The active tab's close box fills a square, which would poke out past the pill's rounded right corners.
           val tabEnd = RoundedCorners(topLeft = false, topRight = true, bottomRight = true, bottomLeft = false)
@@ -292,6 +298,7 @@ object TextOverlayRenderer:
             )
           )
         else paint()
+        if box.bold then surface.disableStyle(TextStyle.bold)
       }
     }
 
@@ -323,6 +330,7 @@ object TextOverlayRenderer:
       selected = box.selected,
       cursorColumn = box.cursorOffset,
       preedit = box.preedit,
+      ghost = box.completion,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
       layout =

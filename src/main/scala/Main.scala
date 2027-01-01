@@ -485,7 +485,7 @@ object Main extends IOApp:
                   InputSettings(
                     () => host.view.metrics,
                     () => displayState.uiMetrics,
-                    appConfig.inputConfig.wheelScrollLines,
+                    () => router.wheelScrollLines,
                     frameTimings,
                     ImeDiagnostics.fromEnvironment(sys.env)
                   )
