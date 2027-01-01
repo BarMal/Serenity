@@ -2,7 +2,7 @@ package com.serenity.ui.layout
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
-import com.serenity.state.models.AppState
+import com.serenity.state.models.{AppState, ColumnMode}
 
 /** Remembers the last few chrome layouts, so one keystroke's scene, accessibility, hit-testing and toolbar paths share
   * a single `calculateLayoutWithUI` instead of each laying out the whole window again (#1919, #1946).
@@ -72,6 +72,7 @@ object ChromeLayoutMemo:
         values = List(
           statusLineSurface,
           state.chrome,
+          ColumnMode.panes(state),
           runtime.menuBar.shown,
           persisted.bufferOrder.size,
           runtime.pointerGesture.cursorPeekResolvedAnchor

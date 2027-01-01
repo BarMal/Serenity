@@ -86,7 +86,16 @@ class CommandRunnerSettingsSearchSpec extends AnyFlatSpec with Matchers:
       "ui-corner-radius",
       "docked-corner-style",
       "pane-header-corners",
-      "tab-max-width"
+      "tab-max-width",
+      "setting-ui.render.skia_vsync",
+      "setting-ui.render.skia_frames",
+      "setting-ui.render.cache_capacity",
+      "setting-ui.render.frame_timing",
+      "setting-ui.render.latency_trace",
+      "setting-startup.warm_up",
+      "setting-performance.memory.compact",
+      "setting-document.analysis_debounce_ms",
+      "setting-document.outline_debounce_ms"
     )
   }
 

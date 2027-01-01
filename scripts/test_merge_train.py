@@ -10,10 +10,13 @@ re-run once (owner's flake rule), then is halved until the culprit is found and 
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import io
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -22,6 +25,9 @@ from pathlib import Path
 from typing import Callable
 
 from scripts import merge_train as mt
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import compare_perf_runs  # noqa: E402
 
 _NOW = datetime(2026, 11, 3, 16, 0, tzinfo=timezone.utc)
 _MOVED = datetime(2026, 11, 5, 12, 0, tzinfo=timezone.utc)  # when master last moved, in the hold tests
@@ -250,6 +256,9 @@ class FakeGitHub:
         self.failed_suites_of_run: dict[int, list[mt.FailedSuite]] = {}
         self.suites_read: list[tuple[int, int]] = []
         self.changed: dict[int, list[str]] = {}
+        self.unjudged: dict[int, mt.UnjudgedRows] = {}
+        self.unjudged_looked_up: list[int] = []
+        self.comment_error: Exception | None = None
         self.merge_fails_for: set[int] = set()
         self.extra_on_merge: tuple[str, str] | None = None
 
@@ -264,6 +273,10 @@ class FakeGitHub:
     def failed_suites(self, run_id: int, attempt: int) -> list[mt.FailedSuite]:
         self.suites_read.append((run_id, attempt))
         return self.failed_suites_of_run.get(run_id, [])
+
+    def unjudged_benchmarks(self, run_id: int) -> mt.UnjudgedRows:
+        self.unjudged_looked_up.append(run_id)
+        return self.unjudged.get(run_id, mt.UnjudgedRows())
 
     def open_candidates(self) -> list[mt.Candidate]:
         return [c for n, c in sorted(self.candidates.items()) if n not in self.merged]
@@ -311,6 +324,8 @@ class FakeGitHub:
             self.notes[number] = note
 
     def comment(self, number: int, body: str) -> None:
+        if self.comment_error is not None:
+            raise self.comment_error
         self.comments.append((number, body))
         held = mt.held_heads_in([body])
         ejected = mt.ejected_heads_in([body])
@@ -345,6 +360,7 @@ class TrainRig(unittest.TestCase):
             flake_issue=flake_issue,
             now=lambda: self.clock,
             log=self.log.append,
+            summary=self.summary.append,
         )
 
     def _live_branch(self) -> str | None:
@@ -1093,6 +1109,125 @@ class RestFailedSuiteTests(unittest.TestCase):
         self.assertEqual(101, len(names))
         self.assertEqual("last.txt", names[-1])
         self.assertEqual(2, len(rest.paths))
+
+
+class UnjudgedBenchmarkTests(TrainRig):
+    """The perf gate passes a row only one side measured, so the train says which rows those were when it merges."""
+
+    _PERF = "src/test/scala/com/serenity/perf/NovelBenchmarks.scala"
+    _ROWS = mt.UnjudgedRows(new=("novel.b",), gone=("novel.a",))
+
+    def _green_train(self, paths: dict[int, str], rows: mt.UnjudgedRows = _ROWS) -> None:
+        for number, path in paths.items():
+            self.github.add_pr(number, path, "x\n")
+        self._train().tick()
+        branch = self._live_branch()
+        assert branch is not None
+        self._finish(branch)
+        self.github.unjudged[10] = rows
+
+    def test_the_pull_request_that_touched_the_benchmarks_is_told_which_rows_are_new_and_gone(self) -> None:
+        self._green_train({1: "a.txt", 2: self._PERF})
+        self._train().tick()
+        self.assertEqual([1, 2], self.github.merged)
+        [(number, body)] = self.github.comments
+        self.assertEqual(2, number)
+        self.assertIn("New: `novel.b`", body)
+        self.assertIn("Gone: `novel.a`", body)
+        self.assertTrue(body.endswith(mt.COMMENT_FOOTER))
+
+    def test_every_pull_request_is_told_when_none_touched_the_benchmarks(self) -> None:
+        self._green_train({1: "a.txt", 2: "b.txt"})
+        self._train().tick()
+        self.assertEqual([1, 2], [number for number, _ in self.github.comments])
+
+    def test_the_rows_are_in_the_run_summary_too(self) -> None:
+        self._green_train({1: self._PERF})
+        self._train().tick()
+        [text] = self.summary
+        self.assertIn("#1", text)
+        self.assertIn("New: `novel.b`", text)
+
+    def test_nothing_is_said_when_both_sides_measured_the_same_rows(self) -> None:
+        self._green_train({1: self._PERF}, mt.UnjudgedRows())
+        self._train().tick()
+        self.assertEqual([1], self.github.merged)
+        self.assertEqual(([], []), (self.github.comments, self.summary))
+
+    def test_only_the_side_that_has_rows_is_listed(self) -> None:
+        self._green_train({1: self._PERF}, mt.UnjudgedRows(new=("novel.b",)))
+        self._train().tick()
+        self.assertNotIn("Gone", self.github.comments[0][1])
+
+    def test_a_comment_that_cannot_be_posted_does_not_stop_the_train(self) -> None:
+        self._green_train({1: self._PERF})
+        self.github.add_pr(2, "b.txt", "x\n")
+        self.github.comment_error = urllib.error.URLError("down")
+        self._train().tick()
+        self.assertEqual([1], self.github.merged)
+        self.assertEqual([2], self._train_numbers())
+        self.assertTrue(any("could not say" in line.lower() for line in self.log))
+
+    def test_a_dry_run_reads_and_says_nothing(self) -> None:
+        self._green_train({1: self._PERF})
+        self._train(dry_run=True).tick()
+        self.assertEqual([], self.github.unjudged_looked_up)
+        self.assertEqual([], self.github.comments)
+
+
+class UnjudgedRowsLogTests(unittest.TestCase):
+    _STAMP = "2026-12-31T01:37:51.0000000Z "
+
+    def test_the_rows_are_read_from_the_notices_a_job_log_shows(self) -> None:
+        log = (
+            f"{self._STAMP}novel.b    (new)   1.0   -\n"
+            f"{self._STAMP}##[notice]2 benchmark(s) only on the head, not judged: novel.b, novel.c\n"
+            f"{self._STAMP}##[notice]1 benchmark(s) only on the base, not judged: novel.a\n"
+        )
+        self.assertEqual(mt.UnjudgedRows(("novel.b", "novel.c"), ("novel.a",)), mt.unjudged_rows_in_log(log))
+
+    def test_a_log_without_them_has_none(self) -> None:
+        self.assertEqual(mt.UnjudgedRows(), mt.unjudged_rows_in_log(f"{self._STAMP}##[notice]something else\n"))
+
+    def test_what_the_perf_gate_prints_is_what_is_read(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare_perf_runs.report_one_sided([("novel.b", 1.0), ("novel.c", 2.0)], [("novel.a", 3.0)], None)
+        self.assertEqual(mt.UnjudgedRows(("novel.b", "novel.c"), ("novel.a",)), mt.unjudged_rows_in_log(out.getvalue()))
+
+
+class RestUnjudgedBenchmarkTests(unittest.TestCase):
+    @staticmethod
+    def _notice(side: str, *names: str) -> str:
+        return f"##[notice]{len(names)} benchmark(s) only on the {side}, not judged: {', '.join(names)}\n"
+
+    @staticmethod
+    def _job(job_id: int, name: str, conclusion: str = "success") -> dict:
+        return {"id": job_id, "name": name, "conclusion": conclusion}
+
+    def test_the_shards_are_read_together_and_no_other_job_is(self) -> None:
+        rest = _StubRestJobs(
+            [
+                self._job(1, "Performance benchmarks (shard 1/3)"),
+                self._job(2, "Performance benchmarks (shard 2/3)"),
+                self._job(3, "Script tests"),
+                self._job(4, "Performance benchmarks (2x HiDPI, shard 1/2)", "skipped"),
+            ],
+            {
+                1: self._notice("head", "z", "b"),
+                2: self._notice("head", "a") + self._notice("base", "old"),
+                3: self._notice("head", "wrong"),
+                4: self._notice("head", "wrong"),
+            },
+        )
+        self.assertEqual(mt.UnjudgedRows(("a", "b", "z"), ("old",)), rest.unjudged_benchmarks(7))
+
+    def test_a_shard_whose_log_cannot_be_fetched_leaves_the_others(self) -> None:
+        rest = _StubRestJobs(
+            [self._job(1, "Performance benchmarks (shard 1/3)"), self._job(2, "Performance benchmarks (shard 2/3)")],
+            {2: self._notice("base", "old")},
+        )
+        self.assertEqual(mt.UnjudgedRows((), ("old",)), rest.unjudged_benchmarks(7))
 
 
 _WAKE = "Wake the merge train"

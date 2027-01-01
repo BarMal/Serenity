@@ -141,15 +141,15 @@ object Damage:
 
   /** As [[isBufferRowsOnly]], also allowing [[Chrome]], [[PaneChrome]], [[Scrollbar]] and the tab strip's and menu
     * bar's [[Surface]]: the status row, each pane's header and scrollbar, the strip and the bar have a known rect of
-    * their own, so they can join a bounded repaint rather than force the whole canvas. Any other surface may reach
-    * pixels its rect does not describe, so it still does not.
+    * their own, so they can join a bounded repaint rather than force the whole canvas, as can the `panels` whose rects
+    * the caller knows. Any other surface may reach pixels its rect does not describe, so it still does not.
     */
-  def isBufferRowsOrChromeOnly(damage: Damage): Boolean =
+  def isBufferRowsOrChromeOnly(damage: Damage, panels: SurfaceId => Boolean = _ => false): Boolean =
     flatten(damage).forall {
       case BufferRows(_, _) | BufferCells(_, _, _, _) | BufferAll(_) | BufferRowsFrom(_, _) | BufferScrolled(_) |
           Chrome | PaneChrome(_) | Scrollbar(_) =>
         true
-      case Surface(id) => id == UiSurface.TabBarSurfaceId || id == UiSurface.MenuBarSurfaceId
+      case Surface(id) => id == UiSurface.TabBarSurfaceId || id == UiSurface.MenuBarSurfaceId || panels(id)
       case _           => false
     }
 
