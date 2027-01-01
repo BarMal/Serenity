@@ -1,6 +1,7 @@
 package com.serenity.config
 
-/** Command-runner spacing, unhighlighted code, render cadence and wheel-scroll operations on [[AppConfig]].
+/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll, writing-day and find operations on
+  * [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
   * importing this object: `import com.serenity.config.AppConfigOps.*`.
@@ -8,6 +9,28 @@ package com.serenity.config
 object AppConfigOps:
 
   extension (appConfig: AppConfig)
+
+    /** Counts the words written today net of cuts, or only what was added (#3225). */
+    def withWordsToday(count: WordsTodayCount): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(wordsToday = count))
+
+    /** Starts a writing day at midnight, or after the configured idle gap. */
+    def withDayStart(mode: DayStartMode): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStart = mode))
+
+    /** The hours away after which a new writing day starts, when the day starts after idling. */
+    def withDayStartIdleHours(hours: Int): AppConfig =
+      appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStartIdleHours = hours))
+
+    def withFindLiveSearch(enabled: Boolean): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(liveSearch = enabled))
+      )
+
+    def withFindSettleDelayMillis(millis: Long): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(settleDelayMillis = millis.max(0L)))
+      )
 
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
@@ -17,6 +40,15 @@ object AppConfigOps:
 
     def withPaletteUnderlineMatches(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteUnderlineMatches = enabled))
+
+    def withPaletteSectionHeadings(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteSectionHeadings = enabled))
+
+    def withPaletteRecentCount(count: Int): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteRecentCount = count))
+
+    def withPaletteInlineCompletion(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteInlineCompletion = enabled))
 
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
@@ -102,6 +134,9 @@ object AppConfigOps:
 
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
+
+    def withLineNumberDivider(divider: LineNumberDivider): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(lineNumberDivider = divider))
 
     def withExplorerOpenMode(mode: ExplorerOpenMode): AppConfig =
       appConfig.withInputConfig(appConfig.inputConfig.copy(explorerOpenMode = mode))

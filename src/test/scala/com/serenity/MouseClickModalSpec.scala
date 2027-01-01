@@ -158,19 +158,13 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
       .floating
       .find(_.id == SceneNodeId.Surface(findSurface.id))
       .getOrElse(fail("Expected floating find modal"))
-    val findHit = ModalSurfaceComposition
+    // The find frame the app lays out holds no result rows (a lone row only repeated the footer), so a click on the
+    // panel selects nothing; `SelectFindResult` is reached only from a frame tall enough to list several rows.
+    val findHits = ModalSurfaceComposition
       .forModal(findSurface.content.asInstanceOf[SurfaceContent.ModalWorkflow].modal, findNode.frameRect, 2)
       .get
       .hitRegions
-      .find(_.action.contains(SurfaceAction.SelectFindResult(0)))
-      .getOrElse(fail("Expected find result hit region"))
-    findManager.applyEvent(MouseClick(findHit.rect.x.toInt, findHit.rect.y.toInt)).unsafeRunSync()
-    findManager.getCurrentState
-      .unsafeRunSync()
-      .modalSurface
-      .flatMap(_.content match
-        case SurfaceContent.ModalWorkflow(Modal.Find(_, _, currentIndex, _, _)) => Some(currentIndex)
-        case _                                                                  => None) shouldBe Some(0)
+    findHits.flatMap(_.action).collect { case select: SurfaceAction.SelectFindResult => select } shouldBe Nil
 
     val replaceManager = makeStateManager()
     val replaceBuffer  = replaceManager.createBuffer("needle", None).unsafeRunSync()
