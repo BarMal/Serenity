@@ -7,6 +7,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.TestMeasure
+import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.skia.{SkiaRasterSurfaceFactory, SynchronousSkiaLayerSurfaceFactory}
@@ -47,6 +48,7 @@ class RenderBenchmarkWindowsSpec extends AnyFlatSpec with Matchers:
   final private class FakeWindows extends BenchmarkWindows:
     val opened               = new AtomicReference(Vector.empty[(String, FakeWindow)])
     def windowSystem: String = "fake window system"
+    def screens: ScreenInfo  = ScreenInfo.none
 
     def open(
       name: String,

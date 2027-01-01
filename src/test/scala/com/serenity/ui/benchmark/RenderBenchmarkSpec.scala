@@ -10,7 +10,7 @@ import cats.effect.ExitCode
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.testkit.{DisplayExclusive, TestMeasure}
-import com.serenity.ui.terminal.{AwtScreenInfo, SwingBenchmarkWindows}
+import com.serenity.ui.terminal.SwingBenchmarkWindows
 import io.circe.parser.parse
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -31,7 +31,6 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
           new PrintStream(captured, true),
           TestMeasure.layoutMeasurerFor,
           startup = "X11 (test)",
-          screens = AwtScreenInfo,
           windowSystem = Right(SwingBenchmarkWindows)
         )
         .unsafeRunSync()
@@ -59,7 +58,6 @@ class RenderBenchmarkSpec extends AnyFlatSpec with Matchers:
         TestTemp.directory("render-benchmark"),
         new PrintStream(captured, true),
         TestMeasure.layoutMeasurerFor,
-        screens = AwtScreenInfo,
         windowSystem = Right(SwingBenchmarkWindows)
       )
       .unsafeRunSync() shouldBe ExitCode.Error

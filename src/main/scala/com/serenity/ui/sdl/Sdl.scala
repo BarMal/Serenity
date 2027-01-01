@@ -158,6 +158,76 @@ final class Sdl private (
       )
     }
 
+  /** The primary display, or `None` when there is none or SDL cannot say. Needs [[init]]. */
+  def primaryDisplay: Option[SdlDisplay] =
+    val display = handle(GetPrimaryDisplay).invokeExact(): Int
+    Option.when(display != 0)(display).flatMap { id =>
+      (rectOf(GetDisplayBounds, id), rectOf(GetDisplayUsableBounds, id)).mapN { (bounds, usable) =>
+        val mode = handle(GetCurrentDisplayMode).invokeExact(id): MemorySegment
+        val refresh = Option
+          .when(mode.address() != 0L)(
+            mode
+              .reinterpret(SdlLayouts.offset("SDL_DisplayMode.refresh_rate") + 4L)
+              .get(ValueLayout.JAVA_FLOAT_UNALIGNED, SdlLayouts.offset("SDL_DisplayMode.refresh_rate"))
+          )
+          .filter(_ > 1f)
+        SdlDisplay(bounds, usable, handle(GetDisplayContentScale).invokeExact(id): Float, refresh)
+      }
+    }
+
+  private def rectOf(function: SdlFunction, display: Int): Option[SdlRect] =
+    scratch { area =>
+      val rect = area.allocate(SdlLayouts.RectSize, 4)
+      Option.when(handle(function).invokeExact(display, rect): Boolean) {
+        def int(field: String): Int = rect.get(ValueLayout.JAVA_INT_UNALIGNED, SdlLayouts.offset(field))
+        SdlRect(int("SDL_Rect.x"), int("SDL_Rect.y"), int("SDL_Rect.w"), int("SDL_Rect.h"))
+      }
+    }
+
+  // ---- message boxes ----
+
+  /** Shows an error box with `buttons`, left to right, and waits until it is closed: the index of the button chosen, or
+    * `None` when it was closed without one. Return and Escape both choose `default`. SDL can show one before [[init]]
+    * and from any thread, through the desktop's own dialog tool where it has no window system of its own.
+    */
+  def showErrorBox(title: String, message: String, buttons: List[String], default: Int): Either[SdlError, Option[Int]] =
+    scratch { area =>
+      val buttonData = area.allocate(SdlLayouts.MessageBoxButtonSize * buttons.size.max(1), 8)
+      buttons.zipWithIndex.foreach { (text, index) =>
+        val base = index * SdlLayouts.MessageBoxButtonSize
+        val flags =
+          if index == default then SdlLayouts.MessageBoxReturnDefault | SdlLayouts.MessageBoxEscapeDefault else 0
+        buttonData.set(
+          ValueLayout.JAVA_INT_UNALIGNED,
+          base + SdlLayouts.offset("SDL_MessageBoxButtonData.flags"),
+          flags
+        )
+        buttonData.set(
+          ValueLayout.JAVA_INT_UNALIGNED,
+          base + SdlLayouts.offset("SDL_MessageBoxButtonData.buttonID"),
+          index
+        )
+        buttonData.set(
+          ValueLayout.ADDRESS_UNALIGNED,
+          base + SdlLayouts.offset("SDL_MessageBoxButtonData.text"),
+          area.allocateFrom(text)
+        )
+      }
+      val data                      = area.allocate(SdlLayouts.MessageBoxSize, 8)
+      def field(name: String): Long = SdlLayouts.offset(s"SDL_MessageBoxData.$name")
+      data.set(ValueLayout.JAVA_INT_UNALIGNED, field("flags"), SdlLayouts.MessageBoxError)
+      data.set(ValueLayout.ADDRESS_UNALIGNED, field("window"), MemorySegment.NULL)
+      data.set(ValueLayout.ADDRESS_UNALIGNED, field("title"), area.allocateFrom(title))
+      data.set(ValueLayout.ADDRESS_UNALIGNED, field("message"), area.allocateFrom(message))
+      data.set(ValueLayout.JAVA_INT_UNALIGNED, field("numbuttons"), buttons.size)
+      data.set(ValueLayout.ADDRESS_UNALIGNED, field("buttons"), buttonData)
+      data.set(ValueLayout.ADDRESS_UNALIGNED, field("colorScheme"), MemorySegment.NULL)
+      val chosen = area.allocate(ValueLayout.JAVA_INT)
+      chosen.set(ValueLayout.JAVA_INT, 0L, -1)
+      checked(ShowMessageBox)(handle(ShowMessageBox).invokeExact(data, chosen): Boolean)
+        .map(_ => Option(chosen.get(ValueLayout.JAVA_INT, 0L)).filter(buttons.indices.contains))
+    }
+
   // ---- the software surface ----
 
   def surface(window: SdlWindow): Either[SdlError, SdlSurface] =

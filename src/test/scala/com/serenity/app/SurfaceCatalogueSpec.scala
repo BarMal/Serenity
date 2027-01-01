@@ -29,28 +29,32 @@ class SurfaceCatalogueSpec extends AnyFlatSpec with Matchers:
         rasterFactory
     )
 
-  "SurfaceCatalogue.factoryFor" should "build nothing for the terminal" in {
+  "SurfaceCatalogue.factoryFor" should "offer nothing for the terminal" in {
     val built = new Built
     built.catalogue.factoryFor(RenderBackend.Terminal) shouldBe None
     (built.skia.get, built.raster.get) shouldBe (0, 0)
   }
 
-  it should "build the Skia factory only when Skia is asked for" in {
-    val built = new Built
-    built.catalogue.factoryFor(RenderBackend.Skia) shouldBe Some(skiaFactory)
+  it should "offer the Skia factory for Skia, building it only when the window asks" in {
+    val built   = new Built
+    val offered = built.catalogue.factoryFor(RenderBackend.Skia)
+    (built.skia.get, built.raster.get) shouldBe (0, 0)
+    offered.map(_()) shouldBe Some(skiaFactory)
     (built.skia.get, built.raster.get) shouldBe (1, 0)
   }
 
-  it should "build the raster factory only for the raster backend" in {
-    val built = new Built
-    built.catalogue.factoryFor(RenderBackend.SkiaRaster) shouldBe Some(rasterFactory)
+  it should "offer the raster factory for the raster backend, building it only when the window asks" in {
+    val built   = new Built
+    val offered = built.catalogue.factoryFor(RenderBackend.SkiaRaster)
+    (built.skia.get, built.raster.get) shouldBe (0, 0)
+    offered.map(_()) shouldBe Some(rasterFactory)
     (built.skia.get, built.raster.get) shouldBe (0, 1)
   }
 
   it should "offer both Skia factories in the catalogue a release uses" in {
-    SurfaceCatalogue.Available.factoryFor(RenderBackend.Skia) shouldBe
+    SurfaceCatalogue.Available.factoryFor(RenderBackend.Skia).map(_()) shouldBe
       Some(com.serenity.ui.skia.SkiaLayerSurfaceFactory)
-    SurfaceCatalogue.Available.factoryFor(RenderBackend.SkiaRaster) shouldBe
+    SurfaceCatalogue.Available.factoryFor(RenderBackend.SkiaRaster).map(_()) shouldBe
       Some(com.serenity.ui.skia.SkiaRasterSurfaceFactory)
   }
 

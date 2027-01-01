@@ -6,8 +6,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 import cats.effect.{ExitCode, IO}
+import cats.syntax.all.*
 import com.serenity.app.RenderBackendSelection.Probe
-import com.serenity.ui.display.ScreenInfo
 import com.serenity.ui.layout.TextMeasurer
 import com.serenity.ui.renderer.BackendCaches
 import com.serenity.ui.skia.{SkiaProbe, SkiaRasterSurfaceFactory}
@@ -26,16 +26,15 @@ object RenderBenchmark:
     out: PrintStream,
     measurerFor: BackendCaches => Option[TextMeasurer],
     startup: String = "",
-    screens: ScreenInfo,
     windowSystem: Either[String, BenchmarkWindows]
   ): IO[ExitCode] =
-    screens.defaultScreen.map(_.map(screen => windowSystem.map(screen -> _))).flatMap {
-      case None =>
+    windowSystem.traverse(windows => windows.screens.defaultScreen.map(_.map(_ -> windows))).flatMap {
+      case Left(reason) =>
+        IO(out.println(s"The render benchmark cannot open its windows: $reason")).as(ExitCode.Error)
+      case Right(None) =>
         IO(out.println("The render benchmark opens real windows and needs a display; none is available."))
           .as(ExitCode.Error)
-      case Some(Left(reason)) =>
-        IO(out.println(s"The render benchmark cannot open its windows: $reason")).as(ExitCode.Error)
-      case Some(Right((screen, windows))) =>
+      case Right(Some((screen, windows))) =>
         for
           probe <- SkiaProbe.run
           report <- RenderBenchmarkRunner.run(

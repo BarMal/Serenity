@@ -37,8 +37,7 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
       None,
       display,
       Damage.Everything,
-      TestMeasure.renderCaches(),
-      SkiaRasterSurfaceFactory
+      TestMeasure.renderCaches()
     )
 
   private def paintCursor(painter: FramePainter, cursorVisible: Boolean): Unit =
@@ -48,13 +47,12 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
       None,
       display,
       Damage.Everything,
-      TestMeasure.renderCaches(),
-      SkiaRasterSurfaceFactory
+      TestMeasure.renderCaches()
     )
 
   "TargetFramePainter.paintFull" should "publish one whole frame, with no carets, when the cursor is hidden" in {
     val fake = target
-    paintFull(TargetFramePainter(fake), cursorVisible = false)
+    paintFull(TargetFramePainter(fake, SkiaRasterSurfaceFactory), cursorVisible = false)
 
     fake.published should have size 1
     fake.overlayCarets shouldBe empty
@@ -62,7 +60,7 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
 
   it should "publish the base frame and then the carets over it when the cursor is visible" in {
     val fake = target
-    paintFull(TargetFramePainter(fake), cursorVisible = true)
+    paintFull(TargetFramePainter(fake, SkiaRasterSurfaceFactory), cursorVisible = true)
 
     fake.baseOnly should have size 1
     fake.overlayCarets should have size 1
@@ -70,14 +68,14 @@ class FramePainterSpec extends AnyFlatSpec with Matchers with PersistedFrameFixt
 
   "TargetFramePainter.paintCursor" should "fall back to a whole frame while the target holds no base frame" in {
     val fake = target
-    paintCursor(TargetFramePainter(fake), cursorVisible = true)
+    paintCursor(TargetFramePainter(fake, SkiaRasterSurfaceFactory), cursorVisible = true)
 
     fake.published should have size 1
   }
 
   it should "publish carets only once the target holds a base frame" in {
     val fake    = target
-    val painter = TargetFramePainter(fake)
+    val painter = TargetFramePainter(fake, SkiaRasterSurfaceFactory)
     paintFull(painter, cursorVisible = true)
     val publishedBefore = fake.published.size
     paintCursor(painter, cursorVisible = true)

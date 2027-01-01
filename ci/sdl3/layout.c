@@ -16,6 +16,8 @@ int main(void) {
   SIZE(SDL_Rect);
   SIZE(SDL_Surface);
   SIZE(SDL_DisplayMode);
+  SIZE(SDL_MessageBoxButtonData);
+  SIZE(SDL_MessageBoxData);
 
   OFFSET(SDL_CommonEvent, type);
   OFFSET(SDL_CommonEvent, timestamp);
@@ -205,5 +207,19 @@ int main(void) {
   VALUE(SDL_KMOD_RALT);
   VALUE(SDL_KMOD_LGUI);
   VALUE(SDL_KMOD_RGUI);
+
+  OFFSET(SDL_MessageBoxButtonData, flags);
+  OFFSET(SDL_MessageBoxButtonData, buttonID);
+  OFFSET(SDL_MessageBoxButtonData, text);
+  OFFSET(SDL_MessageBoxData, flags);
+  OFFSET(SDL_MessageBoxData, window);
+  OFFSET(SDL_MessageBoxData, title);
+  OFFSET(SDL_MessageBoxData, message);
+  OFFSET(SDL_MessageBoxData, numbuttons);
+  OFFSET(SDL_MessageBoxData, buttons);
+  OFFSET(SDL_MessageBoxData, colorScheme);
+  VALUE(SDL_MESSAGEBOX_ERROR);
+  VALUE(SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT);
+  VALUE(SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT);
   return 0;
 }

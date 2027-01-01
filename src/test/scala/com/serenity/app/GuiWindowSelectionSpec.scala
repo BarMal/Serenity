@@ -1,6 +1,7 @@
 package com.serenity.app
 
 import java.awt.GraphicsEnvironment
+import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.DurationInt
 
@@ -10,8 +11,9 @@ import cats.effect.{Deferred, IO}
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.testkit.DisplayExclusive
-import com.serenity.ui.renderer.PresentationSite
+import com.serenity.ui.renderer.{FrameSurfaceFactory, FrameSurfaceRequest, PresentationSite, RenderSurface}
 import com.serenity.ui.sdl.SdlError
+import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import com.serenity.ui.terminal.{SwingWindow, SwingWindowHost}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,8 +27,14 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
     FrameTimings(),
     "selection spec",
     _ => IO.unit,
-    _ => ()
+    _ => (),
+    () => SkiaRasterSurfaceFactory
   )
+
+  /** A factory whose `prepare` hands the site it was asked about to `prepared`. */
+  private def preparingInto(prepared: PresentationSite => Unit): FrameSurfaceFactory = new FrameSurfaceFactory:
+    def create(request: FrameSurfaceRequest): RenderSurface = SkiaRasterSurfaceFactory.create(request)
+    override def prepare(site: PresentationSite): Unit      = prepared(site)
 
   private def iconsWanted(choice: WindowHostChoice, windowed: Boolean): Boolean =
     IO.ref(false)
@@ -41,14 +49,18 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
 
   "Choosing the SDL window" should "fail with SDL's reason when it cannot be opened, rather than show the Swing one" in {
     val missing = SdlError.LibraryUnavailable(List("Cannot open library: libSDL3.so.0"))
+    val built   = new AtomicInteger(0)
+    val counted = opening.copy(surfaces = () =>
+      built.incrementAndGet(); SkiaRasterSurfaceFactory)
     val failure = GuiWindowSelection
-      .open(WindowHostChoice.Sdl3, opening, () => Left(missing))
+      .open(WindowHostChoice.Sdl3, counted, () => Left(missing))
       .use(IO.pure)
       .attempt
       .unsafeRunSync()
     failure.left.map(_.getMessage) shouldBe Left(
       "the SDL3 window could not be opened: libSDL3 did not load (Cannot open library: libSDL3.so.0)"
     )
+    withClue("the Swing window's surfaces were built for SDL: ")(built.get shouldBe 0)
   }
 
   "Choosing the Swing window" should "open it without loading SDL" in {
@@ -58,8 +70,10 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
         .open(WindowHostChoice.Swing, opening, () => fail("SDL was loaded"))
         .use(window => IO((window.host, window.painter)))
         .unsafeRunSync() match
-        case (host: SwingWindowHost, TargetFramePainter(target)) => target should be theSameInstanceAs host.target
-        case other                                               => fail(s"expected the Swing window, got $other")
+        case (host: SwingWindowHost, TargetFramePainter(target, surfaces)) =>
+          target should be theSameInstanceAs host.target
+          surfaces should be theSameInstanceAs SkiaRasterSurfaceFactory
+        case other => fail(s"expected the Swing window, got $other")
   }
 
   it should "have its surface prepared beside the rest of start-up" in {
@@ -69,7 +83,9 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
         for
           dispatcher <- Dispatcher.sequential[IO]
           site       <- Deferred[IO, PresentationSite].toResource
-          preparing = opening.copy(prepareSurface = asked => dispatcher.unsafeRunSync(site.complete(asked).void))
+          preparing = opening.copy(surfaces =
+            () => preparingInto(asked => dispatcher.unsafeRunSync(site.complete(asked).void))
+          )
           _     <- GuiWindowSelection.open(WindowHostChoice.Swing, preparing, () => fail("SDL was loaded"))
           shown <- site.get.timeout(30.seconds).toResource
         yield shown

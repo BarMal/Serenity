@@ -7,7 +7,7 @@ import cats.effect.{IO, Resource}
 import com.serenity.config.{AppConfig, PreferredWindowSize}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.renderer.PresentationSite
+import com.serenity.ui.renderer.FrameSurfaceFactory
 import com.serenity.ui.sdl.{RenderThreading, Sdl, SdlError, SdlGlWindow}
 import com.serenity.ui.terminal.{SwingWindowHost, WindowIconsAhead}
 
@@ -15,8 +15,9 @@ object GuiWindowSelection:
 
   /** What a window is opened with, whichever window system it is. `report` is told what it could not do later on;
     * `desktopOpens` takes the files the desktop asks to open through the window, which only SDL's window reports.
-    * `prepareSurface` and `named` (as in `WindowClass.takeFrom`) are for the Swing window alone: the SDL one brings its
-    * own surface and names itself.
+    * `surfaces` is the Swing window's alone, and only it builds them: the SDL window draws on its own GL surface, and
+    * building the Skia layer factory would load Swing. `named` (as in `WindowClass.takeFrom`) is the Swing window's
+    * too: the SDL one names itself.
     */
   final case class Opening(
       codeMetrics: CellMetrics,
@@ -26,7 +27,7 @@ object GuiWindowSelection:
       title: String,
       report: String => IO[Unit],
       desktopOpens: List[Path] => Unit,
-      prepareSurface: PresentationSite => Unit = _ => (),
+      surfaces: () => FrameSurfaceFactory,
       named: Runnable => Thread = new Thread(_)
   )
 
@@ -55,18 +56,22 @@ object GuiWindowSelection:
           .evalMap(_.fold(error => IO.raiseError(SdlWindowUnavailable(error)), IO.pure))
 
   private def swing(opening: Opening): Resource[IO, GuiWindow] =
-    SwingWindowHost
-      .resource(
-        opening.codeMetrics,
-        opening.uiMetrics,
-        opening.config.windowChromeMode,
-        opening.config.preferredWindowSize,
-        opening.frameTimings,
-        opening.title,
-        opening.prepareSurface,
-        opening.named
+    Resource
+      .eval(IO(opening.surfaces()))
+      .flatMap(surfaces =>
+        SwingWindowHost
+          .resource(
+            opening.codeMetrics,
+            opening.uiMetrics,
+            opening.config.windowChromeMode,
+            opening.config.preferredWindowSize,
+            opening.frameTimings,
+            opening.title,
+            surfaces.prepare,
+            opening.named
+          )
+          .map(host => GuiWindow(host, TargetFramePainter(host.target, surfaces)))
       )
-      .map(host => GuiWindow(host, TargetFramePainter(host.target)))
 
   private def sdl(library: Sdl, opening: Opening): Resource[IO, Either[SdlError, GuiWindow]] =
     val size = opening.config.preferredWindowSize.getOrElse(PreferredWindowSize.Default)

@@ -10,12 +10,12 @@ import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, FrameSurfaceFactory, RendererCursorOverlay, SurfaceView}
+import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, RendererCursorOverlay, SurfaceView}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaCaretCanvases, SkiaGlPresenter}
 
 /** Paints into a GL window (#2380). A frame is drawn on the window's render thread, straight onto the surface it is
-  * shown from, so there is no [[FrameSurfaceFactory]] in it; the scrollbar thumbs and the carets are filled over it as
-  * it is shown.
+  * shown from, so there is no surface factory in it; the scrollbar thumbs and the carets are filled over it as it is
+  * shown.
   *
   * A paint returns once its frame is drawn, not once it is shown: the caches the next paint uses are then settled, and
   * a swap that waits for the display holds up the next frame's drawing rather than this call. It must not be made on
@@ -39,8 +39,7 @@ final class SdlFramePainter(
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit =
     val view    = currentView()
     val overlay = new AtomicReference(FrameOverlay.Empty)
@@ -74,8 +73,7 @@ final class SdlFramePainter(
     cursorColor: Option[RenderColor],
     display: RuntimeDisplayState.Snapshot,
     damage: Damage,
-    caches: RenderCaches,
-    surfaces: FrameSurfaceFactory
+    caches: RenderCaches
   ): Unit =
     val over =
       if presenter.drawnFrames == 0 then None
@@ -91,7 +89,7 @@ final class SdlFramePainter(
           cursorColor,
           caches
         )
-    over.fold(paintFull(state, cursorVisible, cursorColor, display, damage, caches, surfaces))(carets =>
+    over.fold(paintFull(state, cursorVisible, cursorColor, display, damage, caches))(carets =>
       show(carets, cursorVisible, caches)(presenter.showCarets)
     )
 

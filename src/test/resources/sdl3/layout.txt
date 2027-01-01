@@ -2,6 +2,8 @@ sizeof(SDL_Event) 128
 sizeof(SDL_Rect) 16
 sizeof(SDL_Surface) 48
 sizeof(SDL_DisplayMode) 40
+sizeof(SDL_MessageBoxButtonData) 16
+sizeof(SDL_MessageBoxData) 56
 SDL_CommonEvent.type 0
 SDL_CommonEvent.timestamp 8
 SDL_WindowEvent.windowID 16
@@ -173,3 +175,16 @@ SDL_KMOD_LALT 256
 SDL_KMOD_RALT 512
 SDL_KMOD_LGUI 1024
 SDL_KMOD_RGUI 2048
+SDL_MessageBoxButtonData.flags 0
+SDL_MessageBoxButtonData.buttonID 4
+SDL_MessageBoxButtonData.text 8
+SDL_MessageBoxData.flags 0
+SDL_MessageBoxData.window 8
+SDL_MessageBoxData.title 16
+SDL_MessageBoxData.message 24
+SDL_MessageBoxData.numbuttons 32
+SDL_MessageBoxData.buttons 40
+SDL_MessageBoxData.colorScheme 48
+SDL_MESSAGEBOX_ERROR 16
+SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT 1
+SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT 2

@@ -17,3 +17,8 @@ final case class SdlRect(x: Int, y: Int, width: Int, height: Int)
   * the surface when the window's size changes, so ask for it again each frame.
   */
 final case class SdlSurface(width: Int, height: Int, pitch: Int, format: Int, pixels: MemorySegment)
+
+/** A display in the logical pixels windows are sized in. `usable` leaves out what the desktop keeps for itself, such as
+  * a panel; `contentScale` is the scale the desktop asks content to be drawn at.
+  */
+final case class SdlDisplay(bounds: SdlRect, usable: SdlRect, contentScale: Float, refreshRate: Option[Float])
