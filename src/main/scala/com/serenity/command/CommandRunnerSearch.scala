@@ -32,6 +32,7 @@ private[command] object CommandRunnerSearch:
   final private[command] case class SettingHaystack(
       label: String,
       id: String,
+      idWords: Set[String],
       labelAndHint: String,
       everything: String,
       isGenerated: Boolean
@@ -52,6 +53,7 @@ private[command] object CommandRunnerSearch:
       SettingHaystack(
         label,
         id,
+        id.split(' ').toSet,
         s"$label $hint",
         s"$label $id $scope $hint",
         CommandRunnerSettingsGenerated.isRowId(item.id)
@@ -78,7 +80,7 @@ private[command] object CommandRunnerSearch:
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
     def narrowedByPath = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
     // Whole words only: an id's namespace ("keymap-...") would otherwise answer for "key".
-    def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.id.split(' ').contains)
+    def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.idWords.contains)
     if haystack.label == term then Some(0)
     else if haystack.id == term then Some(1)
     else if haystack.label.startsWith(term) then Some(2)
