@@ -41,14 +41,19 @@ final case class FrameOverlay(thumbs: List[ThumbPaint], carets: List[CaretPaint]
 object FrameOverlay:
   val Empty: FrameOverlay = FrameOverlay(Nil, Nil)
 
+/** A size in the pixels of a screen. */
+final case class DevicePixels(width: Int, height: Int)
+
 /** What a target tells the renderer about the surface it paints: its size in logical pixels, the device scale between
   * those and the pixels it shows, and the identity that frames of one surface share their cached layers under.
+  * `windowPixels` is what the window shows, where a whole number of logical pixels may leave some of it over.
   */
 final case class SurfaceGeometry(
     logicalWidthPx: Int,
     logicalHeightPx: Int,
     deviceScale: DeviceScale,
-    identity: ScreenIdentity
+    identity: ScreenIdentity,
+    windowPixels: Option[DevicePixels] = None
 ):
   def deviceWidthPx: Int  = SurfaceSizing.deviceImageDimension(logicalWidthPx, deviceScale.x)
   def deviceHeightPx: Int = SurfaceSizing.deviceImageDimension(logicalHeightPx, deviceScale.y)

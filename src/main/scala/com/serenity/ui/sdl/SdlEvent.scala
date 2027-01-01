@@ -2,7 +2,7 @@ package com.serenity.ui.sdl
 
 import java.lang.foreign.{MemorySegment, ValueLayout}
 
-/** What SDL reports, read out of its 128-byte `SDL_Event`. Coordinates are in the window's logical pixels. */
+/** What SDL reports, read out of its 128-byte `SDL_Event`. Coordinates are in the window's [[WindowUnits]]. */
 enum SdlEvent:
   case Quit
   case Window(kind: SdlEvent.WindowKind, data1: Int, data2: Int)

@@ -112,7 +112,7 @@ final class Sdl private (
   def setWindowMinimumSize(window: SdlWindow, width: Int, height: Int): Either[SdlError, Unit] =
     checked(SetWindowMinimumSize)(handle(SetWindowMinimumSize).invokeExact(window.handle, width, height): Boolean)
 
-  /** The window's size in logical pixels. */
+  /** The window's size in its [[WindowUnits]]. */
   def windowSize(window: SdlWindow): Either[SdlError, (Int, Int)] =
     sizeOf(GetWindowSize, window)
 
@@ -128,7 +128,7 @@ final class Sdl private (
         .map(_ => (width.get(ValueLayout.JAVA_INT, 0L), height.get(ValueLayout.JAVA_INT, 0L)))
     }
 
-  /** Surface pixels per logical pixel. */
+  /** Surface pixels for each of the window's [[WindowUnits]]. */
   def pixelDensity(window: SdlWindow): Float = handle(GetWindowPixelDensity).invokeExact(window.handle): Float
 
   /** The scale the compositor asked for (1.5 stays 1.5). */
@@ -146,7 +146,7 @@ final class Sdl private (
       )
       .filter(_ > 1f)
 
-  /** The size of the display the window is on, in the logical pixels windows are sized in. */
+  /** The size of the display the window is on, in the [[WindowUnits]] windows are sized in. */
   def displaySize(window: SdlWindow): Option[(Int, Int)] =
     val display = handle(GetDisplayForWindow).invokeExact(window.handle): Int
     val mode    = handle(GetCurrentDisplayMode).invokeExact(display): MemorySegment

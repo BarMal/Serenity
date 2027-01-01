@@ -13,20 +13,23 @@ final class SdlScreenInfo(sdl: Sdl, videoDriver: Option[String] = None) extends 
   def defaultScreen: IO[Option[Screen]] =
     IO.blocking {
       sdl.init(videoDriver).toOption.flatMap { _ =>
-        try sdl.primaryDisplay.map(SdlScreenInfo.screenOf)
+        try
+          sdl.primaryDisplay.map(display =>
+            SdlScreenInfo.screenOf(display, WindowUnits.of(sdl.currentVideoDriver, display.contentScale.toDouble))
+          )
         finally sdl.quit()
       }
     }
 
 object SdlScreenInfo:
 
-  def screenOf(display: SdlDisplay): Screen =
+  def screenOf(display: SdlDisplay, units: WindowUnits = WindowUnits.Logical): Screen =
     val scale = display.contentScale.toDouble.max(1.0)
     Screen(
-      width = display.bounds.width,
-      height = display.bounds.height,
-      usableWidth = display.usable.width,
-      usableHeight = display.usable.height,
+      width = units.toLogical(display.bounds.width),
+      height = units.toLogical(display.bounds.height),
+      usableWidth = units.toLogical(display.usable.width),
+      usableHeight = units.toLogical(display.usable.height),
       scale = DeviceScale(scale, scale),
       refresh = RefreshRate.of(display.refreshRate.fold(0)(math.round))
     )

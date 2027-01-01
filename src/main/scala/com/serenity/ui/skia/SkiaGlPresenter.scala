@@ -8,7 +8,7 @@ import scala.util.Try
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
 import com.serenity.ui.layout.PixelRect
-import com.serenity.ui.renderer.{CaretPaint, RenderSurface, ThumbPaint}
+import com.serenity.ui.renderer.{CaretPaint, DevicePixels, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Canvas, Image, Paint, Rect, SamplingMode}
 
@@ -31,7 +31,8 @@ final class SkiaGlPresenter private (
     targets: SkiaGlTargets,
     frames: SkiaGlFrames,
     beforeSwap: Sdl => Unit,
-    timings: FrameTimings
+    timings: FrameTimings,
+    windowPixels: () => DevicePixels
 ):
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
@@ -60,10 +61,8 @@ final class SkiaGlPresenter private (
     else
       val result = frames.draw(settings)(render)
       result.foreach { _ =>
-        val _        = framesDrawn.incrementAndGet()
-        val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
-        val heightPx = SkiaRenderSurface.deviceDimension(settings.logicalHeightPx, settings.deviceScale)
-        targets.ensure(widthPx, heightPx, settings.deviceScale).foreach(made => drawn.set(Some((settings, made))))
+        val _ = framesDrawn.incrementAndGet()
+        targets.ensure(settings).foreach(made => drawn.set(Some((settings, made))))
       }
       result
 
@@ -142,11 +141,12 @@ final class SkiaGlPresenter private (
     result.future
 
   private def present(sdl: Sdl): Unit =
-    drawn.get.foreach { (settings, made) =>
+    drawn.get.map((settings, made) => (settings, shownNow(settings, made))).foreach { (settings, made) =>
       val started = timings.paintStarted(PaintSource.Swap)
       val canvas  = made.window.getCanvas
       val copy    = new Paint()
       copy.setBlendMode(BlendMode.SRC)
+      fillSurround(made, canvas, settings, copy)
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
@@ -159,6 +159,35 @@ final class SkiaGlPresenter private (
       timings.paintFinished(started, PaintSource.Swap, swapNanos = Some(System.nanoTime() - swapStarted))
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
+    }
+
+  /** What a window larger than its frame leaves over. The sliver an odd number of pixels leaves at a whole scale
+    * carries the frame's edges over; anything wider, as a present after the window grew and before a frame was drawn
+    * for it leaves, is cleared to the page, since the frame's edges would repeat the frame across it.
+    */
+  private def fillSurround(made: SkiaGlTargets.Made, canvas: Canvas, settings: GlFrameSettings, copy: Paint): Unit =
+    val (frameWidth, frameHeight) = (made.offscreen.getWidth, made.offscreen.getHeight)
+    val overWidth                 = (made.window.getWidth - frameWidth).max(0)
+    val overHeight                = (made.window.getHeight - frameHeight).max(0)
+    val sliver                    = math.ceil(settings.deviceScale).toInt
+    if overWidth > sliver || overHeight > sliver then
+      val page = new Paint()
+      page.setColor(settings.page.argb)
+      page.setBlendMode(BlendMode.SRC)
+      try
+        val right  = Rect.Companion.makeXYWH(frameWidth.toFloat, 0f, overWidth.toFloat, made.window.getHeight.toFloat)
+        val bottom = Rect.Companion.makeXYWH(0f, frameHeight.toFloat, frameWidth.toFloat, overHeight.toFloat)
+        List(right, bottom).foreach(strip => canvas.drawRect(strip, page): Unit)
+      finally page.close()
+    else if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
+
+  /** `made`, on a window surface the size SDL last reported: a present after a resize, before the next frame is drawn,
+    * would otherwise put the frame where the old size put it. The old surface if Skia cannot make one that size.
+    */
+  private def shownNow(settings: GlFrameSettings, made: SkiaGlTargets.Made): SkiaGlTargets.Made =
+    targets.shownOn(windowPixels()).flatMap(_.toOption).filter(_ ne made).fold(made) { next =>
+      drawn.set(Some((settings, next)))
+      next
     }
 
   private def drawPanel(canvas: Canvas, moving: MovingPanel): Unit =
@@ -204,7 +233,8 @@ object SkiaGlPresenter:
             gl.run { sdl =>
               SkiaGlContext.open(sdl).map { context =>
                 val targets = SkiaGlTargets(context)
-                new SkiaGlPresenter(gl, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings)
+                val shownOn = () => DevicePixels.apply.tupled(window.pixelSizeNow)
+                new SkiaGlPresenter(gl, context, targets, SkiaGlFrames(context, targets), beforeSwap, timings, shownOn)
               }
             }
           )(_.fold(_ => IO.unit, presenter => gl.run(_ => presenter.shutDown())))

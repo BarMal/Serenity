@@ -43,7 +43,8 @@ final class SdlTrialHost(window: SdlGlWindow, control: SdlWindowControl, host: S
   def fitToScreen: IO[Unit] =
     window.onSdlThread(_.displaySize(window.handle)).flatMap {
       case Some((width, height)) =>
-        val wanted = TrialWindowSize.forScreen(width, height, ResizeStep)
+        val units  = control.windowUnits
+        val wanted = TrialWindowSize.forScreen(units.toLogical(width), units.toLogical(height), ResizeStep)
         IO(control.resizeToPreferred(wanted)) *> laidOut(wanted)
       case None => IO.raiseError(new IllegalStateException("SDL reports no display to fit the trial window to"))
     }

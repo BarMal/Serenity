@@ -14,7 +14,7 @@ import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{BackendCaches, CaretPaint, DevicePixels, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, RenderThreading, Sdl, SdlError, SdlEvent, SdlGlWindow}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -90,6 +90,88 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
       shown.swaps
     }
     swaps shouldBe List(List(Red))
+  }
+
+  it should "keep the frame at the window's top left, and carry its edges into pixels it leaves over" taggedAs SdlNativeTest in {
+    val smaller = settings.copy(
+      logicalWidthPx = Width - 1,
+      logicalHeightPx = Height - 1,
+      window = Some(DevicePixels(Width, Height))
+    )
+    val swaps = withPresenter(List((5, 0), (5, 1), (Width - 1, 30), (5, Height - 1), (Width - 1, Height - 1))) {
+      (_, presenter, shown) =>
+        await(presenter.draw(smaller) { surface =>
+          surface.pixels.fillPixelRect(0, 0, Width, Height, green)
+          surface.pixels.fillPixelRect(0, 0, Width, 1, red)
+        }) shouldBe Right(())
+        presenter.requestPresent()
+        await(presenter.drained())
+        shown.swaps
+    }
+    swaps shouldBe List(List(Red, Green, Green, Green, Green))
+  }
+
+  // SDL's offscreen driver keeps the framebuffer at the size the window was made with, so the window is first made to
+  // report a size smaller than it and then grown back to it, as a compositor grows a window between two drawn frames.
+  it should "show the last frame at the window's top left when the window grew after it was drawn" taggedAs SdlNativeTest in {
+    val before = settings.copy(
+      logicalWidthPx = Width - 1,
+      logicalHeightPx = Height - 1,
+      window = Some(DevicePixels(Width - 1, Height - 1))
+    )
+    val (grown, swaps) =
+      withPresenter(List((5, 0), (5, 1), (Width - 1, 30), (5, Height - 1), (Width - 1, Height - 1))) {
+        (window, presenter, shown) =>
+          await(window.onSdlThread(owner => owner.setWindowSize(window.handle, Width - 1, Height - 1)).unsafeToFuture())
+          val _ = await(awaitResize(window).unsafeToFuture())
+          await(presenter.draw(before) { surface =>
+            surface.pixels.fillPixelRect(0, 0, Width, Height, green)
+            surface.pixels.fillPixelRect(0, 0, Width, 1, red)
+          }) shouldBe Right(())
+          presenter.requestPresent()
+          await(presenter.drained())
+          await(window.onSdlThread(owner => owner.setWindowSize(window.handle, Width, Height)).unsafeToFuture())
+          val grown = await(awaitResize(window).unsafeToFuture())
+          presenter.showCarets(Nil)
+          await(presenter.drained())
+          (grown, shown.swaps)
+      }
+    grown shouldBe ((Width, Height))
+    swaps.lastOption shouldBe Some(List(Red, Green, Green, Green, Green))
+  }
+
+  it should "clear what a window more than twice its frame's size has left over to the page" taggedAs SdlNativeTest in {
+    val (frameWidth, frameHeight) = (40, 30)
+    val small = settings.copy(
+      logicalWidthPx = frameWidth,
+      logicalHeightPx = frameHeight,
+      window = Some(DevicePixels(frameWidth, frameHeight)),
+      page = blue
+    )
+    val swaps =
+      withPresenter(List((5, 5), (Width - 1, 5), (5, Height - 1), (50, 40), (Width - 1, Height - 1))) {
+        (window, presenter, shown) =>
+          await(presenter.draw(settings)(surface => surface.pixels.fillPixelRect(0, 0, Width, Height, red))) shouldBe
+            Right(())
+          presenter.requestPresent()
+          await(presenter.drained())
+          await(
+            window.onSdlThread(owner => owner.setWindowSize(window.handle, frameWidth, frameHeight)).unsafeToFuture()
+          )
+          val _ = await(awaitResize(window).unsafeToFuture())
+          await(
+            presenter.draw(small)(surface => surface.pixels.fillPixelRect(0, 0, frameWidth, frameHeight, green))
+          ) shouldBe
+            Right(())
+          presenter.requestPresent()
+          await(presenter.drained())
+          await(window.onSdlThread(owner => owner.setWindowSize(window.handle, Width, Height)).unsafeToFuture())
+          val _ = await(awaitResize(window).unsafeToFuture())
+          presenter.showCarets(Nil)
+          await(presenter.drained())
+          shown.swaps
+      }
+    swaps.lastOption shouldBe Some(List(Green, Blue, Blue, Blue, Blue))
   }
 
   it should "fill carets over the frame without putting them in the persistent frame" taggedAs SdlNativeTest in {

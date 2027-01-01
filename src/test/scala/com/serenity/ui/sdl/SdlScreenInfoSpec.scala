@@ -17,3 +17,9 @@ class SdlScreenInfoSpec extends AnyFlatSpec with Matchers:
     val display = SdlDisplay(SdlRect(0, 0, 800, 600), SdlRect(0, 0, 800, 600), 0.0f, None)
     SdlScreenInfo.screenOf(display) shouldBe Screen(800, 600, 800, 600, DisplayScale.One, RefreshRate.Assumed60)
   }
+
+  it should "be in logical pixels too where the desktop sizes windows in real ones" in {
+    val display = SdlDisplay(SdlRect(0, 0, 3840, 2160), SdlRect(0, 64, 3840, 2096), 2.0f, None)
+    SdlScreenInfo.screenOf(display, WindowUnits(2.0)) shouldBe
+      Screen(1920, 1080, 1920, 1048, DeviceScale(2.0, 2.0), RefreshRate.Assumed60)
+  }

@@ -8,14 +8,15 @@ import cats.syntax.all.*
 private[sdl] trait SdlWindowCommands:
   def setTitle(title: String): Unit
 
-  /** The size in logical pixels. A compositor that tiles its windows may not grant it. */
+  /** The size in the window's [[WindowUnits]]. A compositor that tiles its windows may not grant it. */
   def setSize(width: Int, height: Int): Unit
+  def setMinimumSize(width: Int, height: Int): Unit
   def setCursor(cursor: SdlLayouts.SystemCursor): Unit
   def raise(): Unit
   def hide(): Unit
   def endComposition(): Unit
 
-  /** Where text is being typed, in logical pixels, for the input method's candidates. */
+  /** Where text is being typed, in the window's [[WindowUnits]], for the input method's candidates. */
   def setTextInputArea(area: SdlRect): Unit
 
 private[sdl] object SdlWindowCommands:
@@ -26,12 +27,13 @@ private[sdl] object SdlWindowCommands:
     // Made on first use and kept: SDL frees them all when it quits.
     private val cursors = new AtomicReference(Map.empty[SdlLayouts.SystemCursor, SdlCursor])
 
-    def setTitle(title: String): Unit          = ask(_.setWindowTitle(window.handle, title))
-    def setSize(width: Int, height: Int): Unit = ask(_.setWindowSize(window.handle, width, height))
-    def raise(): Unit                          = ask(_.raiseWindow(window.handle))
-    def hide(): Unit                           = ask(_.hideWindow(window.handle))
-    def endComposition(): Unit                 = ask(_.clearComposition(window.handle))
-    def setTextInputArea(area: SdlRect): Unit  = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
+    def setTitle(title: String): Unit                 = ask(_.setWindowTitle(window.handle, title))
+    def setSize(width: Int, height: Int): Unit        = ask(_.setWindowSize(window.handle, width, height))
+    def setMinimumSize(width: Int, height: Int): Unit = ask(_.setWindowMinimumSize(window.handle, width, height))
+    def raise(): Unit                                 = ask(_.raiseWindow(window.handle))
+    def hide(): Unit                                  = ask(_.hideWindow(window.handle))
+    def endComposition(): Unit                        = ask(_.clearComposition(window.handle))
+    def setTextInputArea(area: SdlRect): Unit         = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
 
     def setCursor(cursor: SdlLayouts.SystemCursor): Unit =
       ask(sdl => cursorOn(sdl, cursor).flatMap(sdl.setCursor))
