@@ -46,16 +46,21 @@ private[perf] object EditorMenuBenchmarks:
           s"laptop.render.$name.skia_raster",
           2,
           12,
-          () => assert(LaptopFrameBenchmarks.hasPixels(frames.next()), s"$name drew nothing"),
+          () =>
+            assert(LaptopFrameBenchmarks.hasPixels(frames.next()), s"$name drew nothing")
+            assert(frames.sameDocument, s"$name steps between different documents or settings, which redraws the page")
+          ,
           () => frames.next()
         )
       )
 
-    def after(event: Event): AppState =
+    /** Before and after `event`, in one editor: states of two editors share no buffer, so all of the page differs. */
+    def eitherSideOf(event: Event): List[AppState] =
       val (manager, _) = LaptopFrameBenchmarks.proseStateManager()
+      val before       = manager.getCurrentState.unsafeRunSync()
       manager.applyEvent(event).unsafeRunSync()
       manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
-      manager.getCurrentState.unsafeRunSync()
+      List(before, manager.getCurrentState.unsafeRunSync())
 
     def pointedAt(row: Int)(state: AppState): AppState = ContextMenuChain.pointedAt(state, 0, row)
 
@@ -64,16 +69,15 @@ private[perf] object EditorMenuBenchmarks:
       opening("open_full", ContextMenuContents.Full),
       drawing("editor_menu.closed_frame_2x", List(closed)),
       drawing("editor_menu.closed_redraw_2x", List(closed), (_, _) => Damage.Everything),
-      drawing("editor_menu.open_close_short_2x", List(closed, EditorMenuFixture.opened(closed))),
-      drawing(
-        "editor_menu.open_close_full_2x",
-        List(closed, EditorMenuFixture.opened(listing(ContextMenuContents.Full)))
-      ), {
+      drawing("editor_menu.open_close_short_2x", List(closed, EditorMenuFixture.opened(closed))), {
+        lazy val full = listing(ContextMenuContents.Full)
+        drawing("editor_menu.open_close_full_2x", List(full, EditorMenuFixture.opened(full)))
+      }, {
         lazy val open = EditorMenuFixture.opened(closed)
         drawing("editor_menu.highlight_short_2x", List(pointedAt(0)(open), pointedAt(1)(open)))
       },
-      drawing("palette.open_close_2x", List(closed, after(ToggleCommandRunner))),
-      drawing("find.open_close_2x", List(closed, after(OpenFind)))
+      drawing("palette.open_close_2x", eitherSideOf(ToggleCommandRunner)),
+      drawing("find.open_close_2x", eitherSideOf(OpenFind))
     )
 
   private def changed(from: AppState, to: AppState): Damage =
@@ -85,6 +89,8 @@ private[perf] object EditorMenuBenchmarks:
 
     private val transitions: List[(AppState, Damage)] =
       (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))
+
+    def sameDocument: Boolean = steps.map(_.persisted).map(shown => (shown.buffers, shown.config)).distinct.sizeIs == 1
 
     private val remaining = Iterator.continually(transitions).flatten
     private val _         = steps.lastOption.foreach(frames.render(_, Damage.Everything))
