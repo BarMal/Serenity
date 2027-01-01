@@ -249,9 +249,9 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
   it should "offer only the keys that do something while the greyed row is selected" in {
     val runner = CommandRunner.empty
       .activate(registry, AppConfig.conventional.withPaletteStyle(PaletteStyle.Bar))
-      .openSettingsAt("settings-interface-layout", Some("palette-inline-completion"), "")
+      .openSettingsAt("settings-interface-layout", Some("palette-inline-completion"), "palette inline completion")
     val hints = SurfaceContentResolver
-      .resolve(SurfaceContent.CommandPalette(runner), LayoutRect(0, 0, 90, 12), SurfaceRenderMode.Floating, true)
+      .resolve(SurfaceContent.CommandPalette(runner), LayoutRect(0, 0, 90, 12), SurfaceRenderMode.Floating, showKeyHints = true)
       .keyHintRow
       .map(_.plainText)
 

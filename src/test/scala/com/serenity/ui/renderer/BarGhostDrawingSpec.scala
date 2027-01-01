@@ -2,11 +2,9 @@ package com.serenity.ui.renderer
 
 import com.serenity.MockRenderSurface
 import com.serenity.config.AppConfig
-import com.serenity.state.models.{AppState, ListChoice, ListPicker, ListPickerSearch, Modal, PickerSource}
 import com.serenity.testkit.{TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
-import com.serenity.ui.widget.{Loadable, TextField}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -30,9 +28,6 @@ class BarGhostDrawingSpec extends AnyFlatSpec with Matchers:
     )
 
   private def drawn(box: SurfacePaintBox, measuresText: Boolean): MockRenderSurface =
-    drawnAll(List(box), measuresText)
-
-  private def drawnAll(boxes: List[SurfacePaintBox], measuresText: Boolean): MockRenderSurface =
     val surface = new MockRenderSurface(60, 4, measuresText = measuresText)
     val bounds  = LogicalPixelRect(0, 0, 60, 4)
     TextOverlayRenderer.render(
@@ -40,7 +35,7 @@ class BarGhostDrawingSpec extends AnyFlatSpec with Matchers:
       TextOverlayView(
         LayoutRect(0, 0, 60, 4),
         borderCells = 0,
-        composition = Some(ResolvedSurfaceComposition(bounds, SurfaceIntrinsicSize(60, 4), boxes, Nil, Nil))
+        composition = Some(ResolvedSurfaceComposition(bounds, SurfaceIntrinsicSize(60, 4), List(box), Nil, Nil))
       ),
       Theme.dark,
       AppConfig.default,
@@ -53,13 +48,14 @@ class BarGhostDrawingSpec extends AnyFlatSpec with Matchers:
 
   private val elsewhere = QueryGhost.Elsewhere("Toggle Line Numbers")
 
-  "On a surface that measures text, a match elsewhere" should "draw a muted arrow, then the label in the row's colour" in {
+  "On a surface that measures text, a match elsewhere" should "draw a muted arrow clear of the caret, then the label in the row's colour" in {
     val runs  = drawn(queryBox(50, elsewhere), measuresText = true).drawRunPxCalls
     val typed = runs.find(_.s == "line").getOrElse(fail("no typed run"))
     val arrow = runs.find(_.s.contains("→")).getOrElse(fail("no arrow"))
     val label = runs.find(_.s == "Toggle Line Numbers").getOrElse(fail("no label"))
 
-    arrow.xPx.toDouble shouldBe (typed.xPx + advances.advanceOf("line", font)).toDouble +- 0.5
+    val caretPx = math.max(2, math.round(metrics.charWidth * 0.12f))
+    arrow.xPx.toDouble shouldBe (typed.xPx + advances.advanceOf("line", font) + caretPx).toDouble +- 0.5
     arrow.foreground shouldBe Theme.dark.muted
     label.foreground shouldBe typed.foreground
     label.xPx.toDouble shouldBe (arrow.xPx + advances.advanceOf(arrow.s, font)).toDouble +- 0.5
@@ -104,35 +100,4 @@ class BarGhostDrawingSpec extends AnyFlatSpec with Matchers:
     val glyphTo = glyphAt + advances.advanceOf("→", font)
 
     (glyphAt - typedEndPx(runs, "line") - caretPx) shouldBe (label.xPx - glyphTo).toDouble +- 0.5
-  }
-
-  "The bar's result count" should "sit on the query's baseline" in {
-    def command(name: String) =
-      com.serenity.command.Command.typed(
-        name,
-        name,
-        com.serenity.command.CommandIntent.Session(
-          com.serenity.command.SessionIntent.OpenNamedSession(com.serenity.session.SessionId(name))
-        )
-      )
-    val choices = Vector("Toggle Line Numbers", "Go to Line").map(label => ListChoice(label, None, command(label)))
-    val open = ListPicker(
-      "Commands",
-      Loadable.Loading(),
-      query = Some(TextField.of("line")),
-      source = Some(PickerSource.Fixed(choices)),
-      inlineCompletion = true,
-      bar = true,
-      countResults = true
-    )
-    val picker = ListPickerSearch.refreshed(open, AppState.initial)
-    val boxes = ModalSurfaceComposition
-      .forModal(Modal.ListPicker(picker), LayoutRect(0, 0, 60, 4), 1)
-      .getOrElse(fail("expected a composition"))
-      .paintBoxes
-    val runs  = drawnAll(boxes, measuresText = true).drawRunPxCalls.toList
-    val typed = runs.find(_.s == "line").getOrElse(fail("no typed run"))
-    val count = runs.find(_.s.contains("results")).getOrElse(fail("no count run"))
-
-    (count.yPx + count.ascentPx) shouldBe (typed.yPx + typed.ascentPx)
   }

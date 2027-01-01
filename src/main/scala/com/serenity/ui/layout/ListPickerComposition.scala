@@ -149,7 +149,7 @@ object ListPickerComposition:
       val width = if count.isDefined then math.max(0.0, rowRect.width - 1) else rowRect.width
       List(queryBox(field, rowRect.copy(width = width), ghost))
     } { text =>
-      val cells     = cellsOf(text, measure)
+      val cells     = countCellsOf(text, measure)
       val count     = rowRect.copy(x = rowRect.right - cells, width = cells.toDouble)
       val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
       val fieldRect = rowRect.copy(width = math.max(0.0, rowRect.width - cells - 1))
@@ -180,7 +180,7 @@ object ListPickerComposition:
       case QueryGhost.Rest(text)       => text
       case QueryGhost.Elsewhere(label) => s" → $label"
     }
-    cellsOf(field.text + shown, measure) > rowRect.width - cellsOf(countText, measure) - 1
+    cellsOf(field.text + shown, measure) > rowRect.width - countCellsOf(countText, measure) - 1
 
   /** The bar's count at zero: that the query matched nothing, in the same words whatever the source calls it. */
   private def noMatches(picker: ListPicker): Option[String] =
@@ -204,6 +204,15 @@ object ListPickerComposition:
       case TextMeasure.Cells => CellWrapping.cellsOf(text)
       case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
         math.ceil((advances.advanceOf(text, font) + 2 * insetPx) / cellPx).toInt
+
+  /** Cells for the count's box. "No matches", unlike a count of mostly digits, is wider in the interface font than
+    * its characters are in cells once the row's insets are taken, so laid out in cells it gets a cell more; its text
+    * stays right-aligned.
+    */
+  private def countCellsOf(text: String, measure: TextMeasure): Int =
+    measure match
+      case TextMeasure.Cells if text == ListPicker.NoMatches => cellsOf(text, measure) + 1
+      case _                                                 => cellsOf(text, measure)
 
   def frameHeight(
     picker: ListPicker,
