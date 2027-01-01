@@ -175,9 +175,16 @@ reconciled with.
 
 ### One header with Settings
 
-**Decided:** the palette and Settings share one header, on two rows by default. The first row says where you are
-(`Commands`, or `Settings › Look` with the parents muted); the second is the field, with the count of results at its
-right. One row, holding the path and then the field, is the other option.
+**Decided:** the palette and Settings share one header, and what is typed comes first. The field is the top row, larger
+than the rows below and with the count of results at its right; no title or heading stands above it. In Settings the path
+is a second row under it (`Settings › Look`), its last part in the accent colour. Path and field on one row is the other
+option. What is typed, and where it is typed, are never muted.
+
+**Decided:** the palette's corners are rounded, and the selected row is highlighted across its whole width, from edge to
+edge.
+
+The look to follow is the palette on the "Serenity visual directions" canvas: a field with a rule beneath it, small
+section headings, matched letters underlined.
 
 A search result has its name as the title and its path as the muted line beneath. Keys read as the menus have them
 (`Ctrl+G`). Settings opens where the palette was and shrinks to its results, as the palette does.
