@@ -8,12 +8,12 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.ScreenIdentity
 import com.serenity.ui.sdl.{Sdl, SdlGlWindow}
-import com.serenity.ui.skia.{GlFrameSettings, MovingPanel, SkiaGlContext, SkiaGlFrames, SkiaGlTargets}
+import com.serenity.ui.skia.{GlFrameSettings, SkiaGlContext, SkiaGlFrames, SkiaGlTargets}
 import org.jetbrains.skia.{BlendMode, Canvas, Paint, Rect, SamplingMode}
 
 /** What each step of one frame of a moving panel costs on a GL window (#2489, unmerged): the page's copy, the panel's
-  * picture over it, and the swap, alone and together, over the whole window and over the panel's own area. Every step is
-  * timed until the GPU has finished it, with the swap interval at 0, in an order of its own each round.
+  * picture over it, and the swap, alone and together, over the whole window and over the panel's own area. Every step
+  * is timed until the GPU has finished it, with the swap interval at 0, in an order of its own each round.
   */
 object AnimCostSplit:
 
@@ -92,21 +92,43 @@ object AnimCostSplit:
       ((submitted - start) / 1e6, (System.nanoTime() - start) / 1e6)
 
     val steps: List[(String, () => (Double, Double))] = List(
-      "page_copy"                  -> (() => timed(swap = false)(page)),
-      "page_copy.panel_area"       -> (() => timed(swap = false)(pageIn(changed))),
-      "panel"                      -> (() => timed(swap = false)(drawnPanel)),
-      "frame_as_merged"            -> (() => timed(swap = false) { canvas => page(canvas); drawnPanel(canvas) }),
-      "frame_as_merged.control"    -> (() => timed(swap = false) { canvas => page(canvas); drawnPanel(canvas) }),
-      "frame_in_panel_area"        -> (() => timed(swap = false) { canvas => pageIn(changed)(canvas); drawnPanel(canvas) }),
-      "swap_alone"                 -> (() => timed(swap = true)(_ => ())),
-      "frame_as_merged.swapped"    -> (() => timed(swap = true) { canvas => page(canvas); drawnPanel(canvas) }),
-      "frame_in_panel_area.swapped" -> (() => timed(swap = true) { canvas => pageIn(changed)(canvas); drawnPanel(canvas) })
+      "page_copy"            -> (() => timed(swap = false)(page)),
+      "page_copy.panel_area" -> (() => timed(swap = false)(pageIn(changed))),
+      "panel"                -> (() => timed(swap = false)(drawnPanel)),
+      "frame_as_merged" -> (() =>
+        timed(swap = false) { canvas =>
+          page(canvas); drawnPanel(canvas)
+        }
+      ),
+      "frame_as_merged.control" -> (() =>
+        timed(swap = false) { canvas =>
+          page(canvas); drawnPanel(canvas)
+        }
+      ),
+      "frame_in_panel_area" -> (() =>
+        timed(swap = false) { canvas =>
+          pageIn(changed)(canvas); drawnPanel(canvas)
+        }
+      ),
+      "swap_alone" -> (() => timed(swap = true)(_ => ())),
+      "frame_as_merged.swapped" -> (() =>
+        timed(swap = true) { canvas =>
+          page(canvas); drawnPanel(canvas)
+        }
+      ),
+      "frame_in_panel_area.swapped" -> (() =>
+        timed(swap = true) { canvas =>
+          pageIn(changed)(canvas); drawnPanel(canvas)
+        }
+      )
     )
-    val random                = new Random(3)
-    def round()               = random.shuffle(steps).map((name, step) => name -> step())
+    val random  = new Random(3)
+    def round() = random.shuffle(steps).map((name, step) => name -> step())
     (1 to rounds / 5).foreach(_ => round())
     val all = (1 to rounds).toVector.flatMap(_ => round())
-    println(s"window ${width * scale}x${height * scale} px, panel ${panel.area.getWidth.toInt}x${panel.area.getHeight.toInt} px, rounds $rounds")
+    println(
+      s"window ${width * scale}x${height * scale} px, panel ${panel.area.getWidth.toInt}x${panel.area.getHeight.toInt} px, rounds $rounds"
+    )
     steps.foreach { (name, _) =>
       val of = all.collect { case (`name`, time) => time }
       def at(quantile: Int, times: Vector[Double]): Double =
@@ -121,7 +143,8 @@ object AnimCostSplit:
 
   def main(args: Array[String]): Unit =
     import cats.effect.unsafe.implicits.global
-    val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)).fold(error => sys.error(error.describe), identity)
+    val sdl =
+      Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)).fold(error => sys.error(error.describe), identity)
     SdlGlWindow
       .open(
         sdl,
