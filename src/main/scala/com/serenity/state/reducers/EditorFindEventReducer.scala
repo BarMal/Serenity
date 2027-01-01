@@ -51,6 +51,7 @@ private[reducers] object EditorFindEventReducer:
         ReducerResult.noEffects(currentState)
 
   private def findModalForBuffer(buffer: Buffer): Modal =
+    val origin = buffer.editing.cursorPositions.headOption.map(FindOrigin(_, buffer.viewport))
     buffer.findState match
       case Some(found) if found.query.nonEmpty =>
         val resultSet = found.resultSet
@@ -59,7 +60,8 @@ private[reducers] object EditorFindEventReducer:
           resultSet.results,
           resultSet.currentIndex,
           found.options,
-          resultSet.capped
+          resultSet.capped,
+          origin = origin
         )
       case _ =>
-        Modal.Find(TextField(), Vector.empty, 0)
+        Modal.Find(TextField(), Vector.empty, 0, origin = origin)

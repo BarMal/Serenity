@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
 
+import org.jetbrains.skia.gpu.ganesh.SurfaceFactoryKt
 import org.jetbrains.skia.{BackendRenderTarget, ImageInfo, Surface, SurfaceColorFormat, SurfaceOrigin}
 
 /** The two surfaces a GL window is drawn on (#2380): an offscreen one that keeps the frame between draws, so the
@@ -60,7 +61,8 @@ object SkiaGlTargets:
   @SuppressWarnings(Array("org.wartremover.warts.Null"))
   private def build(context: SkiaGlContext, widthPx: Int, heightPx: Int, scale: Double): Either[String, Made] =
     Try {
-      val offscreen = Surface.Companion.makeRenderTarget(
+      val offscreen = SurfaceFactoryKt.makeRenderTarget(
+        Surface.Companion,
         context.direct,
         true,
         ImageInfo.Companion.makeN32Premul(widthPx, heightPx),
@@ -70,7 +72,8 @@ object SkiaGlTargets:
         false
       )
       val backend = BackendRenderTarget.Companion.makeGL(widthPx, heightPx, 0, 8, 0, Rgba8)
-      val window = Surface.Companion.makeFromBackendRenderTarget(
+      val window = SurfaceFactoryKt.makeFromBackendRenderTarget(
+        Surface.Companion,
         context.direct,
         backend,
         SurfaceOrigin.BOTTOM_LEFT,

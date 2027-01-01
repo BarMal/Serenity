@@ -28,7 +28,7 @@ object BookOutlineReader:
       previous.filter(_.confDir == project.dir).fold(Map.empty[Path, BookSource])(_.sources.map(s => s.path -> s).toMap)
     project.sources.toVector
       .traverse(path => sourceAt(path, kept.get(path), maxBytes))
-      .map(BookOutline(project.dir, _, project.goal))
+      .map(BookOutline(project.dir, _, project.goal, project.dailyGoal))
 
   private def sourceAt(path: Path, before: Option[BookSource], maxBytes: Long)(using Balance): IO[BookSource] =
     stampOf(path).flatMap {

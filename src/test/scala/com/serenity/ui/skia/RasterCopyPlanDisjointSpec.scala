@@ -43,7 +43,29 @@ class RasterCopyPlanDisjointSpec extends AnyFlatSpec with Matchers:
     RasterCopyPlan.disjoint(List(DeviceArea(3, 3, 0, 5), DeviceArea(1, 1, 4, -1))) shouldBe Nil
   }
 
-  it should "allocate less than half of what the band-by-band merge did for a typing frame's squiggles" in {
+  "A frame's damage" should "be every pixel it reported or painted" in {
+    val random = Random(17)
+    def pixels(areas: List[DeviceArea]): Set[(Int, Int)] =
+      areas.flatMap(a => for x <- a.left until a.left + a.width; y <- a.top until a.top + a.height yield (x, y)).toSet
+    (1 to 200).foreach { round =>
+      val reported = anyAreas(random, count = random.nextInt(4), width = 48, height = 64)
+      val painted  = anyAreas(random, count = random.nextInt(40), width = 48, height = 64)
+      val damage   = RasterCopyPlan.damage(reported, painted)
+      withClue(s"round $round, $reported, $painted: ") {
+        pixels(damage) shouldBe pixels(reported ++ painted)
+        damage.map(a => a.width.toLong * a.height).sum shouldBe pixels(damage).size.toLong
+      }
+    }
+  }
+
+  it should "be the reported area whole when everything was painted inside it" in {
+    val panel   = DeviceArea(40, 40, 400, 300)
+    val painted = List.tabulate(100)(i => DeviceArea(50 + i % 7, 45 + i * 2, 60 + i, 9))
+
+    RasterCopyPlan.damage(List(panel), painted) shouldBe List(panel)
+  }
+
+  "disjoint" should "allocate less than half of what the band-by-band merge did for a typing frame's squiggles" in {
     RasterCopyPlanAllocationChild.areas.size should be > 800
     RasterCopyPlanAllocationChild.measured() match
       case Left(reason) => fail(reason)

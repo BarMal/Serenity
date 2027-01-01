@@ -18,6 +18,8 @@ import com.serenity.state.models.{
   BufferId,
   FileWorkflowState,
   FindMatches,
+  FindResult,
+  FindSearchPurpose,
   FindSearchRequest,
   ListPicker,
   OutlineScope,
@@ -25,7 +27,9 @@ import com.serenity.state.models.{
   SessionListPurpose,
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
-  SurfaceId
+  SurfaceId,
+  Viewport,
+  WritingDays
 }
 import com.serenity.state.reducers.{
   CommandRunnerReducer,
@@ -49,6 +53,11 @@ import com.serenity.ui.theme.Theme
 private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
 
+  /** The page a preview of `request` takes the view to has been laid out, for the match `shown` and from the view
+    * `from` the preview landed in: the view goes there if find still shows that match and the view is still `from`.
+    */
+  case FindPreviewLaidOut(request: FindSearchRequest, shown: FindResult, from: Viewport)
+
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(
       bufferId: BufferId,
@@ -62,6 +71,9 @@ private[manager] enum EffectResult:
 
   /** The caret came to rest at `anchor` (#3225): the readout is read there if the caret is still there. */
   case ReadoutRested(anchor: ReadoutAnchor)
+
+  /** Today's count of words is due (#3225), taken `at` this wall-clock time of the document focused when it lands. */
+  case WordsCounted(at: java.time.ZonedDateTime)
 
   case DocumentAnalysisCompleted(
       analyzed: Map[DocumentUri, SpellCheckCacheEntry],
@@ -180,11 +192,22 @@ private[manager] object EffectResult:
     result match
       case FindSearchCompleted(request, matches) =>
         val found = ModalEventReducer.applyFindSearchResults(state, request, matches.results, matches.capped)
-        CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
+        val shown = CursorViewport.ensureVisibleCursors(state, found, wrapCache = wrapCache)
+        // A preview's view waits for its page to be laid out (`FindPreviewLaidOut`).
+        if request.purpose != FindSearchPurpose.Seed || found.eq(state) then shown
+        else FindViewport.showingMatch(shown, request.bufferId, wrapCache)
+      case FindPreviewLaidOut(request, shown, from) =>
+        // A view the writer moved while the page was laid out stays where they put it.
+        val unmoved = state.persisted.buffers.get(request.bufferId).exists(_.viewport == from)
+        val current =
+          ModalEventReducer.findRequestStillCurrent(state, request) &&
+            ModalEventReducer.shownFindMatch(state).contains(shown)
+        if unmoved && current then FindViewport.showingMatch(state, request.bufferId, wrapCache) else state
       case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)
       case ReadoutRested(anchor)         => CursorReadoutRest.rested(state, anchor)
+      case WordsCounted(at)              => WritingDays.checkpointed(state, at)
       case DocumentAnalysisCompleted(analyzed, expected, dictionaryFingerprints) =>
         SpellChecker.applyIfCurrent(state, analyzed, expected, dictionaryFingerprints)
       case SpellPreviewed(previews) => SpellPreview.published(state, previews)

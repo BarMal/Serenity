@@ -179,12 +179,7 @@ final case class SurfaceFrameLayout(
           1,
           visibleItemRows(hasHeader, hasFooter, cappedReservedRows, itemGapRows, itemTargetRows, hasKeyHint, headerGap)
         )
-    val offset =
-      if itemCount <= maxRows then 0
-      else
-        val half = maxRows / 2
-        math.max(0, math.min(selectedIndex - half, itemCount - maxRows))
-    SurfaceItemWindow(offset, math.min(itemCount, maxRows))
+    SurfaceItemWindow.around(selectedIndex, itemCount, maxRows)
 
   def itemIndexAt(
     row: Int,
@@ -245,6 +240,15 @@ final case class SurfaceItemWindow(offset: Int, rowCount: Int):
 
   def absoluteIndexAt(displayedRow: Int): Option[Int] =
     Option.when(displayedRow >= 0 && displayedRow < rowCount)(offset + displayedRow)
+
+object SurfaceItemWindow:
+
+  /** The `maxRows` of `itemCount` rows shown with `selectedIndex` in the middle, or as near as the ends allow. */
+  def around(selectedIndex: Int, itemCount: Int, maxRows: Int): SurfaceItemWindow =
+    val offset =
+      if itemCount <= maxRows then 0
+      else math.max(0, math.min(selectedIndex - maxRows / 2, itemCount - maxRows))
+    SurfaceItemWindow(offset, math.min(itemCount, maxRows))
 
 enum SurfaceContentRowKind:
   case Header

@@ -21,7 +21,9 @@ final case class Persisted(
     // The command runner's recents (issue #1048), keyed by `Command.name` (as a `CommandId`, issue #1693) and valued
     // by an incrementing recency generation. Saved per session (#1719): commands used in one session should not lead
     // the palette in another.
-    commandUsage: Map[CommandId, Int] = Map.empty
+    commandUsage: Map[CommandId, Int] = Map.empty,
+    // Today's tally of words written (#3225), keyed by `WritingDays.keyOf`: a book's folder or a document's path.
+    writingDays: Map[String, DayTally] = Map.empty
 )
 
 object Persisted:

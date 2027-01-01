@@ -123,6 +123,7 @@ class CommandRunnerSettingsItemsSpec extends AnyFlatSpec with Matchers:
       "status-char-count",
       "status-reading-time",
       "status-word-goal",
+      "status-words-today",
       "status-line-ending",
       "status-indentation"
     )
