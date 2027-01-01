@@ -173,6 +173,34 @@ available through `ui.docked_corner_style = flush` [15]. A window with nothing d
 This supersedes neither #2570 item 8 nor #2577; it is the visual and behavioural target those issues should be
 reconciled with.
 
+### One header with Settings
+
+**Decided:** the palette and Settings share one header, on two rows by default. The first row says where you are
+(`Commands`, or `Settings › Look` with the parents muted); the second is the field, with the count of results at its
+right. One row, holding the path and then the field, is the other option.
+
+A search result has its name as the title and its path as the muted line beneath. Keys read as the menus have them
+(`Ctrl+G`). Settings opens where the palette was and shrinks to its results, as the palette does.
+
+### Experimental settings
+
+**Decided:** unfinished features, and those slow on some machines, have a section of their own, `Experimental`, last in
+Settings. Each is off until it is turned on. Animation on windows drawn by the CPU, the opening zoom and the cursor peek
+belong there.
+
+## The context menu
+
+**Decided:**
+
+- **Short by default.** It lists what applies at the place clicked, with the rest in submenus. The full list in one
+  column is the other option (`ui.context_menu.contents`).
+- **What does not apply is left out,** except Copy and Cut, which show disabled while nothing is selected. Their keys
+  still take the line.
+- **No title and no count.** Every row that has a key shows it.
+- **Three spelling suggestions,** with any others in a submenu.
+- **Its corner is at the pointer.** It takes at most 60% of the window's height and then scrolls, with a muted arrow row
+  at each end that has more.
+
 ## Components
 
 Surfaces are not designed one by one. Every surface is composed from one set of components, so a surface that has not
@@ -213,6 +241,8 @@ and never share a colour (see Tokens). Focus is always visible without relying o
    takes the full width for both. Each type has one height per density. A list anywhere in the app uses one of them or
    Tree row, and no surface defines its own. The command palette and Settings use two-line rows by default and one-line
    rows, with the description beside the title, at Compact density. Outlines, completion and menus use one-line rows.
+   **Decided:** a two-line row shows its description only while it is selected; under every row is the other option.
+   Pointing at a row never moves the rows. **Decided:** a row's height follows the interface font and the density.
 2. **One order.** Inside a surface the parts run field, section heading, rows, footer.
 3. **No surface-specific colours.** A component reads theme roles only.
 4. **Text never truncates silently.** A title that does not fit ends in an ellipsis and is available in full on focus.
