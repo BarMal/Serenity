@@ -35,7 +35,8 @@ object ContextMenuChain:
         case ContextMenuAction.Open(items) => Some(items)
         case _                             => None
     yield
-      val child = lettered(ContextMenu(item.label, menu.targetFocus, items))
+      val plain = ContextMenu(item.label, menu.targetFocus, items, clicked = menu.clicked)
+      val child = if isFromMenuBar(chain) then lettered(plain) else plain
       val shown = child.withSelectedIndex(child.items.indexWhere(_.enabled).max(0))
       val surface = UiSurface(
         idAt(chain.size),
@@ -55,6 +56,10 @@ object ContextMenuChain:
           .popFocus
       case _ => state.withoutContextMenu
 
+  /** The menu at `depth` scrolled to its item `index`, which takes the highlight, and every submenu past it closed. */
+  def scrolledTo(state: AppState, depth: Int, index: Int): AppState =
+    updatedLeaf(closingTo(state, depth + 1))(_.withSelectedIndex(index))
+
   /** Every submenu closed, leaving the outermost menu open and focused. */
   def closingSubmenus(state: AppState): AppState = closingTo(state, 1)
 
@@ -70,7 +75,7 @@ object ContextMenuChain:
       val trimmed = closingTo(state, depth + 1)
       if !of(trimmed).lift(depth).exists(_._2.items.lift(index).exists(_.enabled)) then trimmed
       else
-        val onRow = updatedLeaf(trimmed)(_.withSelectedIndex(index))
+        val onRow = updatedLeaf(trimmed)(_.pointedAt(index))
         openedFromLeaf(onRow).getOrElse(onRow)
 
   private def closingTo(state: AppState, size: Int): AppState =
@@ -83,6 +88,12 @@ object ContextMenuChain:
         .zip(MenuMnemonics.assign(menu.items.map(_.label), avoid = Set.empty))
         .map((item, letter) => item.copy(mnemonic = letter.map(_.index)))
     )
+
+  private def isFromMenuBar(chain: List[(UiSurface, ContextMenu)]): Boolean =
+    chain.headOption.map(_._1.presentation).exists {
+      case SurfacePresentation.Floating(_, SurfacePlacement.UnderTitle(_)) => true
+      case _                                                               => false
+    }
 
   private def menuOf(surface: UiSurface): Option[ContextMenu] =
     surface.content match
