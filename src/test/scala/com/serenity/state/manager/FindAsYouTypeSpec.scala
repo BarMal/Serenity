@@ -55,11 +55,23 @@ class FindAsYouTypeSpec extends AnyFlatSpec with Matchers with FindModalFixtures
       purpose
     )
 
-  private def landed(state: AppState, purpose: FindSearchPurpose): AppState =
+  private def searched(state: AppState, purpose: FindSearchPurpose): (FindSearchRequest, AppState) =
     val asked   = request(state, purpose)
     val limit   = if purpose == FindSearchPurpose.Preview then 1 else FindSearch.MatchLimit
     val matches = FindSearch.search(asked.content, asked.query, asked.options, asked.anchor, limit)
-    EffectResult.applyIfCurrent(state, EffectResult.FindSearchCompleted(asked, matches))
+    asked -> EffectResult.applyIfCurrent(state, EffectResult.FindSearchCompleted(asked, matches))
+
+  /** The result the search posts once the page `landed` would show for `shown` has been laid out. */
+  private def laidOut(asked: FindSearchRequest, shown: FindResult, landed: AppState): EffectResult =
+    EffectResult.FindPreviewLaidOut(asked, shown, landed.persisted.buffers(bufferId).viewport)
+
+  /** A search landing as the effect lands it: a preview's page is laid out before the view goes to it. */
+  private def landed(state: AppState, purpose: FindSearchPurpose): AppState =
+    val (asked, found) = searched(state, purpose)
+    ModalEventReducer
+      .shownFindMatch(found)
+      .filter(_ => purpose == FindSearchPurpose.Preview)
+      .fold(found)(shown => EffectResult.applyIfCurrent(found, laidOut(asked, shown, found)))
 
   private def modal(state: AppState): Modal.Find =
     activeFindModal(state) match
@@ -103,6 +115,36 @@ class FindAsYouTypeSpec extends AnyFlatSpec with Matchers with FindModalFixtures
     modal(previewed).results shouldBe Vector.empty
     previewed.persisted.buffers(bufferId).findState shouldBe Some(FindState("needle", Vector(FindResult(60, 8)), 0))
     showing(previewed, 60) shouldBe true
+  }
+
+  it should "leave the view where it was when the preview lands, and move it once the page there is laid out" in {
+    val typedState      = typed(opened, "needle")
+    val (asked, landed) = searched(typedState, FindSearchPurpose.Preview)
+    val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
+
+    landed.persisted.buffers(bufferId).viewport shouldBe typedState.persisted.buffers(bufferId).viewport
+    showing(EffectResult.applyIfCurrent(landed, laidOut(asked, shown, landed)), 60) shouldBe true
+  }
+
+  it should "drop a laid-out page whose match find no longer shows" in {
+    val (asked, landed) = searched(typed(opened, "needle"), FindSearchPurpose.Preview)
+    val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
+    val retyped         = typed(landed, "x")
+
+    EffectResult.applyIfCurrent(retyped, laidOut(asked, shown, landed)) shouldBe retyped
+  }
+
+  it should "leave a view the writer moved while the page was laid out where they put it" in {
+    val (asked, landed) = searched(typed(opened, "needle"), FindSearchPurpose.Preview)
+    val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
+    val buffer          = landed.persisted.buffers(bufferId)
+    val scrolled = landed.copy(persisted =
+      landed.persisted.copy(buffers =
+        landed.persisted.buffers + (bufferId -> buffer.copy(viewport = buffer.viewport.copy(topLine = 30)))
+      )
+    )
+
+    EffectResult.applyIfCurrent(scrolled, laidOut(asked, shown, landed)) shouldBe scrolled
   }
 
   it should "wrap to the first match when none lies ahead of the caret" in {
@@ -330,14 +372,15 @@ class FindAsYouTypeTimingSpec extends AnyFlatSpec with Matchers with StateManage
       case _                                              => None)
 
   /** An editor holding "one needle / two / three needle", the caret at the top, find open. */
-  private def started(clock: ManualDelayClock, config: AppConfig): IO[StateManager] =
+  private def started(clock: ManualDelayClock, config: AppConfig, ahead: WrapAhead = WrapAhead.none): IO[StateManager] =
     for
       editor <- acquire(
         StateManager(
           testLogger("FindAsYouTypeSpec"),
           dictionaryCache = SharedDictionary.default,
           layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
-          delayClock = clock
+          delayClock = clock,
+          wrapAhead = _ => ahead
         )
       )
       _ <- AppStartup.initializeState(
@@ -354,6 +397,32 @@ class FindAsYouTypeTimingSpec extends AnyFlatSpec with Matchers with StateManage
       _ <- editor.applyEvent(MoveToStartOfFile)
       _ <- editor.applyEvent(OpenFind)
     yield editor
+
+  "A find preview" should "have the page it shows laid out before the view goes there" in {
+    val laidOut = new java.util.concurrent.atomic.AtomicReference(Vector.empty[AppState])
+    val recording = new WrapAhead:
+      def after(state: AppState): Unit            = ()
+      override def layOut(target: AppState): Unit = laidOut.updateAndGet(_ :+ target): Unit
+    val previewed = (for
+      clock  <- ManualDelayClock.create
+      editor <- started(clock, AppConfig.conventional, recording)
+      _      <- "three".toList.traverse_(char => editor.applyEvent(ModalInsertChar(char)))
+      _      <- clock.advance(60.millis)
+      shown <- AwaitCondition.awaitValue(editor.getCurrentState)(state =>
+        activeFindModal(state).exists(_.preview.isDefined)
+      )
+      // The settle search waits on this clock too, so it is let run before the effects are awaited.
+      _     <- clock.advance(300.millis)
+      _     <- editor.runtimeLifecycle.awaitEffects
+      state <- editor.getCurrentState
+    yield state).timeout(30.seconds).unsafeRunSync()
+
+    val match_ = ModalEventReducer.shownFindMatch(previewed)
+    val viewOf = (state: AppState) => state.activeBuffer.map(_.viewport)
+    laidOut.get.filter(target => ModalEventReducer.shownFindMatch(target) == match_).map(viewOf) should contain(
+      viewOf(previewed)
+    )
+  }
 
   "The find searches" should "wait out the configured settle delay before looking for every match" in {
     val (early, settled) = (for
