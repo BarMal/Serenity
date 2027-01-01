@@ -261,7 +261,8 @@ object TextOverlayRenderer:
         val x     = math.round(rect.x).toInt
         val y     = math.round(rect.y).toInt
         val width = math.round(rect.width).toInt
-        val row   = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+        val row = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+          .copy(endsByPixel = composition.frame.isDefined)
         def paint(): Unit = OverlayRowPainter.renderRow(
           surface,
           x,

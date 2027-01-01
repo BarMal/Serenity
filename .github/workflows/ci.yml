@@ -238,6 +238,7 @@ jobs:
             scripts.test_summarize_test_durations \
             scripts.test_summarize_test_failures \
             scripts.test_ttfw \
+            scripts.test_warm_page_cache \
             scripts.test_workflow_no_sbt_clean \
             scripts.test_workflow_sbt_project_scope \
             scripts.test_workflow_timeouts \
@@ -335,6 +336,14 @@ jobs:
       - name: Sample machine memory
         shell: bash
         run: nohup bash .github/scripts/sample-linux-memory.sh loop jvm-diag 5 > /dev/null 2>&1 &
+
+      # The first GL context loads Mesa's software renderer, ~50 MB of libLLVM and libgallium read at random from a cold
+      # disk; a JVM thread faulting behind that burst kept a safepoint waiting for up to 3.7 s (#3378). Read once, in
+      # order, beforehand. Read-only; it logs what it read and cannot fail the job.
+      - name: Warm the GL stack into the page cache
+        shell: bash
+        continue-on-error: true
+        run: bash .github/scripts/warm-page-cache.sh gl
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang. The shard is set
