@@ -63,7 +63,8 @@ object CommandPicker:
       .copy(
         countResults = runner.resultCount,
         countIsLowerBound = term.nonEmpty && reachedCap(found),
-        inlineCompletion = runner.inlineCompletion
+        inlineCompletion = runner.inlineCompletion,
+        bar = runner.paletteBar
       )
 
   def choices(runner: CommandRunner, registry: CommandRegistry, term: String): Vector[ListChoice] =

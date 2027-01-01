@@ -80,8 +80,8 @@ final case class OverlayRow(
     segmentHighlightRadiusPx: Int = 0,
     segmentInsetPx: Double = 0.0,
     preedit: Option[ShownPreedit] = None,
-    // An inline completion's untyped rest, drawn muted right after a plain row's text.
-    ghost: Option[String] = None
+    // What a query field shows after its caret, drawn right after a plain row's text.
+    ghost: Option[QueryGhost] = None
 )
 
 object OverlayRow:

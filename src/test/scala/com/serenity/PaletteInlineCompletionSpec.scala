@@ -84,7 +84,7 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
   private def queryBox(p: ListPicker, width: Double = 60): SurfacePaintBox =
     boxes(p, width).find(_.kind == SurfacePaintKind.TextInput).getOrElse(fail("no query box"))
 
-  private def ghost(p: ListPicker, width: Double = 60): Option[String] = queryBox(p, width).completion
+  private def ghost(p: ListPicker, width: Double = 60): Option[QueryGhost] = queryBox(p, width).ghost
 
   "A completing picker" should "complete the query to the highlighted choice's label when that label starts with it" in {
     picker("tog").completion shouldBe Some("Toggle Line Numbers")
@@ -112,6 +112,19 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
     picker("tog", completing = false).completion shouldBe None
   }
 
+  it should "complete nothing on a choice Enter would refuse" in {
+    val refused = ListChoice("Close Tab", None, command("close-tab"), disabledReason = Some("No tab"))
+    val open = ListPicker(
+      "Commands",
+      com.serenity.ui.widget.Loadable.Loading(),
+      query = Some(TextField.of("clo")),
+      source = Some(PickerSource.Fixed(Vector(refused))),
+      inlineCompletion = true
+    )
+
+    ListPickerSearch.refreshed(open, AppState.initial).completion shouldBe None
+  }
+
   "Tab" should "take the completion into the query, in the label's own casing" in {
     val taken = after(picker("TOG"), TabKey)
 
@@ -135,7 +148,7 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
   "The query row" should "carry the rest of the completed label, to be drawn after what was typed" in {
     val query = queryBox(picker("tog"))
 
-    query.completion shouldBe Some("gle Line Numbers")
+    query.ghost shouldBe Some(QueryGhost.Rest("gle Line Numbers"))
     query.text shouldBe Some("tog")
     query.cursorOffset shouldBe Some(3)
   }
@@ -152,7 +165,7 @@ class PaletteInlineCompletionSpec extends AnyFlatSpec with Matchers:
       .getOrElse(fail("no count"))
     val query = queryBox(counting, 30)
 
-    query.completion shouldBe Some("gle Line Numbers")
+    query.ghost shouldBe Some(QueryGhost.Rest("gle Line Numbers"))
     (query.rect.x + query.rect.width) should be < count.rect.x
   }
 

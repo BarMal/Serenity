@@ -443,11 +443,12 @@ private[layout] object CommandPaletteContentResolver:
     selected: Boolean,
     shape: ListRowShape
   ): OverlayRow =
+    val tone = if option.disabledReason.isDefined then OverlayTone.Muted else OverlayTone.Normal
     OverlayRow.list(
       ListRowParts(
-        OverlaySegment(option.label),
-        mutedPart(option.selectedHint.getOrElse("")),
-        Option.when(option.selectedOption.nonEmpty)(OverlaySegment(option.selectedOption))
+        OverlaySegment(option.label, tone = tone),
+        mutedPart(option.disabledReason.orElse(option.selectedHint).getOrElse("")),
+        Option.when(option.selectedOption.nonEmpty)(OverlaySegment(option.selectedOption, tone = tone))
       ),
       shape,
       selected

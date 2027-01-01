@@ -321,7 +321,7 @@ object TextOverlayRenderer:
       selected = box.selected,
       cursorColumn = box.cursorOffset,
       preedit = box.preedit,
-      ghost = box.completion,
+      ghost = box.ghost,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
       layout =

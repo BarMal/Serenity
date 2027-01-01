@@ -28,13 +28,33 @@ object ListPickerComposition:
     listRowShape: ListRowShape = ListRowShape.OneLine,
     cellGrid: Boolean = false
   ): ResolvedSurfaceComposition =
+    if picker.bar then forBar(picker, frameRect, measure)
+    else forList(picker, frameRect, measure, listRowShape, cellGrid)
+
+  /** The query row alone, then any refusal reason: no title, no choices and no key hints. */
+  private def forBar(picker: ListPicker, frameRect: LayoutRect, measure: TextMeasure): ResolvedSurfaceComposition =
+    val content  = SurfaceFrameLayout(frameRect).contentRect
+    val bounds   = ModalSurfaceComposition.logicalRect(content.x, content.y, content.width, content.height)
+    val queryRow = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure, row = 0))
+    val messageRow = picker.message.map(text =>
+      ModalSurfaceComposition.textBox(text, ModalSurfaceComposition.rowRect(bounds, 1), tone = OverlayTone.Muted)
+    )
+    ModalSurfaceComposition.plan(bounds, queryRow ++ messageRow)
+
+  private def forList(
+    picker: ListPicker,
+    frameRect: LayoutRect,
+    measure: TextMeasure,
+    listRowShape: ListRowShape,
+    cellGrid: Boolean
+  ): ResolvedSurfaceComposition =
     val content = SurfaceFrameLayout(frameRect).contentRect
     val bounds  = ModalSurfaceComposition.logicalRect(content.x, content.y, content.width, content.height)
     val header = ModalSurfaceComposition.textBox(
       picker.pending.flatMap(_.waitingLabel).getOrElse(picker.title),
       ModalSurfaceComposition.rowRect(bounds, 0)
     )
-    val queryRow       = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure))
+    val queryRow       = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure, row = 1))
     val firstChoiceRow = 1 + picker.query.size
     val wrap           = ModalWrap.ofContent(content.width, measure)
     def messageRows(text: String, tone: OverlayTone) =
@@ -117,14 +137,15 @@ object ListPickerComposition:
     picker: ListPicker,
     field: TextField,
     bounds: LogicalPixelRect,
-    measure: TextMeasure
+    measure: TextMeasure,
+    row: Int
   ): List[SurfacePaintBox] =
-    val row = ModalSurfaceComposition.rowRect(bounds, 1)
-    resultCount(picker).fold(List(queryBox(picker, field, row))) { text =>
+    val rowRect = ModalSurfaceComposition.rowRect(bounds, row)
+    resultCount(picker).fold(List(queryBox(picker, field, rowRect))) { text =>
       val cells     = cellsOf(text, measure)
-      val count     = row.copy(x = row.right - cells, width = cells.toDouble)
+      val count     = rowRect.copy(x = rowRect.right - cells, width = cells.toDouble)
       val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
-      val fieldRect = row.copy(width = math.max(0.0, row.width - cells - 1))
+      val fieldRect = rowRect.copy(width = math.max(0.0, rowRect.width - cells - 1))
       List(
         queryBox(picker, field, fieldRect),
         ModalSurfaceComposition.textBox(
@@ -163,6 +184,10 @@ object ListPickerComposition:
     listRowShape: ListRowShape = ListRowShape.OneLine,
     cellGrid: Boolean = false
   ): Int =
+    if picker.bar then SurfaceFrameLayout.DefaultBorderCells * 2 + 1 + picker.message.size
+    else listFrameHeight(picker, wrap, listRowShape, cellGrid)
+
+  private def listFrameHeight(picker: ListPicker, wrap: ModalWrap, listRowShape: ListRowShape, cellGrid: Boolean): Int =
     val rows = picker.items match
       case Loadable.Ready(choices) =>
         headerGapRows(choices.items.nonEmpty, cellGrid) +
@@ -189,8 +214,29 @@ object ListPickerComposition:
       text = Some(field.text),
       semanticLabel = Some(field.text),
       cursorOffset = Some(field.caret),
-      completion = picker.completion.map(_.drop(field.text.length))
+      ghost = ghostOf(picker, field)
     )
+
+  /** The rest of a label the query starts; or, in the bar, what Enter would run when the query did not start its label,
+    * or that nothing matched -- never while the caret is inside the query, nor after a query that already is the label.
+    */
+  private def ghostOf(picker: ListPicker, field: TextField): Option[QueryGhost] =
+    picker.completion
+      .map(label => QueryGhost.Rest(label.drop(field.text.length)))
+      .orElse(
+        Option
+          .when(picker.bar && field.selection.isEmpty && field.caret == field.text.length)(barGhost(picker, field.text))
+          .flatten
+      )
+
+  private def barGhost(picker: ListPicker, typed: String): Option[QueryGhost] =
+    picker.items match
+      case Loadable.Ready(choices) =>
+        choices.selectedItem
+          .filter(choice => choice.disabledReason.isEmpty && !choice.label.equalsIgnoreCase(typed.trim))
+          .map(choice => QueryGhost.Elsewhere(choice.label))
+      case Loadable.Empty(text) if typed.nonEmpty => Some(QueryGhost.Notice(text))
+      case _                                      => None
 
   /** The rows under the choices: a refusal reason, then the key hints. */
   private def trailingRows(picker: ListPicker): Int = picker.message.size + shownFooter(picker).size

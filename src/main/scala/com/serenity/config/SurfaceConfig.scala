@@ -67,6 +67,8 @@ final case class SurfaceConfig(
     paletteRecentCount: Int = SurfaceConfig.DefaultPaletteRecentCount,
     // The palette's query offering to finish as the highlighted result's label, as ghost text Tab takes.
     paletteInlineCompletion: Boolean = false,
+    // The palette as a list under its query, or as the query row alone; the bar always completes inline.
+    paletteStyle: PaletteStyle = PaletteStyle.List,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.
@@ -103,6 +105,9 @@ final case class SurfaceConfig(
     // so existing themes render unchanged until a user tunes it.
     diagnosticHighlightBlendWeight: Double = 0.45
 ):
+
+  /** Whether the palette's query completes inline: the bar always does, leaving the user's own setting as it is. */
+  def completesInline: Boolean = paletteInlineCompletion || paletteStyle == PaletteStyle.Bar
 
   def normalized: SurfaceConfig =
     copy(

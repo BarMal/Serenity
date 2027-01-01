@@ -4,10 +4,15 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
 
-/** A plain row's inline completion: the untyped rest of a label the query would finish as, drawn muted from where the
-  * row's text ends. Kept out of the row's own draw, which stays as small as it was.
+/** What a query field shows after its caret ([[QueryGhost]]), drawn from where the row's text ends: muted, apart from
+  * the label of a match elsewhere, which keeps the row's colour. Kept out of the row's own draw, which stays as small as
+  * it was.
   */
 private[renderer] object CompletionGhost:
+
+  private final case class Part(text: String, muted: Boolean)
+
+  private val Arrow = " → "
 
   def renderMeasured(
     surface: RenderSurface,
@@ -22,18 +27,20 @@ private[renderer] object CompletionGhost:
     maxRightXPx: Int
   ): Unit =
     val startPx = cellMetrics.toPixelX(x) + advances.advanceOf(row.plainText, font)
-    val shown   = ghostFitted(row.ghost.getOrElse(""), maxRightXPx - startPx, advances.advanceOf(_, font).toDouble)
-    if shown.nonEmpty then
-      surface.setForegroundColor(theme.muted)
+    val shown   = fitted(row.ghost, maxRightXPx - startPx, advances.advanceOf(_, font).toDouble)
+    val starts  = shown.scanLeft(startPx.toFloat)((atPx, part) => atPx + advances.advanceOf(part.text, font))
+    shown.zip(starts).foreach { (part, atPx) =>
+      surface.setForegroundColor(if part.muted then theme.muted else foreground)
       surface.text.drawRunPx(
-        startPx.toFloat,
+        atPx,
         yPx,
-        advances.advanceOf(shown, font),
+        advances.advanceOf(part.text, font),
         cellMetrics.lineHeight,
         cellMetrics.ascent,
-        shown
+        part.text
       )
-      surface.setForegroundColor(foreground)
+    }
+    if shown.nonEmpty then surface.setForegroundColor(foreground)
 
   def renderCells(
     surface: RenderSurface,
@@ -45,11 +52,33 @@ private[renderer] object CompletionGhost:
     foreground: RenderColor
   ): Unit =
     val typed = CellWrapping.cellsOf(row.plainText)
-    val shown = ghostFitted(row.ghost.getOrElse(""), (width - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
-    if shown.nonEmpty then
-      surface.setForegroundColor(theme.muted)
-      CharacterRenderer.renderStringPlain(surface, x + typed, y, shown)
-      surface.setForegroundColor(foreground)
+    val shown = fitted(row.ghost, (width - typed).toDouble, CellWrapping.cellsOf(_).toDouble)
+    val starts = shown.scanLeft(x + typed)((at, part) => at + CellWrapping.cellsOf(part.text))
+    shown.zip(starts).foreach { (part, at) =>
+      surface.setForegroundColor(if part.muted then theme.muted else foreground)
+      CharacterRenderer.renderStringPlain(surface, at, y, part.text)
+    }
+    if shown.nonEmpty then surface.setForegroundColor(foreground)
+
+  private def partsOf(ghost: QueryGhost): List[Part] =
+    ghost match
+      case QueryGhost.Rest(text)       => List(Part(text, muted = true))
+      case QueryGhost.Elsewhere(label) => List(Part(Arrow, muted = true), Part(label, muted = false))
+      case QueryGhost.Notice(text)     => List(Part(s" $text", muted = true))
+
+  /** The ghost's parts fitted to `room` as one run, cut with a single ellipsis, empty parts dropped. */
+  private def fitted(ghost: Option[QueryGhost], room: Double, measure: String => Double): List[Part] =
+    val parts = ghost.fold(List.empty[Part])(partsOf)
+    val shown = ghostFitted(parts.map(_.text).mkString, room, measure)
+    parts
+      .foldLeft((List.empty[Part], shown)) {
+        case ((kept, left), part) =>
+          val last = kept.size == parts.size - 1
+          val take = if last then left else left.take(part.text.length)
+          (kept :+ part.copy(text = take), left.drop(take.length))
+      }
+      ._1
+      .filter(_.text.nonEmpty)
 
   /** `rest` fitted to `room` with an ellipsis, and the label's own trailing dots dropped from a cut one, so it never
     * ends in two.

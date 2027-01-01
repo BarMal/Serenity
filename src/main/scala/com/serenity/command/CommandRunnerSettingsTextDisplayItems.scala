@@ -231,4 +231,23 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
       disabledIntent =
         CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))),
       hint = "Offer to finish the query as the highlighted result, Tab taking it"
+    ).copy(disabledReason =
+      Option.when(optionSelections.get("palette-style").contains(PaletteStyle.values.indexOf(PaletteStyle.Bar)))(
+        "The bar style always completes inline"
+      )
+    )
+
+  private[command] def paletteStyleOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
+    def option(label: String, style: PaletteStyle) =
+      CommandOption(
+        label,
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteStyle(style)))
+      )
+    CommandSurfaceItem.OptionItem(
+      id = "palette-style",
+      label = "Palette Style",
+      options = List(option("List", PaletteStyle.List), option("Bar", PaletteStyle.Bar)),
+      selectedIndex = optionSelections.getOrElse("palette-style", 0),
+      category = CommandCategory.Settings,
+      hint = Some("List the palette's results under its query, or show the query alone, completing what Enter runs")
     )

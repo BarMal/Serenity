@@ -478,6 +478,10 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "Offer to finish the palette's query as the highlighted result, Tab taking it"
     ),
     field(
+      "ui.palette.style",
+      "list shows the palette's results under its query; bar is the query row alone, always completing inline"
+    ),
+    field(
       "ui.palette.recent_count",
       "How many recently run commands an empty palette lists first (0 to 10, 0 for none)"
     ),

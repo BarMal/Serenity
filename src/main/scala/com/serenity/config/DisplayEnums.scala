@@ -245,6 +245,16 @@ object ListRows:
   def fromConfigKey(value: String): Option[ListRows] =
     ListRows.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** Whether the palette lists its results under its query, or is its query row alone, completing what Enter runs. */
+enum PaletteStyle(val configKey: String):
+  case List extends PaletteStyle("list")
+  case Bar  extends PaletteStyle("bar")
+
+object PaletteStyle:
+
+  def fromConfigKey(value: String): Option[PaletteStyle] =
+    PaletteStyle.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 enum FileDialogMode(val configKey: String):
   case Auto   extends FileDialogMode("auto")
   case Native extends FileDialogMode("native")

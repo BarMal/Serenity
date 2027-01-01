@@ -37,7 +37,8 @@ private[command] trait CommandRunnerLifecycle:
       underlineMatches = config.surfaceConfig.paletteUnderlineMatches,
       sectionHeadings = config.surfaceConfig.paletteSectionHeadings,
       recentCount = config.surfaceConfig.paletteRecentCount,
-      inlineCompletion = config.surfaceConfig.paletteInlineCompletion,
+      inlineCompletion = config.surfaceConfig.completesInline,
+      paletteBar = config.surfaceConfig.paletteStyle == PaletteStyle.Bar,
       listRowShape = ListRowShape.forSetting(config.listRows, config.interfaceDensity),
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode
@@ -65,7 +66,8 @@ private[command] trait CommandRunnerLifecycle:
       underlineMatches = config.surfaceConfig.paletteUnderlineMatches,
       sectionHeadings = config.surfaceConfig.paletteSectionHeadings,
       recentCount = config.surfaceConfig.paletteRecentCount,
-      inlineCompletion = config.surfaceConfig.paletteInlineCompletion,
+      inlineCompletion = config.surfaceConfig.completesInline,
+      paletteBar = config.surfaceConfig.paletteStyle == PaletteStyle.Bar,
       listRowShape = ListRowShape.forSetting(config.listRows, config.interfaceDensity),
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode.normalizeSubmenuEditMode

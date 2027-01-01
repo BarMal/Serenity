@@ -283,6 +283,7 @@ Command runner; auto follows the interface density and the window height
 | `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
 | `ui.palette.section_headings` | `true` | Group the palette's results under a heading for each section |
 | `ui.palette.inline_completion` | `false` | Offer to finish the palette's query as the highlighted result, Tab taking it |
+| `ui.palette.style` | `list` | list shows the palette's results under its query; bar is the query row alone, always completing inline |
 | `ui.palette.recent_count` | `5` | How many recently run commands an empty palette lists first (0 to 10, 0 for none) |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |

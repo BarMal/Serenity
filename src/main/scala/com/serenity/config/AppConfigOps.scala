@@ -50,6 +50,9 @@ object AppConfigOps:
     def withPaletteInlineCompletion(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteInlineCompletion = enabled))
 
+    def withPaletteStyle(style: PaletteStyle): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteStyle = style))
+
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
 

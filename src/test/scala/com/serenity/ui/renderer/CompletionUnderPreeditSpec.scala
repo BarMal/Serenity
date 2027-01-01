@@ -31,8 +31,8 @@ class CompletionUnderPreeditSpec extends AnyFlatSpec with Matchers:
     .getOrElse(fail("expected a composition"))
 
   "A completing query" should "show its completion until input-method text is composed in it" in {
-    composition.paintBoxes.exists(_.completion.isDefined) shouldBe true
+    composition.paintBoxes.exists(_.ghost.isDefined) shouldBe true
 
     val composing = PreeditInFields.shownIn(composition, FieldPreedit(SurfaceId("picker"), "g", Nil, None))
-    composing.paintBoxes.exists(_.completion.isDefined) shouldBe false
+    composing.paintBoxes.exists(_.ghost.isDefined) shouldBe false
   }
