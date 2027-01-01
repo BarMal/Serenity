@@ -24,9 +24,14 @@ object PrimarySelectionLink:
   /** A host with no primary selection: macOS, Windows, a terminal, or the setting off. */
   val none: PrimarySelectionLink = PrimarySelectionLink(None, _ => IO.unit)
 
-  /** The window's: its primary selection where the desktop has one, written once each selection settles. */
-  def forWindow(using Logger[IO]): Resource[IO, PrimarySelectionLink] =
-    Resource.eval(SystemClipboards.primaryForWindow).flatMap {
+  /** The window's: its primary selection where the desktop has one, written once each selection settles. The window
+    * system's own clipboard and primary selection are as [[SystemClipboards.primaryForWindow]] takes them.
+    */
+  def forWindow(
+    windowClipboard: Option[SystemClipboard[IO]],
+    windowPrimary: Option[SystemClipboard[IO]]
+  )(using Logger[IO]): Resource[IO, PrimarySelectionLink] =
+    Resource.eval(SystemClipboards.primaryForWindow(windowClipboard, windowPrimary)).flatMap {
       case None => Resource.pure(none)
       case Some(primary) =>
         PrimarySelectionExport
