@@ -1,7 +1,7 @@
 package com.serenity
 
 import java.awt.Rectangle
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.annotation.unused
 
@@ -24,7 +24,7 @@ import org.jetbrains.skia.{
 }
 
 /** The pixels of one pooled frame, as the pixel specs read and stamp them whatever renders into them. */
-trait FramePixels:
+trait FramePixels extends AutoCloseable:
   def widthPx: Int
   def heightPx: Int
 
@@ -51,6 +51,9 @@ trait FramePixels:
 
   /** Every pixel as it is held, alpha included. */
   final def pixels: ArgbPixels = ArgbPixels.adopting(widthPx, heightPx, rgbPixels)
+
+  /** Frees what the frame holds outside the heap; the frame is not used afterwards. Closing twice is harmless. */
+  def close(): Unit = ()
 
 /** A renderer the persisted-frame specs can run against: a pooled pixel store and a surface painting into it. A Skia
   * surface does not report the rects it keeps pixels off, so `onKeptOff` is never called.
@@ -129,8 +132,24 @@ object SkiaPixels:
 /** Skia painting into an off-screen raster `Surface`: the CPU rasteriser, with no window, so it runs in CI. */
 object SkiaFrames extends FrameBackend:
 
+  /** Reads and stamps one pixel at a time through a 1x1 bitmap and a paint of its own: a new one for each, never
+    * closed, left millions of cleaners behind a run, and G1 paused for 100-355 ms processing them (#3378). Not for use
+    * from two threads at once.
+    */
   final private class SkiaFrame(val surface: Surface) extends FramePixels:
     val log: AtomicReference[Option[PaintLog]] = AtomicReference(None)
+
+    private val probe: Bitmap =
+      val bitmap = Bitmap()
+      require(bitmap.allocPixels(ImageInfo.Companion.makeN32Premul(1, 1)), "cannot allocate a pixel to read into")
+      bitmap
+
+    private val ink: Paint =
+      val paint = Paint()
+      paint.setBlendMode(BlendMode.SRC)
+      paint
+
+    private val closed = AtomicBoolean(false)
 
     def widthPx: Int  = surface.getWidth
     def heightPx: Int = surface.getHeight
@@ -138,18 +157,18 @@ object SkiaFrames extends FrameBackend:
     override def recordedPaint: List[Rectangle] = log.get.fold(List.empty[Rectangle])(_.rects)
 
     def rgbAt(x: Int, y: Int): Int =
-      val pixel = Bitmap()
-      require(
-        pixel.allocPixels(ImageInfo.Companion.makeN32Premul(1, 1)) && surface.readPixels(pixel, x, y),
-        s"cannot read pixel $x,$y"
-      )
-      pixel.getColor(0, 0)
+      require(surface.readPixels(probe, x, y), s"cannot read pixel $x,$y")
+      probe.getColor(0, 0)
 
     def stamp(x: Int, y: Int, rgb: Int): Unit =
-      val ink = Paint()
-      ink.setBlendMode(BlendMode.SRC)
       ink.setColor(0xff000000 | rgb)
       val _ = surface.getCanvas.drawRect(Rect.Companion.makeXYWH(x.toFloat, y.toFloat, 1f, 1f), ink)
+
+    override def close(): Unit =
+      if closed.compareAndSet(false, true) then
+        probe.close()
+        ink.close()
+        surface.close()
 
     def rgbPixels: Array[Int] = SkiaPixels.read(surface)
 
@@ -161,7 +180,9 @@ object SkiaFrames extends FrameBackend:
         copy.setBlendMode(BlendMode.SRC)
         val image = from.surface.makeImageSnapshot(IRect.Companion.makeXYWH(x, y, width, height))
         try surface.getCanvas.drawImage(image, x.toFloat, y.toFloat, copy)
-        finally image.close()
+        finally
+          image.close()
+          copy.close()
       case other => throw new IllegalArgumentException(s"not a Skia frame: $other")
 
   def newFrame(widthPx: Int, heightPx: Int): FramePixels =
