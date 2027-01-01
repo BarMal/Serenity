@@ -146,9 +146,7 @@ final class SkiaGlPresenter private (
       val canvas  = made.window.getCanvas
       val copy    = new Paint()
       copy.setBlendMode(BlendMode.SRC)
-      val overWidth  = (made.window.getWidth - made.offscreen.getWidth).max(0)
-      val overHeight = (made.window.getHeight - made.offscreen.getHeight).max(0)
-      if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
+      fillSurround(made, canvas, settings, copy)
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
@@ -162,6 +160,26 @@ final class SkiaGlPresenter private (
       val _ = presented.incrementAndGet()
       listener.get.foreach(_())
     }
+
+  /** What a window larger than its frame leaves over. The sliver an odd number of pixels leaves at a whole scale
+    * carries the frame's edges over; anything wider, as a present after the window grew and before a frame was drawn
+    * for it leaves, is cleared to the page, since the frame's edges would repeat the frame across it.
+    */
+  private def fillSurround(made: SkiaGlTargets.Made, canvas: Canvas, settings: GlFrameSettings, copy: Paint): Unit =
+    val (frameWidth, frameHeight) = (made.offscreen.getWidth, made.offscreen.getHeight)
+    val overWidth                 = (made.window.getWidth - frameWidth).max(0)
+    val overHeight                = (made.window.getHeight - frameHeight).max(0)
+    val sliver                    = math.ceil(settings.deviceScale).toInt
+    if overWidth > sliver || overHeight > sliver then
+      val page = new Paint()
+      page.setColor(settings.page.argb)
+      page.setBlendMode(BlendMode.SRC)
+      try
+        val right  = Rect.Companion.makeXYWH(frameWidth.toFloat, 0f, overWidth.toFloat, made.window.getHeight.toFloat)
+        val bottom = Rect.Companion.makeXYWH(0f, frameHeight.toFloat, frameWidth.toFloat, overHeight.toFloat)
+        List(right, bottom).foreach(strip => canvas.drawRect(strip, page): Unit)
+      finally page.close()
+    else if overWidth > 0 || overHeight > 0 then made.offscreen.draw(canvas, overWidth, overHeight, copy)
 
   /** `made`, on a window surface the size SDL last reported: a present after a resize, before the next frame is drawn,
     * would otherwise put the frame where the old size put it. The old surface if Skia cannot make one that size.

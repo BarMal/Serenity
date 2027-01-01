@@ -140,6 +140,40 @@ class SkiaGlPresenterNativeSpec extends AnyFlatSpec with Matchers with SkiaGlWin
     swaps.lastOption shouldBe Some(List(Red, Green, Green, Green, Green))
   }
 
+  it should "clear what a window more than twice its frame's size has left over to the page" taggedAs SdlNativeTest in {
+    val (frameWidth, frameHeight) = (40, 30)
+    val small = settings.copy(
+      logicalWidthPx = frameWidth,
+      logicalHeightPx = frameHeight,
+      window = Some(DevicePixels(frameWidth, frameHeight)),
+      page = blue
+    )
+    val swaps =
+      withPresenter(List((5, 5), (Width - 1, 5), (5, Height - 1), (50, 40), (Width - 1, Height - 1))) {
+        (window, presenter, shown) =>
+          await(presenter.draw(settings)(surface => surface.pixels.fillPixelRect(0, 0, Width, Height, red))) shouldBe
+            Right(())
+          presenter.requestPresent()
+          await(presenter.drained())
+          await(
+            window.onSdlThread(owner => owner.setWindowSize(window.handle, frameWidth, frameHeight)).unsafeToFuture()
+          )
+          val _ = await(awaitResize(window).unsafeToFuture())
+          await(
+            presenter.draw(small)(surface => surface.pixels.fillPixelRect(0, 0, frameWidth, frameHeight, green))
+          ) shouldBe
+            Right(())
+          presenter.requestPresent()
+          await(presenter.drained())
+          await(window.onSdlThread(owner => owner.setWindowSize(window.handle, Width, Height)).unsafeToFuture())
+          val _ = await(awaitResize(window).unsafeToFuture())
+          presenter.showCarets(Nil)
+          await(presenter.drained())
+          shown.swaps
+      }
+    swaps.lastOption shouldBe Some(List(Green, Blue, Blue, Blue, Blue))
+  }
+
   it should "fill carets over the frame without putting them in the persistent frame" taggedAs SdlNativeTest in {
     val (swaps, persistent) = withPresenter(List((5, 5), (41, 2))) { (_, presenter, shown) =>
       await(presenter.draw(settings)(fill(0, 0, red))) shouldBe Right(())
