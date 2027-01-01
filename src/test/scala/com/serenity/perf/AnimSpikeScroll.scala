@@ -30,7 +30,7 @@ object AnimSpikeScroll:
   private val (width, height) = (LaptopFrameBenchmarks.LogicalWidthPx, LaptopFrameBenchmarks.LogicalHeightPx)
   private val metrics         = LaptopFrameBenchmarks.cellMetrics
   private val grid            = ViewportSize(width / metrics.charWidth, height / metrics.lineHeight)
-  private val HoldFrames      = 60
+  private val HoldFrames      = sys.props.getOrElse("serenity.spike.frames", "60").toInt
   private val Holds           = sys.props.getOrElse("serenity.spike.holds", "12").toInt
   private val paging          = sys.props.get("serenity.spike.page").isDefined
 
@@ -110,7 +110,8 @@ object AnimSpikeScroll:
         )
 
       (1 to 4).foreach(_ => hold(60, HoldFrames))
-      for hz <- if paging then List(30, 60) else List(30, 60, 120) do
+      val rates = sys.props.get("serenity.spike.rates").map(_.split(',').toList.map(_.toInt))
+      for hz <- rates.getOrElse(if paging then List(30, 60) else List(30, 60, 120)) do
         val rounds = (0 until Holds).toVector.map { _ =>
           Limit.values.toVector.flatMap { next =>
             limit(next)
@@ -127,7 +128,7 @@ object AnimSpikeScroll:
   def main(args: Array[String]): Unit =
     import cats.effect.unsafe.implicits.global
     val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)).fold(e => sys.error(e.describe), identity)
-    List(1, 2).foreach { scale =>
+    sys.props.getOrElse("serenity.spike.scales", "1,2").split(',').toList.map(_.toInt).foreach { scale =>
       SdlGlWindow
         .open(
           sdl,

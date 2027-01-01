@@ -34,6 +34,7 @@ object AnimSpikePresenter:
   final private class Seen(scale: Int):
     val last = AtomicReference(Vector.empty[Vector[Int]])
     val on   = AtomicReference(false)
+    val all  = AtomicReference(Vector.empty[Vector[Vector[Int]]])
 
     def read(sdl: Sdl): Unit =
       if on.get then
@@ -42,6 +43,7 @@ object AnimSpikePresenter:
           (for y <- 5 until height * scale by 23 * scale; x <- 5 until width * scale by 19 * scale
           yield probe.pixel(x, height * scale - 1 - y)).toVector
         )
+        all.updateAndGet(_ :+ last.get)
 
   private def run(presenter: SkiaGlPresenter, seen: Seen, scale: Int): Unit =
     import cats.effect.unsafe.implicits.global
@@ -177,7 +179,8 @@ object AnimSpikePresenter:
           )
         )
         await(presenter.drained())
-      (1 to 1).foreach { round =>
+      val typingOnly = sys.props.get("serenity.spike.only").contains("typing")
+      (1 to (if typingOnly then 0 else 1)).foreach { round =>
         report(
           s"open.as_today.$round",
           samples(90) { frames.render(open, opening); shownNow() } { frames.render(page, closing); shownNow() }
@@ -219,8 +222,9 @@ object AnimSpikePresenter:
         await(presenter.drained())
         report(s"motion_frame.$label.to_swap", timed.map(_._1))
         report(s"motion_frame.$label.to_gpu_finished", timed.map(_._2))
-      motionFrames("no_limit", limited = false)
-      motionFrames("motion_only", limited = true)
+      if !typingOnly then
+        motionFrames("no_limit", limited = false)
+        motionFrames("motion_only", limited = true)
       SkiaGlPresenter.finishMotionPresents.set(false)
 
       // --- a key typed in the document while the palette fades away, against the same key with nothing moving
@@ -248,68 +252,126 @@ object AnimSpikePresenter:
         caches
       )
       typing.render(state, Damage.Everything)
-      def key(moving: Boolean, hz: Int = 144, panel: Boolean = true): Double =
+      // What the fade shows: nothing outside the panel's own area may change, and the page must be back at the end.
+      val whole = device(at)
+      val points2 =
+        (for y <- 5 until height * scale by 23 * scale; x <- 5 until width * scale by 19 * scale yield (x, y)).toVector
+      def inPanel(x: Int, y: Int): Boolean =
+        x >= whole.getLeft - 2 && x < whole.getRight + 2 && y >= whole.getTop - 2 && y < whole.getBottom + 9 * scale
+      def posed(next: AnimSpikeMotion.Pose): MovingPanel =
+        MovingPanel(
+          picture2,
+          Rect.Companion.makeXYWH(
+            whole.getLeft.toFloat,
+            (whole.getTop + next.dy * scale).toFloat,
+            whole.getWidth.toFloat,
+            whole.getHeight.toFloat
+          ),
+          next.alpha
+        )
+      def onScreen(): Unit =
+        val page = shown()
+        seen.all.set(Vector.empty)
+        seen.on.set(true)
+        leaving(144).foreach { next =>
+          presenter.showPanel(Some(posed(next))); await(presenter.drained())
+        }
+        presenter.showPanel(None)
+        await(presenter.drained())
+        seen.on.set(false)
+        val frames = seen.all.getAndSet(Vector.empty)
+        def differing(frame: Vector[Vector[Int]], inside: Boolean): Int =
+          points2.indices.count(n => inPanel(points2(n)._1, points2(n)._2) == inside && frame(n) != page(n))
+        println(
+          s"fade_on_screen.${scale}x swaps=${frames.size} outside_panel=${frames.map(differing(_, inside = false)).max} " +
+            s"inside_panel=${frames.map(differing(_, inside = true)).mkString(",")} at_end=${frames.last.zip(page).count(_ != _)}"
+        )
+      onScreen()
+
+      final case class Timed(ms: Double, duringFade: Boolean, swaps: Int, late: Int)
+
+      /** A key drawn as soon as the editor has it. What the editor does after it, such as waiting to check the text, is
+        * let finish once the key has been timed.
+        */
+      def key(moving: Boolean, hz: Int): Timed =
+        val swapTimes = AtomicReference(Vector.empty[Long])
+        val over      = AtomicReference(Long.MaxValue)
+        presenter.onRendered { () =>
+          val now = System.nanoTime()
+          swapTimes.updateAndGet(_ :+ now)
+          waiting.getAndSet(None).foreach(_.success(now))
+        }
         val animator = new Thread(() =>
           val start = System.nanoTime()
           leaving(hz).zipWithIndex.foreach { (next, n) =>
             val due = start + ((n + 1) * 1e9 / hz).toLong
             java.util.concurrent.locks.LockSupport.parkNanos(due - System.nanoTime())
-            val whole = device(at)
-            if !panel then presenter.requestPresent()
-            else
-              presenter.showPanel(
-                Some(
-                  MovingPanel(
-                    picture2,
-                    Rect.Companion.makeXYWH(
-                      whole.getLeft.toFloat,
-                      (whole.getTop + next.dy * scale).toFloat,
-                      whole.getWidth.toFloat,
-                      whole.getHeight.toFloat
-                    ),
-                    next.alpha
-                  )
-                )
-              )
+            presenter.showPanel(Some(posed(next)))
           }
           presenter.showPanel(None)
+          over.set(System.nanoTime())
         )
+        val wait = 15L + random.nextInt(140)
         if moving then animator.start()
-        Thread.sleep(15L + random.nextInt(140))
+        Thread.sleep(wait)
         val before = state
-        val typed  = after(com.serenity.keystroke.events.InsertChar(('a' + random.nextInt(26)).toChar))
+        manager.applyEvent(com.serenity.keystroke.events.InsertChar(('a' + random.nextInt(26)).toChar)).unsafeRunSync()
+        val typed  = state
         val damage = DamageProducer.forTransition(before, typed)
         val t0     = System.nanoTime()
         typing.render(typed, damage)
-        val ms = (System.nanoTime() - t0) / 1e6
+        val t1 = System.nanoTime()
         if moving then animator.join()
+        await(presenter.drained())
+        val swaps = swapTimes.get
+        val late  = swaps.zip(swaps.drop(1)).count((earlier, later) => later - earlier > 1.5e9 / hz)
+        manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+        val settled = state
+        typing.render(settled, DamageProducer.forTransition(typed, settled))
         Thread.sleep(20)
-        ms
-      def compare(label: String, hz: Int, finish: Boolean, finishMotion: Boolean): Unit =
-        SkiaGlPresenter.finishEachPresent.set(finish)
-        SkiaGlPresenter.finishMotionPresents.set(finishMotion)
-        val pairs = (0 until sys.props.getOrElse("serenity.spike.pairs", "90").toInt).toVector.map { _ =>
-          val still  = key(moving = false)
-          val before = presenter.presentedFrames
-          val moving = key(moving = true, hz)
-          (still, moving, presenter.presentedFrames - before - 1)
-        }
-        report(s"typing.$label.still", pairs.map(_._1))
-        report(s"typing.$label.moving", pairs.map(_._2))
+        Timed((t1 - t0) / 1e6, moving && t1 < over.get, swaps.size, if moving then late else 0)
+
+      enum Pacing(val label: String, val each: Boolean, val motion: Boolean):
+        case NoLimit    extends Pacing("no_limit", false, false)
+        case Every      extends Pacing("every", true, false)
+        case MotionOnly extends Pacing("motion_only", false, true)
+      def under(pacing: Pacing)(moving: Boolean, hz: Int): Timed =
+        SkiaGlPresenter.finishEachPresent.set(pacing.each)
+        SkiaGlPresenter.finishMotionPresents.set(pacing.motion)
+        key(moving, hz)
+      val rates = sys.props.getOrElse("serenity.spike.rates", "144,60").split(',').toList.map(_.toInt)
+      val kinds = for hz <- rates; pacing <- Pacing.values.toList; moving <- List(false, true)
+      yield (hz, pacing, moving)
+      val rounds = sys.props.getOrElse("serenity.spike.pairs", "90").toInt
+      // Every kind of key once a round, in an order of its own each round, after a few rounds that are not counted.
+      def round(): Vector[((Int, Pacing, Boolean), Timed)] =
+        random.shuffle(kinds).toVector.map { case kind @ (hz, pacing, moving) => kind -> under(pacing)(moving, hz) }
+      (1 to (rounds / 5).max(2)).foreach(_ => round())
+      val keys = (1 to rounds).toVector.flatMap(_ => round())
+      for (hz, pacing, moving) <- kinds do
+        val of = keys.collect { case ((`hz`, `pacing`, `moving`), timed) => timed }
+        val ms = of.map(_.ms).sorted
+        val counts =
+          if moving then
+            f" during_fade=${of.count(_.duringFade)} late_frames=${of.map(_.late).sum} of ${of.map(_.swaps).sum} swaps"
+          else ""
         println(
-          f"typing.$label.${scale}x presents per fade ${pairs.map(_._3).sum.toDouble / pairs.size}%.1f of ${leaving(hz).size + 1}"
+          f"typing.fade_$hz.${pacing.label}.${if moving then "moving" else "still"}.${scale}x n=${ms.size} p50=${ms(ms.size / 2)}%.2f ms p95=${ms(ms.size * 95 / 100)}%.2f ms max=${ms.last}%.2f ms$counts"
         )
-      for hz <- List(144, 60) do
-        compare(s"fade_$hz.no_limit", hz, finish = false, finishMotion = false)
-        compare(s"fade_$hz.every", hz, finish = true, finishMotion = false)
-        compare(s"fade_$hz.motion_only", hz, finish = false, finishMotion = true)
+      seen.all.set(Vector.empty)
+      val drawn = shown()
+      typing.render(state, Damage.Everything)
+      val redrawn = shown()
+      println(
+        s"after_typing.${scale}x ${drawn.zip(redrawn).count(_ != _)} of ${drawn.size} sampled pixels differ from a page drawn whole"
+      )
       SkiaGlPresenter.finishMotionPresents.set(false)
       SkiaGlPresenter.finishEachPresent.set(false)
 
   def main(args: Array[String]): Unit =
     import cats.effect.unsafe.implicits.global
     val sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)).fold(e => sys.error(e.describe), identity)
-    List(1, 2).foreach { scale =>
+    sys.props.getOrElse("serenity.spike.scales", "1,2").split(',').toList.map(_.toInt).foreach { scale =>
       val seen = Seen(scale)
       SdlGlWindow
         .open(
