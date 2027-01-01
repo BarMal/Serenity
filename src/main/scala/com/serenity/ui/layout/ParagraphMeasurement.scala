@@ -69,10 +69,10 @@ final private[layout] class ParagraphMeasurement private (
   def measuredFit(from: Int, panelWidthPx: Int, givenBackPx: Float = 0.0f): Option[SegmentFit] =
     val remaining = spec.text.length - from
     val width     = panelWidthPx.toFloat + givenBackPx
-    // A candidate ending inside a ligature would be refused; its length is arbitrary, so it takes the whole ligature.
+    // A candidate ending where no row may end would be refused; its length is arbitrary, so it goes on past it.
     @annotation.tailrec
     def pastLigature(limit: Int): Int =
-      if limit < remaining && from + limit < end && advances.exists(_.cutsLigature(from - start + limit)) then
+      if limit < remaining && from + limit < end && advances.exists(_.cannotEndAt(from - start + limit)) then
         pastLigature(limit + 1)
       else limit
     @annotation.tailrec
@@ -89,7 +89,7 @@ final private[layout] class ParagraphMeasurement private (
               raw,
               edges,
               measured.kerningsFrom(from - start, limit),
-              IArray.from((1 until limit).filter(cut => measured.cutsLigature(from - start + cut))),
+              IArray.from((1 until limit).filter(cut => measured.cannotEndAt(from - start + cut))),
               limit,
               width
             )

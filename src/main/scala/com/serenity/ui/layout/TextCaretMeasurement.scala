@@ -300,9 +300,9 @@ private[layout] object TextCaretMeasurement:
   /** How many characters of a row fit, plus -- when they came from summed advances -- the candidate's raw carets, so
     * the chosen row reuses them instead of being measured a second time. A kerned character's caret already holds the
     * kerning of the one before it, which a row ending there does not feel, so `kerningAfter` holds the pull of each
-    * candidate character on its successor, for a row cut short of the candidate.
+    * candidate character on its successor, for a row cut short of the candidate. `ligatureCuts` are the prefix lengths
+    * no row may end at (see [[GlyphAdvances.cannotEndAt]]), whose carets a row ending there would not share.
     */
-  /** `ligatureCuts` are the prefix lengths that end inside a ligature, which a row shapes differently alone. */
   final private[layout] case class SegmentFit(
       length: Int,
       reusableRawCarets: Option[IArray[Float]] = None,

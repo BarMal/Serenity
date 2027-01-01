@@ -111,6 +111,35 @@ class LigatureClusterMeasurementSpec extends AnyFlatSpec with Matchers:
       }
     }
 
+  private def bundledProse(family: String, face: String): FontSpec =
+    FontSpec(family, face, 14f, bold = false, italic = false, ligatures = true, strikethrough = false)
+
+  private val proseFaces = Vector(
+    prose1x,
+    bundledProse("Noto Serif", "Noto Serif Regular"),
+    literata,
+    bundledProse("Newsreader 16pt", "Newsreader 16pt Regular")
+  )
+
+  "Every range the advances call measurable" should "have the carets shaping that range alone gives it" in {
+    val measurer = new SkiaTextMeasurer(TestMeasure.faces)
+    val text     = "The off, the off) and off. Fifty fine flights; baffle it, affix Them after ft."
+    proseFaces.foreach { font =>
+      withClue(s"${font.family}: ")(measurer.clusterStarts("a fi", font) shouldBe Vector(0, 1, 2))
+      val advances = advancesOf(text, font)
+      for
+        from  <- 0 until text.length
+        until <- from + 1 to text.length
+        if advances.isMeasurable(from, until)
+      do
+        val summed = advances.caretsFrom(from, until - from).toVector
+        val shaped = exactCarets(text.substring(from, until), font)
+        withClue(s"${font.family} [$from, $until) '${text.substring(from, until)}': ") {
+          summed.zip(shaped).foreach((caret, exact) => caret shouldBe exact +- tolerance)
+        }
+    }
+  }
+
   it should "not be context-free, as its characters are shaped with their neighbours" in {
     val text = "the first word"
     advancesOf(text, prose1x).isContextFree(0, text.length) shouldBe false

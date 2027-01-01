@@ -187,7 +187,7 @@ final class SkiaTextMeasurer(
         joins
       )
     }
-    val contextFree = contextFreeOf(measurable, kernAfter, joins)
+    val contextFree = GlyphAdvances.contextFreeOf(measurable, kernAfter, joins)
     GlyphAdvances.of(advances, contextFree, kernAfter, measurable, joins)
 
   /** A character's nominal advance, and whether shaping leaves it that advance in a glyph of its own: not part of a
@@ -258,22 +258,6 @@ final class SkiaTextMeasurer(
           java.lang.Float.valueOf(kerning)
       )
       .floatValue
-
-  /** A ligature's characters are measurable but never context-free: each one's share depends on the others. */
-  private def contextFreeOf(
-    measurable: Array[Boolean],
-    kernAfter: Array[Float],
-    joins: Array[Boolean]
-  ): Array[Boolean] =
-    val flags                           = new Array[Boolean](measurable.length)
-    def inLigature(index: Int): Boolean = joins(index) || index + 1 < joins.length && joins(index + 1)
-    @annotation.tailrec
-    def fill(index: Int): Unit =
-      if index < flags.length then
-        flags(index) = measurable(index) && kernAfter(index) == 0.0f && !inLigature(index)
-        fill(index + 1)
-    fill(0)
-    flags
 
   /** Whether shaping `text` in `font` reads nothing across `cut`: the two halves shaped alone have the glyphs and the
     * positions the whole has (a contextual alternate changes a glyph without moving it). Never inside a surrogate pair,

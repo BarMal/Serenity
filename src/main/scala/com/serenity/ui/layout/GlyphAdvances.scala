@@ -62,10 +62,16 @@ final private[ui] class GlyphAdvances private (
     * only kerned (see [[GlyphAdvances.measure]]). Carets of kerned characters are read with [[caretsFrom]].
     */
   def isMeasurable(from: Int, until: Int): Boolean =
-    measurableBefore(until) - measurableBefore(from) == until - from && !cutsLigature(from) && !cutsLigature(until)
+    measurableBefore(until) - measurableBefore(from) == until - from && !cutsLigature(from) && !cannotEndAt(until)
 
   /** Whether a row starting or ending at `cut` splits a ligature, whose halves a row shapes alone. */
   def cutsLigature(cut: Int): Boolean = cut > 0 && cut < joinsPrevious.length && joinsPrevious(cut)
+
+  /** Whether a row ending at `cut` would split a ligature or end on one its successor kerns: the carets inside such a
+    * ligature spread that kerning, which a row ending there does not feel.
+    */
+  def cannotEndAt(cut: Int): Boolean =
+    cutsLigature(cut) || cut > 0 && cut <= joinsPrevious.length && joinsPrevious(cut - 1) && kernAfter(cut - 1) != 0.0f
 
   /** Whether the character at `index` was measured, whatever the row around it. */
   private[ui] def measuredAt(index: Int): Boolean = measurableBefore(index + 1) - measurableBefore(index) == 1
@@ -142,6 +148,24 @@ private[ui] object GlyphAdvances:
       fill(0)
       counts
     new GlyphAdvances(advances, countBefore(contextFree), kernAfter, countBefore(measurable), joinsPrevious)
+
+  /** Which measured characters are context-free: measured, kerned by nothing, and in no ligature, whose characters'
+    * shares depend on each other.
+    */
+  private[ui] def contextFreeOf(
+    measurable: Array[Boolean],
+    kernAfter: Array[Float],
+    joins: Array[Boolean]
+  ): Array[Boolean] =
+    val flags                           = new Array[Boolean](measurable.length)
+    def inLigature(index: Int): Boolean = joins(index) || index + 1 < joins.length && joins(index + 1)
+    @annotation.tailrec
+    def fill(index: Int): Unit =
+      if index < flags.length then
+        flags(index) = measurable(index) && kernAfter(index) == 0.0f && !inLigature(index)
+        fill(index + 1)
+    fill(0)
+    flags
 
   /** Whether the characters `[from, until)` of `chars` need more than one glyph per character to be laid out. */
   private[ui] def requiresLayout(chars: Array[Char], from: Int, until: Int): Boolean =
