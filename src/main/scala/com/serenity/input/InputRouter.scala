@@ -34,6 +34,14 @@ trait InputRouter[F[_], E <: Event]:
 
   def setSummonConfig(config: SummonConfig)(using Sync[F]): F[Unit] = Sync[F].delay(summonSettings.set(config))
 
+  // Not a `Ref`: the window reads it on every key press, on its own event thread.
+  private val menuBarKeys = new AtomicBoolean(false)
+
+  /** Whether a menu bar is drawn in the window now, so Alt on its own is the bar's (#2380). */
+  def menuBarKeysEnabled: Boolean = menuBarKeys.get()
+
+  def setMenuBarKeysEnabled(enabled: Boolean)(using Sync[F]): F[Unit] = Sync[F].delay(menuBarKeys.set(enabled))
+
   // Not a `Ref`: the window and terminal handlers turn a wheel notch into lines on their own threads.
   private val wheelLines = new AtomicInteger(InputConfig().wheelScrollLines)
 

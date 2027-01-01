@@ -79,8 +79,9 @@ object SdlInputTranslation:
       case SdlEvent.MouseMotion(x, y, _, _) =>
         motion(state, settings.units().pointer(x), settings.units().pointer(y), settings.metrics())
       case SdlEvent.MouseButton(true, which, clicks, x, y) =>
+        val disarmed = state.copy(gestures = state.gestures.pointerPressed)
         press(
-          state,
+          disarmed,
           buttonOf(which),
           clicks,
           settings.units().pointer(x),

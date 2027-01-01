@@ -165,11 +165,14 @@ final private[manager] class ModelCommit(
 
 private[manager] object ModelCommit:
 
-  /** What every commit lets go of in the state itself: the buffers it closes, and the code tooling a mode change
-    * leaves.
+  /** What every commit settles in the state itself: the buffers it closes, the code tooling a mode change leaves, and
+    * the drawn menu bar's titles.
     */
   def settled(previous: AppState, next: Model, wrapCache: WrappedLineCache): Model =
     val retained = ClosedBufferRetention.forgetting(previous, next)
+    MenuBarTitles.settled(previous, modeSettled(previous, retained, wrapCache))
+
+  private def modeSettled(previous: AppState, retained: Model, wrapCache: WrappedLineCache): Model =
     ModeTransition.settled(
       previous,
       retained.copy(app =

@@ -221,7 +221,7 @@ object AppRuntime:
         inputRouter    <- InputRouter.create[IO, Event](new TextEntryTranslator(appConfig))
         inputHandler   <- runtime.inputHandler(inputRouter)
         _              <- inputRouter.setActiveTranslator(FocusedInputTranslator.forState(initialState))
-        _              <- InputRouterSettings(inputRouter, initialState.persisted.config)
+        _              <- InputRouterSettings.followed(inputRouter, initialState)
         fastModeSignal <- SignallingRef.of[IO, Boolean](false)
         pendingDamage  <- Ref.of[IO, Damage](Damage.Nothing)
         // Separate from pendingDamage: that ref answers "did more damage arrive while the fast phase ran" (see
@@ -308,16 +308,17 @@ object AppRuntime:
             renderFull(initialState, true, None, Damage.Everything, stateManager.renderCaches) >>
               onFirstFrame >>
               logger.info("Initial render completed, starting main loop") >>
-              startupWarmUp(
+              (startupWarmUp(
                 runtime,
                 initialState,
                 initialViewportSize,
                 firstInput,
                 Option.when(makeStateManager.isEmpty)(dictionaryCache)
-              )
-                .flatMap(_ =>
-                  runtime.menuResource(stateManager.getModel, dispatchIfRunning(resizeCallbackDispatcher)(_))
-                )
+              ) *> runtime.menuResource(
+                stateManager.getModel,
+                dispatchIfRunning(resizeCallbackDispatcher)(_),
+                stateManager.applyEvent
+              ))
                 .surround {
                   val idlePhase = AppRuntimeRenderLoops.idleRenderPhase(
                     loadModel = stateManager.getModel,

@@ -347,7 +347,7 @@ private[serenity] object AppRuntimeRenderLoops:
     stateManager.getCurrentState.flatMap { state =>
       cachedTranslators(state.persisted.config, translatorCache).flatMap(translators =>
         inputRouter.setActiveTranslator(FocusedInputTranslator.forState(state, translators)) >>
-          InputRouterSettings(inputRouter, state.persisted.config)
+          InputRouterSettings.followed(inputRouter, state)
       )
     }
 

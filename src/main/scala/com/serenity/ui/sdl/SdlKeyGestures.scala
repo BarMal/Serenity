@@ -2,7 +2,7 @@ package com.serenity.ui.sdl
 
 import cats.effect.IO
 import com.serenity.config.SummonConfig
-import com.serenity.input.{InputRouter, ModifierTapDetector, ModifierTapState, PendingInput, SummonChordTracker}
+import com.serenity.input.{AltTap, InputRouter, ModifierTapDetector, ModifierTapState, PendingInput, SummonChordTracker}
 import com.serenity.keystroke.events.{
   ChromeSummonLocked,
   ChromeSummonPressed,
@@ -10,7 +10,9 @@ import com.serenity.keystroke.events.{
   CursorPeekModifierPressed,
   CursorPeekModifierReleased,
   CursorPeekOtherKeyPressed,
-  Event
+  Event,
+  MenuBarAltHeld,
+  MenuBarAltTapped
 }
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 
@@ -19,13 +21,26 @@ import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
   *
   * A release settles the summon chord at once, with none of Swing's timer: SDL marks a held key's repeats and reports
   * no release for them, on X11 by asking for detectable auto-repeat.
+  *
+  * With a menu bar drawn in the window, Alt on its own is the bar's too: held, it underlines the bar's letters, and
+  * tapped, it opens the first menu or closes the open one.
   */
-final private[sdl] case class SdlKeyGestures(taps: ModifierTapState, summon: SummonChordTracker.State):
+final private[sdl] case class SdlKeyGestures(
+    taps: ModifierTapState,
+    summon: SummonChordTracker.State,
+    altTap: AltTap.State = AltTap.State.Idle,
+    altHeld: Boolean = false
+):
   import SdlKeyGestures.*
 
   /** One key event at `atMillis`. A `consumed` press is the chord's, so it is neither typed nor a hotkey. */
   def key(event: SdlEvent.Key, atMillis: Long, settings: Settings): Step =
-    if event.down then pressed(event, atMillis, settings) else released(event, atMillis, settings)
+    val step = if event.down then pressed(event, atMillis, settings) else released(event, atMillis, settings)
+    val (next, menuInput) = step.next.menuBarKey(event, settings)
+    step.copy(next = next, inputs = step.inputs ++ menuInput)
+
+  /** A button pressed while Alt is down makes Alt's release no tap. */
+  def pointerPressed: SdlKeyGestures = copy(altTap = AltTap.State.Idle)
 
   /** Whether the text SDL sent for the last key is the chord's, and is to be dropped. */
   def typed: (SdlKeyGestures, Boolean) =
@@ -34,7 +49,28 @@ final private[sdl] case class SdlKeyGestures(taps: ModifierTapState, summon: Sum
 
   /** Ends everything held: the releases may never arrive. */
   def focusLost: (SdlKeyGestures, List[PendingInput]) =
-    (Idle, summoned(SummonChordTracker.reset(summon)))
+    (Idle, summoned(SummonChordTracker.reset(summon)) ++ Option.when(altHeld)(altLetGo))
+
+  private def menuBarKey(event: SdlEvent.Key, settings: Settings): (SdlKeyGestures, List[PendingInput]) =
+    if !settings.menuBar() then (this, Nil)
+    else
+      (event.down, SdlKeyTranslation.modifierOf(event.key)) match
+        case (true, Some(Modifier.Alt)) =>
+          val alone    = (SdlKeyTranslation.modifierSet(event.modifiers) - Modifier.Alt).isEmpty
+          val (tap, _) = AltTap.step(altTap, AltTap.Input.AltDown(alone))
+          val holding  = alone && !altHeld
+          (
+            copy(altTap = tap, altHeld = altHeld || alone),
+            Option.when(holding)(PendingInput.Ready(MenuBarAltHeld(true))).toList
+          )
+        case (true, _) => (copy(altTap = AltTap.step(altTap, AltTap.Input.OtherDown)._1), Nil)
+        case (false, Some(Modifier.Alt)) =>
+          val (_, tapped) = AltTap.step(altTap, AltTap.Input.AltUp)
+          (
+            copy(altTap = AltTap.State.Idle, altHeld = false),
+            Option.when(altHeld)(altLetGo).toList ++ Option.when(tapped)(PendingInput.Ready(MenuBarAltTapped))
+          )
+        case (false, _) => (this, Nil)
 
   private def pressed(event: SdlEvent.Key, atMillis: Long, settings: Settings): Step =
     val modifiers = SdlKeyTranslation.modifierSet(event.modifiers)
@@ -61,7 +97,7 @@ final private[sdl] case class SdlKeyGestures(taps: ModifierTapState, summon: Sum
     val settled  = SummonChordTracker.flushed(ended.state)
     val modifier = SdlKeyTranslation.modifierOf(event.key)
     Step(
-      SdlKeyGestures(
+      copy(
         taps = modifier.fold(taps)(ModifierTapDetector.modifierReleased(taps, _, atMillis)),
         summon = settled.state
       ),
@@ -76,8 +112,14 @@ private[sdl] object SdlKeyGestures:
 
   final case class Step(next: SdlKeyGestures, inputs: List[PendingInput], consumed: Boolean)
 
-  /** Read as each key arrives, so a changed config counts from the next one. */
-  final case class Settings(summon: () => SummonConfig, cursorPeek: () => Boolean):
+  /** Read as each key arrives, so a changed config counts from the next one. `menuBar` is whether the window draws a
+    * menu bar of its own now, for Alt to show and open.
+    */
+  final case class Settings(
+      summon: () => SummonConfig,
+      cursorPeek: () => Boolean,
+      menuBar: () => Boolean = () => false
+  ):
 
     def peek(signal: Event): List[PendingInput] =
       Option.when(cursorPeek())(PendingInput.Ready(signal)).toList
@@ -85,13 +127,15 @@ private[sdl] object SdlKeyGestures:
   object Settings:
 
     def of(router: InputRouter[IO, ?]): Settings =
-      Settings(() => router.summonConfig, () => router.cursorPeekEnabled)
+      Settings(() => router.summonConfig, () => router.cursorPeekEnabled, () => router.menuBarKeysEnabled)
 
   /** Named by SDL's key code, as Swing names it by its `VK_` code: the chord follows the layout's letters, and a
     * virtual keyboard may give every key the same scancode.
     */
   private def rawKey(key: Int): SummonChordTracker.RawKey =
     SummonChordTracker.RawKey(key, SdlKeyTranslation.symbolOf(key))
+
+  private val altLetGo: PendingInput = PendingInput.Ready(MenuBarAltHeld(false))
 
   private def summoned(result: SummonChordTracker.Result): List[PendingInput] =
     result.signals.map {

@@ -51,7 +51,9 @@ final class SdlWindowHost private (
 
   override def trial: Option[TrialHost] = Some(SdlTrialHost(window, control, this))
 
-  def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None
+  // The bar follows `ui.menu_bar` from the config the application reads, so `mode` is not needed here.
+  def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] =
+    SdlMenuBar.forOs(System.getProperty("os.name", ""))
 
   /** SDL's own dialogs whatever `selection` says: it chooses between Swing's and AWT's, and SDL shows neither. */
   def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = Some(SdlFileDialogs(window))
