@@ -400,14 +400,14 @@ off the JVM keeps its launch values. A measured idle footprint dropped from abou
 
 ### Skia natives per OS
 
-Skiko ships one native library per OS and architecture, so each build carries only its own. `build.sbt` picks the
-`skiko-awt-runtime-<os>-<arch>` artifact from the build host; set `SERENITY_SKIKO_TARGET` (or `-Dserenity.skiko.target`) to
+Skiko ships three native libraries per OS and architecture, so each build carries only its own. `build.sbt` picks the
+`skiko-*awt-runtime-<os>-<arch>` artifacts from the build host; set `SERENITY_SKIKO_TARGET` (or `-Dserenity.skiko.target`) to
 one of `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`, `windows-x64` or `windows-arm64` to build another target. The
 runnable jar keeps its natives. The app image does not: `scripts/SkikoNatives.java` moves them into `app/natives` (with
 `icudtl.dat` on Windows), the image's jar is left without them, and the launcher passes
-`-Dskiko.library.path=$APPDIR/natives`, so Skiko never unpacks anything into `~/.skiko` and macOS signs the dylib as part
+`-Dskiko.library.path=$APPDIR/natives`, so Skiko never unpacks anything into `~/.skiko` and macOS signs the dylibs as part
 of the bundle (`scripts/sign-macos-app.sh`, entitlements in `ci/macos.entitlements`). `scripts/SkikoProbe.java` loads the
-library from that layout and renders a 1x1 raster surface; the Skia Natives Probe workflow runs it on Windows and on Linux
+libraries from that layout and renders a 1x1 raster surface; the Skia Natives Probe workflow runs it on Windows and on Linux
 under Xvfb.
 
 ### Startup warm-up
