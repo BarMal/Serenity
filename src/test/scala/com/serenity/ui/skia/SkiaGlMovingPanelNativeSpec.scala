@@ -10,7 +10,7 @@ import cats.effect.IO
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, Sdl}
 import org.jetbrains.skia.{Color, Image, Rect, Surface}
 import org.scalatest.DoNotDiscover
@@ -150,4 +150,83 @@ class SkiaGlMovingPanelNativeSpec extends AnyFlatSpec with Matchers with SkiaGlW
     withClue("a caret's present, the panel's, and a caret's while the panel is up: ") {
       finished shouldBe List(false, true, false)
     }
+  }
+
+  /** A panel whose edges and text fall between device pixels at a fractional scale. */
+  private val panelRect = PixelRect(21, 11, 45, 31)
+
+  private def paintPanel(surface: RenderSurface): Unit =
+    surface.pixels.fillPixelRect(panelRect.xPx, panelRect.yPx, panelRect.widthPx, panelRect.heightPx, green)
+    surface.setForegroundColor(blue)
+    surface.setBackgroundColor(green)
+    surface.putString(4, 1, "abc")
+
+  private def everyPixel: List[(Int, Int)] =
+    (for y <- 0 until Height; x <- 0 until Width yield (x, y)).toList
+
+  List(1.0, 1.25, 2.0).foreach { scale =>
+    it should s"look, at rest at ${scale}x, as the panel painted onto the page does" taggedAs SdlNativeTest in {
+      val scaled = settings.copy(
+        logicalWidthPx = (Width / scale).toInt,
+        logicalHeightPx = (Height / scale).toInt,
+        deviceScale = scale
+      )
+      def page(surface: RenderSurface): Unit = surface.pixels.fillPixelRect(0, 0, Width, Height, red)
+      val swaps = overRedPage(pixels(everyPixel*)) { (presenter, swaps) =>
+        await(presenter.draw(scaled)(page)) shouldBe Right(())
+        val panel = await(presenter.pictured(scaled, panelRect)(paintPanel)).fold(fail(_), identity)
+        presenter.showPanel(Some(panel))
+        await(presenter.drained())
+        presenter.showPanel(None)
+        presenter.release(panel)
+        await(presenter.draw(scaled) { surface =>
+          page(surface); paintPanel(surface)
+        }) shouldBe Right(())
+        presenter.requestPresent()
+        await(presenter.drained())
+        swaps()
+      }
+      val different =
+        everyPixel.zip(swaps.head.zip(swaps.last)).collect { case (at, (moved, painted)) if moved != painted => at }
+      different shouldBe Nil
+      swaps.last.distinct.size should be > 2
+    }
+  }
+
+  "A panel's picture" should "leave the page as it was" taggedAs SdlNativeTest in {
+    val page = overRedPage(_ => ()) { (presenter, _) =>
+      await(presenter.pictured(settings, panelRect)(paintPanel)).isRight shouldBe true
+      await(presenter.withTargets(_.map(made => allPixels(made.offscreen).distinct)))
+    }
+    page shouldBe Some(Vector(0xffff0000))
+  }
+
+  it should "be closed once released" taggedAs SdlNativeTest in {
+    val closed = overRedPage(_ => ()) { (presenter, _) =>
+      val panel  = await(presenter.pictured(settings, panelRect)(paintPanel)).fold(fail(_), identity)
+      val before = panel.picture.isClosed
+      presenter.release(panel)
+      presenter.release(panel)
+      await(presenter.drained())
+      (before, panel.picture.isClosed)
+    }
+    closed shouldBe (false, true)
+  }
+
+  it should "be closed with the presenter if nothing released it" taggedAs SdlNativeTest in {
+    val panel = overRedPage(_ => ()) { (presenter, _) =>
+      await(presenter.pictured(settings, panelRect)(paintPanel)).fold(fail(_), identity)
+    }
+    panel.picture.isClosed shouldBe true
+  }
+
+  it should "say why it could not be drawn, and keep the page showing" taggedAs SdlNativeTest in {
+    val (refused, swaps) = overRedPage(pixels((25, 15))) { (presenter, swaps) =>
+      val refused = await(presenter.pictured(settings, panelRect)(_ => throw new IllegalStateException("no ink")))
+      presenter.requestPresent()
+      await(presenter.drained())
+      (refused, swaps())
+    }
+    refused shouldBe Left("no ink")
+    swaps shouldBe List(List(Red))
   }
