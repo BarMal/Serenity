@@ -20,6 +20,12 @@ enum TextMeasure:
 
 object TextMeasure:
 
+  /** What `state`'s surface draws text in: its interface font, or cells where nothing measures text. */
+  def of(state: AppState): TextMeasure =
+    val memos = state.runtime.anchorWraps.lines.layoutMemos
+    if state.runtime.capabilities.isCellGrid || memos.measurer.isEmpty then Cells
+    else pixelsFor(state, memos.advances)
+
   def pixelsFor(state: AppState, advances: MeasuredTextAdvances): Pixels =
     val fontConfig = state.persisted.config.editorConfig.fontConfig
     Pixels(

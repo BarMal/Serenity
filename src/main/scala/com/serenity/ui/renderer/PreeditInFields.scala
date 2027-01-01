@@ -67,16 +67,17 @@ private[renderer] object PreeditInFields:
       preedit = Some(ShownPreedit(start, start + length, preedit.clauses, after, segment))
     )
 
-  /** The segment the caret is in and how far into it. Segments are painted one space apart; a row whose segments do not
-    * spell its text that way is a setting, whose value is the selected segment and takes typing at its end.
+  /** The segment the caret is in and how far into it. A row whose segments do not spell its text is a setting, whose
+    * value is the selected segment, or a path with its head elided, whose end is the last one; either takes typing at
+    * its end.
     */
   private def placeIn(segments: List[OverlaySegment], text: String, caret: Int): Option[(Int, Int)] =
-    if segments.map(_.text).mkString(" ") == text then
-      val starts = segments.scanLeft(0)((start, segment) => start + segment.text.length + 1)
+    if OverlaySegment.spelled(segments) == text then
+      val starts = OverlaySegment.starts(segments)
       val index  = starts.zip(segments).lastIndexWhere((start, _) => start <= caret)
       segments.lift(index).map(segment => index -> (caret - starts(index)).min(segment.text.length))
     else
-      val index = segments.lastIndexWhere(_.selected)
+      val index = if segments.exists(_.joined) then segments.size - 1 else segments.lastIndexWhere(_.selected)
       segments.lift(index).map(segment => index -> segment.text.length)
 
   private def insertedAt(text: String, offset: Int, inserted: String): String =

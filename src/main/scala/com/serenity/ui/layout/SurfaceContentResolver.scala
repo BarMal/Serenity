@@ -53,8 +53,30 @@ final case class OverlaySegment(
     // where the cells do.
     rightAligned: Boolean = false,
     // The index in `text` of the letter that opens or chooses this menu entry, drawn underlined.
-    mnemonic: Option[Int] = None
+    mnemonic: Option[Int] = None,
+    // In a row of inline segments, drawn right where the one before it ends rather than a space after it.
+    joined: Boolean = false
 )
+
+object OverlaySegment:
+
+  /** The text inline `segments` spell, as they are drawn. */
+  def spelled(segments: List[OverlaySegment]): String =
+    segments.zipWithIndex.map((segment, index) => gapBefore(segment, index) + segment.text).mkString
+
+  /** Where each of inline `segments` starts in the text they spell. */
+  def starts(segments: List[OverlaySegment]): List[Int] =
+    segments.zipWithIndex
+      .scanLeft((0, 0)) {
+        case ((_, end), (segment, index)) =>
+          val start = end + gapBefore(segment, index).length
+          (start, start + segment.text.length)
+      }
+      .drop(1)
+      .map(_._1)
+
+  private def gapBefore(segment: OverlaySegment, index: Int): String =
+    if index == 0 || segment.joined then "" else " "
 
 /** Where a row's text holds a pre-edit: `start` to `end` in the row's text, the clauses relative to `start`, and the
   * text after it in the field. `segment` is the segment it is in, for a row painted in segments.

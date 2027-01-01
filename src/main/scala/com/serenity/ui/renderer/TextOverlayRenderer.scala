@@ -311,7 +311,8 @@ object TextOverlayRenderer:
     box.focusId.contains(TabBarSurfaceComposition.NewTabFocusId)
 
   /** A box with a tone but no segments of its own paints as one implicit segment carrying that tone, so the tone goes
-    * through the same selected-wins colour rules as any segment's. Explicit segments keep their own tones.
+    * through the same selected-wins colour rules as any segment's. Explicit segments keep their own tones. An inline
+    * row may leave out the head of its text, as a long path does, so its caret is counted back from the end.
     */
   private def overlayRowFor(
     box: SurfacePaintBox,
@@ -320,13 +321,17 @@ object TextOverlayRenderer:
     textInsetPx: Double
   ): OverlayRow =
     val tonedWhole = box.segments.isEmpty && box.tone != OverlayTone.Normal
+    val shown =
+      if box.layout == SurfacePaintLayout.Inline && box.segments.nonEmpty then OverlaySegment.spelled(box.segments)
+      else text
+    val leftOut = text.length - shown.length
     OverlayRow(
-      plainText = text,
+      plainText = shown,
       segmentHighlightRadiusPx = highlightRadiusPx,
       segmentInsetPx = textInsetPx,
       selected = box.selected,
-      cursorColumn = box.cursorOffset,
-      preedit = box.preedit,
+      cursorColumn = box.cursorOffset.map(offset => (offset - leftOut).max(0)),
+      preedit = box.preedit.map(_.shifted(-leftOut)),
       ghost = box.completion,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,

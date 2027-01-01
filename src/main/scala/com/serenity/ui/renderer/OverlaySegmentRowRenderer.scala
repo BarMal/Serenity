@@ -300,9 +300,9 @@ object OverlaySegmentRowRenderer:
     font: FontSpec
   ): Unit =
     val rightEdge = x + width
-    val _ = row.segments.foldLeft(x) { (cursorX, segment) =>
-      val remainingWidth = math.max(0, rightEdge - cursorX)
-      val text           = segment.text.take(remainingWidth)
+    row.segments.zip(OverlaySegment.starts(row.segments)).foreach { (segment, start) =>
+      val cursorX = math.min(rightEdge, x + start)
+      val text    = segment.text.take(rightEdge - cursorX)
       renderSegmentText(
         surface,
         cursorX,
@@ -315,8 +315,6 @@ object OverlaySegmentRowRenderer:
         defaultBackground,
         font
       )
-      val nextX = cursorX + text.length
-      if nextX < rightEdge then nextX + 1 else nextX
     }
 
   /** Each segment one measured space after the measured end of the one before, the spacing the row's own text and its
@@ -369,8 +367,10 @@ object OverlaySegmentRowRenderer:
               }
             // The segment's box: its glyphs and half a measured space either side, so neighbouring selected
             // segments meet and a highlight keeps a margin round its text.
-            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padPx)).toInt
-            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padPx)).toInt
+            val padLeftPx  = if segment.joined then 0.0 else padPx
+            val padRightPx = if rest.headOption.exists(_.joined) then 0.0 else padPx
+            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padLeftPx)).toInt
+            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padRightPx)).toInt
             val boxColor   = segmentBackground(segment, theme, defaultBackground)
             def paintBox(): Unit =
               if boxColor != defaultBackground then
@@ -388,7 +388,8 @@ object OverlaySegmentRowRenderer:
                   paintBox()
                 )
               case None => paintBox()
-          paintFrom(rest, offsetPx + textPx + spacePx)
+          val gapPx = if rest.headOption.exists(_.joined) then 0.0 else spacePx
+          paintFrom(rest, offsetPx + textPx + gapPx)
     if cellPx > 0 then paintFrom(row.segments, 0.0)
 
   private def segmentBackground(segment: OverlaySegment, theme: Theme, defaultBackground: RenderColor): RenderColor =
