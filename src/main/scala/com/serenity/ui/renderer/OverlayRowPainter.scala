@@ -484,7 +484,9 @@ private[renderer] object OverlayRowPainter:
           cellMetrics.lineHeight
         )
 
-  /** How far a list row's title line, where an edited value and its caret sit, is drawn below the row's top. */
+  /** How far the line a row's caret sits in is drawn below the row's top: a list row's title line, and otherwise the
+    * one line in the middle of the row.
+    */
   private def titleLineOffsetPx(
     row: OverlayRow,
     heightPx: Option[Int],
@@ -495,4 +497,5 @@ private[renderer] object OverlayRowPainter:
       case OverlayRowLayout.List(shape, _) if measuresText =>
         val height = heightPx.getOrElse(2 * cellMetrics.lineHeight).toDouble
         math.round(ListRowLayout.lineOffsetPx(shape, height, cellMetrics.lineHeight.toDouble, line = 0)).toInt
-      case _ => 0
+      case _ if measuresText => heightPx.fold(0)(height => (height - cellMetrics.lineHeight) / 2)
+      case _                 => 0
