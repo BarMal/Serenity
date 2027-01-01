@@ -33,6 +33,8 @@ private[skia] trait SkiaExcludedPixels extends PanelOutlineDrawing:
 
   def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit
 
+  def strokePixelRect(area: PixelRect, color: RenderColor, strokeWidth: Float): Unit
+
   override def withClearedPixels(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)(
     render: => Unit
   ): Unit =

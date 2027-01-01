@@ -49,6 +49,12 @@ private[ui] object RasterCopyPlan:
       yield areas
     disjoint(missed.getOrElse(List(whole)))
 
+  /** What a frame changed: the areas it `reported`, and what it `painted` outside them. A panel paints a hundred areas
+    * inside the one it reports, and sweeping them all only to find them covered cost more memory than the frame.
+    */
+  def damage(reported: List[DeviceArea], painted: List[DeviceArea]): List[DeviceArea] =
+    disjoint(reported ++ painted.filterNot(area => reported.exists(DeviceAreas.covers(_, area))))
+
   /** The same pixels as `areas`, as areas that share none and join where they touch: a scroll damages the same large
     * area in both frames, and copying it twice doubled the cost of the frame.
     *

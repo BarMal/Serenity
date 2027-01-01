@@ -67,7 +67,59 @@ class HangBoundSpec extends AnyFlatSpec with Matchers:
     raised.failed.toOption shouldBe Some(own)
   }
 
-  "The JVM's paused time" should "only ever grow" in {
+  "The JVM's paused time" should "be the larger of the collectors' time and the time the JVM stalled" in {
+    val collectors = AtomicLong(100L)
+    val stalls     = AtomicLong(3000L)
+    val paused     = HangBound.PausedTime.larger(() => collectors.get, () => stalls.get)
+    paused.millis() shouldBe 3000L
+    collectors.set(5000L)
+    paused.millis() shouldBe 5000L
+  }
+
+  it should "count a stall no collector saw, as a thread that kept a safepoint waiting does" in {
+    // A 3.7 s time-to-safepoint with 47 ms of collection (#3378): the bound must grow by the stall, not the 47 ms.
+    val stalls  = AtomicLong(0L)
+    val paused  = HangBound.PausedTime.larger(() => 47L, () => stalls.get)
+    val program = IO(stalls.set(3700L)) >> IO.sleep(bound + 200.millis) >> IO.pure(7)
+    HangBound.within(program, bound, paused).unsafeRunSync() shouldBe 7
+  }
+
+  "An allowance over 250 ms" should "be logged with the thread it was given to, so a stall is seen, not absorbed" in {
+    val paused  = AtomicLong(0L)
+    val clock   = HangBound.PausedTime.larger(() => 0L, () => paused.get)
+    val logged  = java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val program = IO(paused.set(400L)) >> IO.pure(7)
+    HangBound
+      .within(
+        program,
+        bound,
+        clock,
+        announce = line =>
+          logged.add(line); ()
+      )
+      .unsafeRunSync() shouldBe 7
+    val line = logged.toArray.toList.map(_.toString)
+    line should have size 1
+    line.head should (include("[HANG-BOUND]") and include("400 ms") and include(Thread.currentThread.getName))
+  }
+
+  it should "not be logged at 250 ms or under" in {
+    val paused = AtomicLong(0L)
+    val logged = java.util.concurrent.ConcurrentLinkedQueue[String]()
+    val clock  = HangBound.PausedTime.larger(() => 0L, () => paused.get)
+    HangBound
+      .within(
+        IO(paused.set(250L)).as(7),
+        bound,
+        clock,
+        announce = line =>
+          logged.add(line); ()
+      )
+      .unsafeRunSync()
+    logged.isEmpty shouldBe true
+  }
+
+  "The JVM's paused time" should "only ever grow" taggedAs HeapMeasurementTest in {
     val before = HangBound.PausedTime.jvm.millis()
     System.gc()
     HangBound.PausedTime.jvm.millis() should be >= before

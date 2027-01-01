@@ -107,6 +107,10 @@ jobs:
       # Tests run inside sbt's own JVM (no `fork`), so SBT_OPTS reaches them. GC and safepoint logs plus the stall
       # sampler's file (StallSampler) let a test that overshot its budget (#2016) be matched to a whole-JVM stall by
       # wall-clock time. Written outside target/ so extracting the build output into target/ cannot touch it.
+      # SafepointTimeout names, in that log, any thread that keeps a safepoint waiting over 500 ms: the 3.7 s stalls that
+      # broke wall-clock specs were one thread not stopping, not GC work (#3378).
+      # ErrorFile puts a JVM crash's hs_err report (the crashing thread, its native and Java frames) in jvm-diag/ too, so
+      # the upload below keeps it; by default it lands in the working directory and is lost with the runner.
       - name: Enable JVM stall diagnostics
         shell: bash
         # The extra options come last, so an -Xmx there wins over the one in .jvmopts.
@@ -114,7 +118,7 @@ jobs:
           EXTRA_JVM_OPTS: ${{ inputs.jvm_opts }}
         run: |
           mkdir -p jvm-diag
-          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -Dserenity.test.stallLog=jvm-diag/stalls.log $EXTRA_JVM_OPTS" >> "$GITHUB_ENV"
+          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500 -XX:ErrorFile=jvm-diag/hs_err_pid%p.log -Dserenity.test.stallLog=jvm-diag/stalls.log $EXTRA_JVM_OPTS" >> "$GITHUB_ENV"
           echo "SERENITY_TEST_SHARD=${{ matrix.shard }}/2" >> "$GITHUB_ENV"
 
       - name: Download the build output
@@ -155,6 +159,15 @@ jobs:
         env:
           HANG_MINUTES: '52'
         run: bash .github/scripts/run-tests-with-hang-dump.sh sbt -v test
+
+      # `sbt test` leaves out the specs that force full collections or read the whole heap (HeapMeasurementTest); they
+      # run alone here, once, as Linux CI's shard 2 runs them, so Windows and macOS cover them too. About 2 minutes on
+      # Linux. SERENITY_TEST_SHARD, which the job sets for every step above, is cleared on the command itself, since the
+      # shard filter would thin out the suites this step names.
+      - name: Run heap-measurement specs
+        if: ${{ !cancelled() && matrix.shard == 2 }}
+        shell: bash
+        run: SERENITY_TEST_SHARD= bash .github/scripts/run-tests-with-hang-dump.sh sbt -v heapMeasurementTest
 
       # The console log names only the failing suites (see build.sbt's Test/testOptions), so the failing tests, their
       # messages and the cancelled ones go into the step summary and one annotation each (#2557). The reports are

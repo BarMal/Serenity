@@ -1,5 +1,6 @@
 package com.serenity.perf
 
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 
 import cats.effect.unsafe.IORuntime
@@ -25,12 +26,17 @@ class JumpAheadFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default
 
-  final private class Session(ahead: Boolean, novel: Boolean = false):
-    private val pages = LinkedBlockingQueue[SceneAhead]()
+  final private class Session(ahead: Boolean, novel: Boolean = false, warm: SceneAhead => Unit = _ => ()):
+    private val pages  = LinkedBlockingQueue[SceneAhead]()
+    private val layout = AtomicReference(WrapAhead.none)
+
+    private def warmed(page: SceneAhead, current: () => Boolean): Unit =
+      pages.put(page)
+      warm(page)
 
     private def prefetch(caches: RenderCaches): WrapAhead =
-      if ahead then ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene, (page, _) => pages.put(page))
-      else WrapAhead.none
+      if ahead then layout.set(ScenePrefetch.into(caches.wrappedLines, caches.authoritativeScene, warmed))
+      layout.get
 
     private val (manager, _) =
       if novel then
@@ -63,6 +69,16 @@ class JumpAheadFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
 
     def ask(number: String): Unit =
       send((OpenGotoLine :: number.toList.map(ModalInsertChar(_)))*)
+
+    /** The page laid out for `target`, which is ready once this returns. */
+    def layOut(target: AppState): Option[SceneAhead] =
+      layout.get.layOut(target)
+      Iterator.continually(Option(pages.poll())).takeWhile(_.isDefined).flatten.find(_.state eq target)
+
+    def nextPage: AppState =
+      ScenePrefetch
+        .predictedPageDown(state, manager.renderCaches.wrappedLines)
+        .getOrElse(fail("no editor pane has focus"))
 
     /** The page laid out for a caret on `line`, once it is. A letter typed into Find earlier may have led to the same
       * line, over another query.
@@ -183,6 +199,23 @@ class JumpAheadFrameSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
     val _     = session.laidOut(1200)
 
     session.state should be theSameInstanceAs asked
+  }
+
+  "A view laid out on request" should "be ready when the request returns, and be the one shown once committed" in {
+    val session = Session(ahead = true)
+    val waiting = session.state
+
+    val page = session.layOut(session.nextPage).getOrElse(fail("nothing was laid out"))
+    session.state should be theSameInstanceAs waiting
+
+    session.send(PageDown)
+    session.sceneOf(session.state) should be theSameInstanceAs page.scene
+  }
+
+  it should "leave its caller to go on when it fails" in {
+    val session = Session(ahead = true, warm = _ => sys.error("broken"))
+
+    noException should be thrownBy session.layOut(session.nextPage)
   }
 
   "Escape" should "show the page the prompt was opened over, laid out as it was, and leave the state Go to Line never changed" in {
