@@ -14,6 +14,7 @@ class SdlNativeSuite
       new SdlGlThreadsNativeSpec,
       new SdlWindowControlNativeSpec,
       new SdlFileDialogsNativeSpec,
+      new SdlClipboardNativeSpec,
       new SdlKeyboardLayoutsNativeSpec,
       new SdlTrialHostNativeSpec,
       new SdlBenchmarkWindowsNativeSpec,

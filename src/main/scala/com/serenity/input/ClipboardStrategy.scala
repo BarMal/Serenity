@@ -10,6 +10,9 @@ enum ClipboardStrategy:
   case Win32
   case Osc52
   case ExternalTool(tool: ExternalClipboardTool)
+
+  /** The clipboard the window system itself offers, such as SDL's. */
+  case Host
   case InProcess
 
 object ClipboardStrategy:
@@ -17,18 +20,24 @@ object ClipboardStrategy:
   /** The one place a clipboard is chosen, for the window, the terminal and every copy either makes. Each OS's own
     * clipboard comes first: pbcopy/pbpaste on macOS, the Win32 clipboard on Windows, and on Linux the tool for the
     * desktop session. Without one, a terminal still has OSC 52; a window keeps copies inside Serenity.
+    *
+    * A window whose window system has a clipboard of its own (`windowHasClipboard`) uses it on Windows, and on Linux
+    * when no tool is installed. A Linux tool still comes first: it keeps serving a copy after Serenity exits, and the
+    * copy a window holds goes when the window closes.
     */
   def forHost(
     host: ClipboardHost,
     osName: String,
     env: Map[String, String],
-    isOnPath: String => Boolean
+    isOnPath: String => Boolean,
+    windowHasClipboard: Boolean = false
   ): ClipboardStrategy =
-    val os = osName.toLowerCase
+    val os           = osName.toLowerCase
+    val ownClipboard = Option.when(windowHasClipboard && host == ClipboardHost.Window)(Host)
     val native =
       if os.contains("mac") || os.contains("darwin") then Some(ExternalTool(ExternalClipboardTool.Pbcopy))
-      else if os.contains("win") then Some(Win32)
-      else ExternalClipboardTool.forSession(env, isOnPath).map(ExternalTool(_))
+      else if os.contains("win") then ownClipboard.orElse(Some(Win32))
+      else ExternalClipboardTool.forSession(env, isOnPath).map(ExternalTool(_)).orElse(ownClipboard)
     native.getOrElse(
       host match
         case ClipboardHost.Window   => InProcess
@@ -37,10 +46,10 @@ object ClipboardStrategy:
 
   /** Where a window keeps the primary selection (#3143), given where its clipboard goes: through the same tool on an
     * X11 or Wayland desktop, inside Serenity on one with no tool, and nowhere on macOS and Windows, which have none. A
-    * terminal's emulator keeps its own.
+    * terminal's emulator keeps its own, and a window system's own clipboard (`Host`) brings its own primary selection.
     */
   def primaryFor(clipboard: ClipboardStrategy): Option[ClipboardStrategy] =
     clipboard match
       case ExternalTool(tool) if tool.primaryCommands.nonEmpty => Some(clipboard)
       case InProcess                                           => Some(InProcess)
-      case ExternalTool(_) | Win32 | Osc52                     => None
+      case ExternalTool(_) | Win32 | Osc52 | Host              => None

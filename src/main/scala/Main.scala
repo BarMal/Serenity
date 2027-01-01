@@ -537,7 +537,7 @@ object Main extends IOApp:
             )
 
             installFileDrop >> logger.info(FileDialog.logLine(fileDialog)) >> WindowClipboards
-              .resource(using logger)
+              .resource(host.clipboard)(using logger)
               .use(clipboards =>
                 AppRuntime.run(
                   systemClipboard = clipboards.system,
