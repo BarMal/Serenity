@@ -69,6 +69,13 @@ class CanvasThemesSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "The high-contrast theme's accent" should "be 7:1 or better where it is text, leaving the caret as it was" in {
+    val theme = bundled("high-contrast")
+    Theme.contrastRatio(theme.accent, theme.background) should be >= 7.0
+    Theme.contrastRatio(theme.accent, theme.panel.background) should be >= 7.0
+    theme.cursor.argb shouldBe 0xffff0000
+  }
+
   "A theme that names no colour for selected text" should "use its selected row's, and be saved without one" in {
     Theme.dark.textSelection shouldBe Theme.dark.selection
     ThemeConfigWriter.themeToConfig(Theme.dark).ui.textSelection shouldBe None
