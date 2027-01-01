@@ -8,9 +8,9 @@ import com.serenity.ui.theme.Theme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Where a measured row's caret and its bold text end, and how tall its text box is. Its segments are drawn one after another in the interface font,
-  * so the caret follows all the text before it, not the cell its segment would start on; and a bold heading is measured
-  * in the bold face it is drawn in, so the box clipping it holds its last letter.
+/** Where a measured row's caret and its bold text end, and how tall its text box is. Its segments are drawn one after
+  * another in the interface font, so the caret follows all the text before it, not the cell its segment would start on;
+  * and a bold heading is measured in the bold face it is drawn in, so the box clipping it holds its last letter.
   */
 class MeasuredRowEdgesSpec extends AnyFlatSpec with Matchers:
 

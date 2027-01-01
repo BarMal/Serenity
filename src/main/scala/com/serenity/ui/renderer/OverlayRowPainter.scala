@@ -96,7 +96,7 @@ private[renderer] object OverlayRowPainter:
           color = rowBackground
         )
       }
-    if wholeRowInFocusStyle(rowView.row) then surface.enableStyle(theme.focusStyle)
+    if OverlayRowFace.wholeRowInFocusStyle(rowView.row) then surface.enableStyle(theme.focusStyle)
     CharacterRenderer.renderStringPlain(surface, x, y, " " * width)
 
     // Only the glyphs move. The row's background fill and its blanking pass above stay full-bleed, so a selected row
@@ -114,7 +114,7 @@ private[renderer] object OverlayRowPainter:
         cursorVisible,
         rowForeground,
         rowBackground,
-        rowFont(rowView.row, font),
+        OverlayRowFace.of(rowView.row, font),
         cellMetrics,
         advances,
         pixelY,
@@ -340,7 +340,7 @@ private[renderer] object OverlayRowPainter:
             CharacterRenderer.renderChar(surface, placement.x + placement.cellColumn, y, ' ')
         }
 
-    if wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
+    if OverlayRowFace.wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
 
   /** Two lines are set as a block, their own leading between them, and that block is centred already. */
   private def baselineOf(
@@ -352,18 +352,6 @@ private[renderer] object OverlayRowPainter:
     row.layout match
       case OverlayRowLayout.List(ListRowShape.TwoLine, _) => cellMetrics.ascent
       case _ => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
-
-  /** The face a row's text is measured in: the one it is drawn in. A selected row is drawn in the focus style, bold in
-    * every theme ([[Theme.focusStyle]]), so its fit, its clip and its caret are measured bold too.
-    */
-  private def rowFont(row: OverlayRow, font: FontSpec): FontSpec =
-    if wholeRowInFocusStyle(row) then font.copy(bold = true) else font
-
-  /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
-  private def wholeRowInFocusStyle(row: OverlayRow): Boolean =
-    row.selected && (row.layout match
-      case OverlayRowLayout.List(_, _) => false
-      case _                           => true)
 
   final private case class OverlayRowView(row: OverlayRow, useMeasuredCursor: Boolean)
 
@@ -558,7 +546,7 @@ private[renderer] object OverlayRowPainter:
     heightPx: Option[Int] = None
   ): Option[PixelRect] =
     val shown   = scrolledRowView(row, width)
-    val rowFace = rowFont(shown.row, font)
+    val rowFace = OverlayRowFace.of(shown.row, font)
     for
       column <- shown.row.cursorColumn
       placement <- OverlayRowCaret.placementFor(
