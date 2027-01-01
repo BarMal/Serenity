@@ -12,6 +12,9 @@ import com.serenity.ui.layout.*
   * fixtures that build a `RenderContext` directly (and don't care about cache identity/sharing) keep compiling without
   * naming one explicitly -- every production render entry point supplies its owning [[StateManager]]'s single instance
   * instead (issue #1677), never this default.
+  *
+  * `lifted` are the floating panels this frame leaves out, as they are shown over it instead: see
+  * [[RendererFramePlanner.renderFrame]].
   */
 final case class RenderContext(
     surface: RenderSurface,
@@ -24,7 +27,8 @@ final case class RenderContext(
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
     caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create(),
-    window: Option[ViewportSize] = None
+    window: Option[ViewportSize] = None,
+    lifted: Set[SurfaceId] = Set.empty
 ):
 
   /** The whole window in cells, which a layer or bounded surface drawing part of it cannot say: what chrome corners

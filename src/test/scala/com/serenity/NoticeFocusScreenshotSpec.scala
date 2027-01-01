@@ -39,7 +39,7 @@ class NoticeFocusScreenshotSpec extends AnyFlatSpec with Matchers with ReleasesS
       val after = driver.renderFrame(s"gui-$theme-focused").unsafeRunSync()
 
       before.evidence.drawnText.map(_.text).mkString(" ") should include("F6 to answer")
-      after.evidence.drawnText.map(_.text).mkString(" ") should include("esc dismiss")
+      after.evidence.drawnText.map(_.text).mkString(" ") should include("Esc dismiss")
       after.evidence.drawnText.map(_.text).mkString(" ") should not include "F6 to answer"
       before.evidence.layoutViolations shouldBe empty
       after.evidence.layoutViolations shouldBe empty

@@ -123,10 +123,10 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
     keymapGroup.label shouldBe "Keys"
     rows.collectFirst {
       case item if item.id == "keymap-global-command_palette" => item.currentValue
-    } shouldBe Some("ctrl+k")
+    } shouldBe Some("Ctrl+K")
     rows.collectFirst {
       case item if item.id == "keymap-command-runner-submit" => item.currentValue
-    } shouldBe Some("ctrl+enter")
+    } shouldBe Some("Ctrl+Enter")
     val ids = rows.map(_.id).toSet
     HotkeyAction.values.foreach(action => ids should contain(s"keymap-global-${action.configKey}"))
     EditorKeyAction.values.foreach(action => ids should contain(s"keymap-editor-${action.configKey}"))
@@ -173,6 +173,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "setting-ui.readout.enabled",
         "setting-ui.readout.rest_ms",
         "setting-ui.menu_bar_letters",
+        "setting-ui.context_menu.contents",
         "setting-ui.context_menu.dividers",
         "setting-ui.file_dialog"
       )

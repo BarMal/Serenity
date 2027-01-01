@@ -58,3 +58,27 @@ class StallSamplerSpec extends AnyFlatSpec with Matchers:
 
     recorded.asScala.toList.map(_.lateness) shouldBe List(500.millis)
   }
+
+  it should "add up the lateness above the floor as the time the JVM stalled, and leave jitter out" in {
+    val clock    = AtomicLong(0L)
+    val delays   = List(0L, 10L, 500L, 30L, 19L).iterator
+    val finished = CountDownLatch(1)
+    def sleep(millis: Long): Unit =
+      if delays.hasNext then clock.addAndGet((millis + delays.next()).millis.toNanos)
+      else
+        finished.countDown()
+        Thread.sleep(1)
+    val sampler = StallSampler.start(100.millis, 250.millis, () => clock.get, sleep, _ => (), floor = 20.millis)
+
+    finished.await(10, TimeUnit.SECONDS) shouldBe true
+    sampler.stop()
+
+    sampler.stalledMillis() shouldBe 530L
+  }
+
+  "The JVM's stall clock" should "run in every test JVM, with or without the log property" in {
+    val before = StallSampler.stalledMillis()
+    Thread.sleep(250)
+    StallSampler.isRunning shouldBe true
+    StallSampler.stalledMillis() should be >= before
+  }

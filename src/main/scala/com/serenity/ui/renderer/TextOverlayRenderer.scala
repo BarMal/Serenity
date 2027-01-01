@@ -261,7 +261,8 @@ object TextOverlayRenderer:
         val x     = math.round(rect.x).toInt
         val y     = math.round(rect.y).toInt
         val width = math.round(rect.width).toInt
-        val row   = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+        val row = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+          .copy(endsByPixel = composition.frame.isDefined)
         def paint(): Unit = OverlayRowPainter.renderRow(
           surface,
           x,
@@ -272,7 +273,8 @@ object TextOverlayRenderer:
           cursorVisible,
           defaultForeground = Some(fg),
           defaultBackground = Some(bg),
-          font = font,
+          // A bold box is measured in the face it is drawn in, or its clip ends short of its last letter.
+          font = if box.bold then font.copy(bold = true) else font,
           cellMetrics = cellMetrics,
           advances = advances,
           // Shifted right by the inset, the new-tab glyph at the strip's last cell would run off the strip, and an
@@ -310,7 +312,8 @@ object TextOverlayRenderer:
     box.focusId.contains(TabBarSurfaceComposition.NewTabFocusId)
 
   /** A box with a tone but no segments of its own paints as one implicit segment carrying that tone, so the tone goes
-    * through the same selected-wins colour rules as any segment's. Explicit segments keep their own tones.
+    * through the same selected-wins colour rules as any segment's. Explicit segments keep their own tones. An inline
+    * row may leave out the head of its text, as a long path does, so its caret is counted back from the end.
     */
   private def overlayRowFor(
     box: SurfacePaintBox,
@@ -319,13 +322,17 @@ object TextOverlayRenderer:
     textInsetPx: Double
   ): OverlayRow =
     val tonedWhole = box.segments.isEmpty && box.tone != OverlayTone.Normal
+    val shown =
+      if box.layout == SurfacePaintLayout.Inline && box.segments.nonEmpty then OverlaySegment.spelled(box.segments)
+      else text
+    val leftOut = text.length - shown.length
     OverlayRow(
-      plainText = text,
+      plainText = shown,
       segmentHighlightRadiusPx = highlightRadiusPx,
       segmentInsetPx = textInsetPx,
       selected = box.selected,
-      cursorColumn = box.cursorOffset,
-      preedit = box.preedit,
+      cursorColumn = box.cursorOffset.map(offset => (offset - leftOut).max(0)),
+      preedit = box.preedit.map(_.shifted(-leftOut)),
       ghost = box.ghost,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,

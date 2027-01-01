@@ -70,13 +70,23 @@ object RendererTrialLaunch:
     properties: Map[String, String] = sys.props.toMap,
     stepTimeout: FiniteDuration = StepTimeout,
     warmUp: FiniteDuration = WarmUp,
-    frameTimings: FrameTimings = FrameTimings()
+    frameTimings: FrameTimings = FrameTimings(),
+    prepareWithin: TimeoutPolicy = TimeoutPolicy.wallClock
   ): IO[Unit] =
     options.rendererTrial.fold(IO.unit)(candidate =>
       (IO.sleep(warmUp) *> burstsFrom(properties)
         .fold(
           refused(candidate, backendKey, plan, _),
-          bursts => setup(candidate, host.trial, backendKey, plan.copy(bursts = bursts), stepTimeout, frameTimings)
+          bursts =>
+            setup(
+              candidate,
+              host.trial,
+              backendKey,
+              plan.copy(bursts = bursts),
+              stepTimeout,
+              frameTimings,
+              prepareWithin
+            )
         )
         .flatMap(
           RendererTrialChild.run(_, quit, out)
@@ -92,7 +102,8 @@ object RendererTrialLaunch:
     backendKey: String,
     plan: Plan,
     stepTimeout: FiniteDuration,
-    frameTimings: FrameTimings
+    frameTimings: FrameTimings,
+    prepareWithin: TimeoutPolicy = TimeoutPolicy.wallClock
   ): IO[Setup] =
     trial match
       case Some(host) =>
@@ -123,6 +134,7 @@ object RendererTrialLaunch:
             timeout = RendererTrialChild.Timeout,
             prepare = driver.dismissNotices *> host.fitToScreen *> screen.traverse_(quietScreen(driver, _)),
             prepareTimeout = stepTimeout + QuietCap + FitAllowance,
+            prepareWithin = prepareWithin,
             progress = line => logger.info(line),
             inApp = Some(
               IO { frameTimings.keyLatency.setEnabled(true); frameTimings.setEnabled(true) }

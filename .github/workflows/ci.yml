@@ -204,6 +204,7 @@ jobs:
             scripts.test_merge_train \
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
+            scripts.test_packaging_changes \
             scripts.test_perf_compile_once \
             scripts.test_perf_confirmation_launches \
             scripts.test_perf_matrix \
@@ -224,6 +225,7 @@ jobs:
             scripts.test_security_scan_workflow \
             scripts.test_skia_age \
             scripts.test_skia_exposure \
+            scripts.test_skiko_natives \
             scripts.test_skiko_natives_workflow \
             scripts.test_smoke_test_app_image \
             scripts.test_smoke_test_tui \
@@ -238,14 +240,16 @@ jobs:
             scripts.test_summarize_test_durations \
             scripts.test_summarize_test_failures \
             scripts.test_ttfw \
+            scripts.test_warm_page_cache \
             scripts.test_workflow_no_sbt_clean \
             scripts.test_workflow_sbt_project_scope \
             scripts.test_workflow_timeouts \
             -v
 
   # Packages train their start-up (AOT) cache only in Desktop Package Check, which pull requests from claude/ branches
-  # skip and most others never trigger, so a change that broke training was first seen by the nightly (#3271). This
-  # trains it from the assembled jar on every pull request and reports how close it is to the size the JDK refuses.
+  # skip unless they change packaging and most others never trigger, so a change that broke training was first seen by the
+  # nightly (#3271). This trains it from the assembled jar on every pull request and reports how close it is to the size
+  # the JDK refuses.
   aot-cache:
     name: AOT cache trains
     runs-on: ubuntu-latest
@@ -335,6 +339,14 @@ jobs:
       - name: Sample machine memory
         shell: bash
         run: nohup bash .github/scripts/sample-linux-memory.sh loop jvm-diag 5 > /dev/null 2>&1 &
+
+      # The first GL context loads Mesa's software renderer, ~50 MB of libLLVM and libgallium read at random from a cold
+      # disk; a JVM thread faulting behind that burst kept a safepoint waiting for up to 3.7 s (#3378). Read once, in
+      # order, beforehand. Read-only; it logs what it read and cannot fail the job.
+      - name: Warm the GL stack into the page cache
+        shell: bash
+        continue-on-error: true
+        run: bash .github/scripts/warm-page-cache.sh gl
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang. The shard is set

@@ -16,7 +16,9 @@ final private[skia] class SkiaRoundedOutlines(
     metrics: CellMetrics,
     argbOf: RenderColor => Int,
     recordPaint: (Double, Double, Double, Double, Double) => Unit,
-    userClipDepth: AtomicInteger
+    userClipDepth: AtomicInteger,
+    deviceScaleX: Double,
+    deviceScaleY: Double
 ) extends PanelOutlineDrawing:
 
   // The surface's other shapes are not anti-aliased; rounded outlines are, so they get a paint of their own.
@@ -42,7 +44,7 @@ final private[skia] class SkiaRoundedOutlines(
     * anti-aliased clip a hair inside the box covers nothing outside it and all but a 512th of each pixel within, the
     * same in every frame.
     */
-  private def withinBox(px: Int, py: Int, pw: Int, ph: Int)(draw: => Unit): Unit =
+  private def withinBox(px: Float, py: Float, pw: Float, ph: Float)(draw: => Unit): Unit =
     val saved = canvas.save()
     try
       val _ = canvas.clipRect(
@@ -113,12 +115,20 @@ final private[skia] class SkiaRoundedOutlines(
         restoreUnderlay(px, py, pw, ph, radius, corners, underlay)
         roundedFill.setBlendMode(BlendMode.SRC_OVER)
         roundedFill.setColor(argbOf(color))
-        withinBox(px, py, pw, ph):
+        val (left, top)     = (onPixel(px, deviceScaleX), onPixel(py, deviceScaleY))
+        val (right, bottom) = (onPixel(px + pw, deviceScaleX), onPixel(py + ph, deviceScaleY))
+        withinBox(left, top, right - left, bottom - top):
           val _ = canvas.drawRRect(
-            roundedRect(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat, radius.toFloat, corners),
+            roundedRect(left, top, right - left, bottom - top, radius.toFloat, corners),
             roundedFill
           )
     rounds
+
+  /** `edgePx` moved to the device pixel a square fill ends on. Part of a pixel would be blended again with each repaint
+    * over pixels a frame keeps, and come out darker than the first time (#3401).
+    */
+  private def onPixel(edgePx: Int, scale: Double): Float =
+    (math.floor(edgePx * scale + 0.5) / scale).toFloat
 
   /** Each rounded corner's square, painted with what a cold frame has there, before the fill's fringe goes over it. */
   private def restoreUnderlay(
@@ -174,7 +184,7 @@ final private[skia] class SkiaRoundedOutlines(
       roundedStroke.setColor(argbOf(color))
       roundedStroke.setStrokeWidth(strokeWidth)
       flat.awayFromKept(px.toFloat, py.toFloat, (px + pw).toFloat, (py + ph).toFloat):
-        withinBox(px, py, pw, ph):
+        withinBox(px.toFloat, py.toFloat, pw.toFloat, ph.toFloat):
           val _ = canvas.drawRRect(
             roundedRect(
               (px + inset).toFloat,

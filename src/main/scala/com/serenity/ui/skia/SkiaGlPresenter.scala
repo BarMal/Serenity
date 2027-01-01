@@ -7,6 +7,7 @@ import scala.util.Try
 
 import cats.effect.{IO, Resource}
 import com.serenity.ui.color.RenderColor
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
 import org.jetbrains.skia.{BlendMode, Canvas, Image, Paint, Rect, SamplingMode}
@@ -38,6 +39,7 @@ final class SkiaGlPresenter private (
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
   private val panel          = new AtomicReference(Option.empty[MovingPanel])
   private val waitForGpu     = new AtomicBoolean(false)
+  private val pictures       = new AtomicReference(Set.empty[Image])
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val queuedPresents = new AtomicInteger(0)
@@ -76,8 +78,8 @@ final class SkiaGlPresenter private (
     thumbs.set(nextThumbs)
     showCarets(nextCarets)
 
-  /** Shows `next` over the page and its thumbs, beneath the carets, and presents the frame again. Its picture must stay
-    * open until a present without it has run.
+  /** Shows `next` over the page and its thumbs, beneath the carets, and presents the frame again. It is not to be
+    * [[release]]d while it is shown.
     *
     * These presents alone wait for the GPU. A panel asks for them faster than a slow GPU fills them, and each one left
     * queued would hold up the frame of a key typed meanwhile.
@@ -86,6 +88,25 @@ final class SkiaGlPresenter private (
     panel.set(next)
     waitForGpu.set(true)
     requestPresent()
+
+  /** `panel`, which covers `area` of the page in logical pixels, as `render` paints it with the page's own coordinates:
+    * at rest and opaque, ready to be moved. It is drawn once, on a surface of its own, so the page is not touched and
+    * showing it again costs only the copy. Fails as [[draw]] does. [[release]] it when it is no longer shown.
+    */
+  def pictured(settings: GlFrameSettings, area: PixelRect)(
+    render: RenderSurface => Unit
+  ): Future[Either[String, MovingPanel]] =
+    onSdlThread { _ =>
+      if closed.get then Left(SkiaGlPresenter.Closed)
+      else
+        val made = frames.picture(settings, area)(render)
+        made.foreach(panel => pictures.updateAndGet(_ + panel.picture))
+        made
+    }
+
+  /** Closes the picture of `panel`, which must not be shown again. */
+  def release(panel: MovingPanel): Unit =
+    window.post(_ => if pictures.getAndUpdate(_ - panel.picture).contains(panel.picture) then panel.picture.close())
 
   /** `callback` runs on the SDL thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
@@ -152,6 +173,7 @@ final class SkiaGlPresenter private (
   /** Closes the surfaces, then the context; later frames and presents are refused. Harmless a second time. */
   private def shutDown(): Unit =
     if closed.compareAndSet(false, true) then
+      pictures.getAndSet(Set.empty).foreach(_.close())
       targets.close()
       context.close()
 

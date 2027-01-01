@@ -115,14 +115,20 @@ def _is_elf(path: Path) -> bool:
         return file.read(4) == b"\x7fELF"
 
 
-def _image_needs(image: Path) -> Needs:
+def _is_beside(library: Path, needed: str) -> bool:
+    """Whether `needed` names a file by its place from `library`, as Skiko's libraries name each other, and it is there."""
+    return needed.startswith("$ORIGIN/") and (library.parent / needed.removeprefix("$ORIGIN/")).is_file()
+
+
+def image_needs(image: Path) -> Needs:
     files = [path for path in image.rglob("*") if path.is_file() and not path.is_symlink()]
     own = {path.name for path in files}
     libraries: set[str] = set()
     versions = {(2, 17)}
     for path in filter(_is_elf, files):
         dynamic = _output("readelf", "-d", path)
-        libraries |= set(re.findall(r"\(NEEDED\).*\[(.+)\]", dynamic))
+        needed = re.findall(r"\(NEEDED\).*\[(.+)\]", dynamic)
+        libraries |= {name for name in needed if not _is_beside(path, name)}
         versions |= {
             tuple(map(int, found.split("."))) for found in re.findall(r"\bGLIBC_(\d+\.\d+)", _output("readelf", "-V", path))
         }
@@ -180,7 +186,7 @@ runtime are in /opt/serenity/lib/runtime/legal.
 
 def build(image: Path, version: str, arch: str, out: Path) -> None:
     """Hard links the image into place where it can, since the start-up cache alone is 150 MB."""
-    needs = _image_needs(image)
+    needs = image_needs(image)
     with tempfile.TemporaryDirectory(dir=out.resolve().parent) as tmp:
         root = Path(tmp) / "root"
         root.mkdir(mode=0o755)

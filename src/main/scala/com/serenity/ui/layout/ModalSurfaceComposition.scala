@@ -43,7 +43,7 @@ object ModalSurfaceComposition:
       frameRect,
       SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells,
+      TextMeasure.of(state),
       listRowShapeIn(state),
       state.runtime.capabilities.isCellGrid
     )
@@ -55,7 +55,7 @@ object ModalSurfaceComposition:
       SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
       width,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells,
+      TextMeasure.of(state),
       listRowShapeIn(state),
       state.runtime.capabilities.isCellGrid
     )
@@ -237,27 +237,26 @@ object ModalSurfaceComposition:
     * leading "..." segment instead. The segments nearest the file -- not an OS-specific temp-directory prefix, which
     * can run far longer on macOS (`/var/folders/.../T/`) than on Linux (`/tmp/`) -- are what tells a user where the
     * file actually lives, so dropping the tail (as plain left-to-right truncation does) hides exactly the part that
-    * matters. Width is measured the same way [[OverlaySegmentRowRenderer.renderInlineSegments]] spends it: on cells,
-    * each segment's text plus one gap cell after it (none after the last); in pixels, each segment's measured width
-    * plus one measured space. So this never overshoots what actually fits.
+    * matters. In pixels each segment is measured on its own, as it is drawn, and in bold while the field is in use.
     */
   private def visiblePathSegments(
     label: OverlaySegment,
     segments: List[OverlaySegment],
     maxWidth: Int,
+    inUse: Boolean,
     measure: TextMeasure
   ): List[OverlaySegment] =
     def fits(segs: List[OverlaySegment]): Boolean =
       measure match
-        case TextMeasure.Cells => segs.map(_.text.length).sum + math.max(0, segs.size - 1) <= maxWidth
+        case TextMeasure.Cells => OverlaySegment.spelled(segs).length <= maxWidth
         case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
-          val textPx = segs.map(segment => advances.advanceOf(segment.text, font).toDouble).sum
-          val gapsPx = math.max(0, segs.size - 1) * advances.advanceOf(" ", font).toDouble
-          textPx + gapsPx <= maxWidth * cellPx - 2 * insetPx
+          val drawnIn = if inUse then font.copy(bold = true) else font
+          segs.map(segment => advances.advanceOf(segment.text, drawnIn).toDouble).sum <=
+            maxWidth * cellPx - 2 * insetPx
 
     if fits(label :: segments) then label :: segments
     else
-      val ellipsis = OverlaySegment("...")
+      val ellipsis = OverlaySegment("...", joined = true)
       @annotation.tailrec
       def keepTailThatFits(remaining: List[OverlaySegment], kept: List[OverlaySegment]): List[OverlaySegment] =
         remaining match
@@ -291,18 +290,13 @@ object ModalSurfaceComposition:
         workflow.filename,
         SurfaceFocusId("filename"),
         rowRect(bounds, 1, rowHeight),
-        selected = workflow.activeField == FileWorkflowField.Filename,
-        cursorAtEnd = false,
-        segments = List(
-          OverlaySegment("Filename"),
-          OverlaySegment(workflow.filename, selected = workflow.activeField == FileWorkflowField.Filename)
-        ),
-        layout = SurfacePaintLayout.Split
+        selected = workflow.activeField == FileWorkflowField.Filename
       )
     )
+    val pathInUse        = workflow.activeField == FileWorkflowField.Path
     val pathLabelSegment = OverlaySegment("Path ")
     val pathSegments =
-      if workflow.path.isEmpty then List(OverlaySegment(""))
+      if workflow.path.isEmpty then List(OverlaySegment("", joined = true))
       else
         workflow.path
           .split("(?<=[/\\\\])", -1)
@@ -312,8 +306,9 @@ object ModalSurfaceComposition:
             val missing = workflow.missingPathSegments.exists(segment.contains)
             OverlaySegment(
               segment,
-              selected = workflow.activeField == FileWorkflowField.Path && !missing,
-              tone = if missing then OverlayTone.Error else OverlayTone.Normal
+              selected = pathInUse && !missing,
+              tone = if missing then OverlayTone.Error else OverlayTone.Normal,
+              joined = true
             )
           }
     val path = inputBox(
@@ -321,10 +316,8 @@ object ModalSurfaceComposition:
       workflow.path,
       SurfaceFocusId("path"),
       rowRect(bounds, pathRowIndex, rowHeight),
-      selected = workflow.activeField == FileWorkflowField.Path,
-      cursorAtEnd = false,
-      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt, measure),
-      layout = SurfacePaintLayout.Inline
+      selected = pathInUse,
+      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt, pathInUse, measure)
     )
     val formatLabel = workflow.detectedFileType.displayName
     val formatNotes =
@@ -343,9 +336,7 @@ object ModalSurfaceComposition:
             SurfaceFocusId("format"),
             rowRect(bounds, 3, rowHeight),
             selected = formatSelected,
-            cursorAtEnd = false,
-            segments = List(OverlaySegment("Format"), OverlaySegment(formatValue, selected = formatSelected)),
-            layout = SurfacePaintLayout.Split
+            typed = false
           )
         )
       case _: OpenFileWorkflowState | _: OpenFolderFileWorkflowState => Nil
@@ -472,9 +463,8 @@ object ModalSurfaceComposition:
     focusId: SurfaceFocusId,
     rect: LogicalPixelRect,
     selected: Boolean = true,
-    cursorAtEnd: Boolean = true,
+    typed: Boolean = true,
     segments: List[OverlaySegment] = Nil,
-    layout: SurfacePaintLayout = SurfacePaintLayout.Plain,
     caret: Option[Int] = None
   ): SurfacePaintBox =
     SurfacePaintBox(
@@ -484,9 +474,9 @@ object ModalSurfaceComposition:
       focusId = Some(focusId),
       semanticLabel = Some(label),
       selected = selected,
-      cursorOffset = Option.when(selected && cursorAtEnd)(label.length + 1 + caret.getOrElse(value.length)),
+      cursorOffset = Option.when(selected && typed)(label.length + 1 + caret.getOrElse(value.length)),
       segments = if segments.nonEmpty then segments else List(OverlaySegment(label), OverlaySegment(value)),
-      layout = if segments.nonEmpty then layout else SurfacePaintLayout.Split
+      layout = SurfacePaintLayout.Inline
     )
 
   private[layout] def actionBox(

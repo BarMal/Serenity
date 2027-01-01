@@ -66,7 +66,7 @@ class OccurrenceHotkeySpec extends AnyFlatSpec with Matchers:
   it should "show each command's key beside it" in {
     val shown = CommandKeyBindings.displayed(HotkeyConfig.forOs("Linux"))
 
-    shown.get("select-next-occurrence") shouldBe Some("ctrl+d")
-    shown.get("select-all-occurrences") shouldBe Some("ctrl+shift+l")
-    shown.get("skip-occurrence") shouldBe Some("ctrl+alt+k")
+    shown.get("select-next-occurrence") shouldBe Some("Ctrl+D")
+    shown.get("select-all-occurrences") shouldBe Some("Ctrl+Shift+L")
+    shown.get("skip-occurrence") shouldBe Some("Ctrl+Alt+K")
   }

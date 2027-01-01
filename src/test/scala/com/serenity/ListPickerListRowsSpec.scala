@@ -119,8 +119,8 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
     def goToLine(term: String): Option[ListChoice] =
       CommandPicker.choices(runner, registry, term).find(_.label == "Go to Line")
 
-    goToLine("go to line").flatMap(_.hint) shouldBe Some("Edit  ctrl+g")
-    goToLine("").flatMap(_.hint) shouldBe Some("ctrl+g")
+    goToLine("go to line").flatMap(_.hint) shouldBe Some("Edit  Ctrl+G")
+    goToLine("").flatMap(_.hint) shouldBe Some("Ctrl+G")
   }
 
   "A two-line command picker" should "grow its frame to fit its eight choices" in {
