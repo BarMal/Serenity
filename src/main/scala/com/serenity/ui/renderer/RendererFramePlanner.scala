@@ -37,6 +37,12 @@ object RendererFramePlanner:
   private val FloatingPanelsLayerId = LayerId("floating-panels")
   private val ModalLayerId          = LayerId("modal")
 
+  /** Draws the frame of `state`, over what `surface` keeps of the last one where `damage` allows.
+    *
+    * `lifted` names floating panels to leave out because something else shows them, as an animation does: the page is
+    * drawn as if they were not there, and [[RendererFloatingPanels.renderLifted]] paints one by itself. The frame that
+    * starts or stops leaving a panel out must name it in `damage`.
+    */
   def renderFrame(
     state: AppState,
     cursorVisible: Boolean,
@@ -51,7 +57,8 @@ object RendererFramePlanner:
     cursorColor: Option[RenderColor],
     output: Option[FrameOutput],
     damage: Damage,
-    caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create()
+    caches: com.serenity.state.manager.RenderCaches = com.serenity.state.manager.RenderCaches.create(),
+    lifted: Set[SurfaceId] = Set.empty
   ): Option[EditorPaneRenderPlan] =
     surface.hideCursor()
 
@@ -86,7 +93,8 @@ object RendererFramePlanner:
             uiFont,
             cellMetrics,
             uiMetrics,
-            caches = caches
+            caches = caches,
+            lifted = lifted
           )
         val panels = FramePanels.of(state, floatContext, scene)
         RendererFloatingPanels.renderFloatingPanels(state, floatContext, panels)
@@ -128,7 +136,8 @@ object RendererFramePlanner:
           cellMetrics,
           uiMetrics,
           caches,
-          Some(viewportSize)
+          Some(viewportSize),
+          lifted
         )
         // The prepared scene is reused while the layout is, which says nothing of the annotations drawn on it.
         val editorRenderPlan = prepared.renderPlan.copy(

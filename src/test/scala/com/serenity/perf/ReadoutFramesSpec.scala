@@ -2,7 +2,7 @@ package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
 import com.serenity.SkiaFrames
-import com.serenity.perf.LaptopFrameBenchmarks.{AlternatingTransition, MaxScrollRowsDrawn, MaxTypingRowsDrawn}
+import com.serenity.perf.LaptopFrameBenchmarks.{MaxScrollRowsDrawn, MaxTypingRowsDrawn}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, CursorReadout, Damage}
