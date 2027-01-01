@@ -162,6 +162,7 @@ object CommandRunnerSurfaceComposition:
     }
 
     val searchTerm = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
+    val noMatches  = CommandPaletteContentResolver.settingsNoMatchesRow(items, searchTerm).map(_ -> None)
     val header = CommandPaletteContentResolver.breadcrumbHeader(
       runner.settingsSurfaceBreadcrumbLabels,
       Option.when(searchTerm.nonEmpty)(searchTerm)
@@ -177,7 +178,7 @@ object CommandRunnerSurfaceComposition:
 
     assemble(
       content,
-      entries,
+      entries ++ noMatches,
       Some(header),
       footer.map(OverlayRow(_)),
       keyHint.map(OverlayRow(_)),

@@ -258,6 +258,7 @@ private[layout] object CommandPaletteContentResolver:
         if selected then row :: groupPreview else List(row)
     }
     val searchTerm     = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
+    val noMatchesRow   = settingsNoMatchesRow(items, searchTerm)
     val selectedAction = settingsSurfaceSelectedAction(runner, items.lift(selectedIndex))
     // Same footer/keyHintRow split as the palette above: with the persistent row on, `footer` is status-message-only
     // and the always-current key hint moves to `keyHintRow` (issue #931, Stage 3).
@@ -275,7 +276,7 @@ private[layout] object CommandPaletteContentResolver:
       title = Some("Settings"),
       header =
         Some(breadcrumbHeader(runner.settingsSurfaceBreadcrumbLabels, Option.when(searchTerm.nonEmpty)(searchTerm))),
-      rows = rows,
+      rows = rows ++ noMatchesRow,
       footer = footer,
       keyHintRow = Option.when(showKeyHints)(OverlayRow(settingsSurfaceKeyHintText(runner)))
     )
@@ -300,7 +301,26 @@ private[layout] object CommandPaletteContentResolver:
       case Some(_: SettingsPage.Editing) =>
         KeyHintVocabulary.editing
       case _ =>
-        KeyHintVocabulary.browse("open", "back", changesOptions = true)
+        KeyHintVocabulary.browse("open", "back", changesOptions = runner.settingsSurfaceItems.exists(changesInPlace))
+
+  /** What a Settings search that found nothing shows in place of its list, muted as the palette's notice is. */
+  private[layout] def settingsNoMatchesRow(items: List[CommandSurfaceItem], searchTerm: String): Option[OverlayRow] =
+    Option.when(items.isEmpty && searchTerm.nonEmpty)(
+      OverlayRow(
+        "No matching settings",
+        segments = List(OverlaySegment("No matching settings", tone = OverlayTone.Muted))
+      )
+    )
+
+  /** Whether Left/Right change `item` where it stands: an option's value, or a number's by a step. */
+  private def changesInPlace(item: CommandSurfaceItem): Boolean =
+    item match
+      case _: CommandSurfaceItem.OptionItem => true
+      case input: CommandSurfaceItem.InputItem =>
+        input.kind match
+          case CommandSurfaceItem.InputKind.Numeric(_) => true
+          case _                                       => false
+      case _ => false
 
   /** Renders `SettingsSurfaceState.previewRows`' capped child labels as indented, de-emphasized rows, with a trailing
     * "+N more" row when there are more children than fit. `leadingPadding` indents the row at render time
