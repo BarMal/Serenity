@@ -14,7 +14,7 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.InputRouter
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.translators.TextEntryTranslator
-import com.serenity.testkit.DisplayExclusive
+import com.serenity.testkit.{DisplayExclusive, HangBound}
 import com.serenity.ui.host.InputSettings
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.terminal.{SwingWindow, SwingWindowHost}
@@ -69,7 +69,7 @@ class RendererTrialLaunchSpec extends AnyFlatSpec with Matchers:
       for
         router <- InputRouter.create[IO, Event](new TextEntryTranslator)
         metrics = () => CellMetrics(8, 16, 13)
-        _    <- host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None))
+        _    <- host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None))
         quit <- Deferred[IO, Unit]
         _ <- RendererTrialLaunch.firstFrame(
           options("--renderer-trial=skia-raster", "--safe-mode"),
@@ -79,7 +79,9 @@ class RendererTrialLaunchSpec extends AnyFlatSpec with Matchers:
           out,
           plan = tiny,
           stepTimeout = 150.millis,
-          warmUp = 10.millis
+          warmUp = 10.millis,
+          // The production budget, kept in time the JVM was running: a 3.7 s stall once failed this (#3378).
+          prepareWithin = HangBound.policy()
         )
         _    <- quit.get.timeout(60.seconds)
         done <- quit.tryGet
