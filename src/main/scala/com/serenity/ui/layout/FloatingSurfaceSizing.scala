@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.AppConfigOps.*
 import com.serenity.config.InterfaceDensityMetrics
 import com.serenity.state.models.*
 
@@ -96,11 +95,7 @@ private[layout] object FloatingSurfaceSizing:
           itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.ContextMenu(menu) =>
-        ContextMenuSurfaceComposition.frameHeight(
-          menu,
-          itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
-        )
+        ContextMenuSurfaceComposition.frameHeightFor(menu, state)
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)
       case SurfaceContent.ModalWorkflow(modal) =>

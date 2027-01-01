@@ -79,8 +79,9 @@ object ModalSurfaceComposition:
     val wrap       = ModalWrap.ofFrame(width, measure)
     modal match
       case Modal.TextPrompt(_) => 3
-      case find: Modal.Find =>
-        (if find.results.isEmpty then 5 else 6) + (findErrorLines(find, wrap).size - 1).max(0)
+      // No row is reserved for results: one visible row would only repeat the footer, and the panel would grow as the
+      // query settles.
+      case find: Modal.Find         => 5 + (findErrorLines(find, wrap).size - 1).max(0)
       case Modal.ListPicker(picker) => ListPickerComposition.frameHeight(picker, wrap, listRowShape, cellGrid)
       case Modal.PanelArrangement(arrangement) =>
         PanelArrangementComposition.frameHeight(arrangement, modalBindings, wrap)
@@ -135,7 +136,10 @@ object ModalSurfaceComposition:
     val resultSet  = FindResultSet.normalized(query.text, find.results, find.currentIndex, find.capped)
     val headerBox  = textBox(findHeader(find.options, modalBindings), rowRect(bounds, 0))
     val queryBox   = inputBox("Find", query.text, SurfaceFocusId("find"), rowRect(bounds, 1), caret = Some(query.caret))
-    val resultBoxes = resultSet.visibleResults(math.max(0, content.height - 2 - footerRows)).zipWithIndex.map {
+    // A list of one visible row would only repeat the footer.
+    val resultRows = math.max(0, content.height - 2 - footerRows)
+    val listed     = if math.min(resultRows, resultSet.results.size) > 1 then resultSet else FindResultSet.empty
+    val resultBoxes = listed.visibleResults(resultRows).zipWithIndex.map {
       case ((result, index), offset) =>
         textBox(
           s"${index + 1}. ${result.line + 1}:${result.column + 1}",
@@ -153,7 +157,8 @@ object ModalSurfaceComposition:
       else if resultSet.query.nonEmpty then
         List(
           textBox(
-            if resultSet.results.isEmpty then "0 matches" else resultSet.selectionSummary,
+            if resultSet.results.nonEmpty then resultSet.selectionSummary
+            else find.preview.fold("No matches")(shown => s"Counting… · ${shown.line + 1}:${shown.column + 1}"),
             rowRect(bounds, content.height - 1)
           )
         )

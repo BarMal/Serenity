@@ -114,6 +114,12 @@ given Encoder[DefaultDocumentMode] = configKeyEncoder(_.configKey)
 
 given Decoder[DefaultDocumentMode] = configKeyDecoder("DefaultDocumentMode", DefaultDocumentMode.values, _.configKey)
 
+given Encoder[WordsTodayCount] = configKeyEncoder(_.configKey)
+given Decoder[WordsTodayCount] = configKeyDecoder("WordsTodayCount", WordsTodayCount.values, _.configKey)
+
+given Encoder[DayStartMode] = configKeyEncoder(_.configKey)
+given Decoder[DayStartMode] = configKeyDecoder("DayStartMode", DayStartMode.values, _.configKey)
+
 given Encoder[RenderFpsTarget] = Encoder.encodeString.contramap(_.configKey)
 
 given Decoder[RenderFpsTarget] =

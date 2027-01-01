@@ -70,7 +70,14 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     val modalSurface = updatedState.modalSurface
 
     modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of(""), Vector.empty, 0))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of(""),
+          Vector.empty,
+          0,
+          origin = Some(FindOrigin(CursorPosition(0, 1), initialState.persisted.buffers(bufferId).viewport))
+        )
+      )
     )
     modalSurface.map(_.presentation) shouldBe Some(
       SurfacePresentation.Floating(Some(CursorPosition(0, 1)), SurfacePlacement.BelowCursor)
@@ -103,7 +110,14 @@ class EditorFindNextSpec extends AnyFlatSpec with Matchers:
     val modalSurface = updatedState.modalSurface
 
     modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of("alpha"), Vector(FindResult(0, 0), FindResult(2, 0)), 1))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of("alpha"),
+          Vector(FindResult(0, 0), FindResult(2, 0)),
+          1,
+          origin = Some(FindOrigin(CursorPosition(2, 0), initialState.persisted.buffers(bufferId).viewport))
+        )
+      )
     )
     modalSurface.map(_.presentation) shouldBe Some(
       SurfacePresentation.Floating(Some(CursorPosition(2, 0)), SurfacePlacement.BelowCursor)

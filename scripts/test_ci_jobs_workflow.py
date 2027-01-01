@@ -97,6 +97,19 @@ class JobLayoutTests(unittest.TestCase):
         boundary = next(i for i, step in enumerate(steps) if "realBoundaryTest" in step)
         self.assertGreater(boundary, upload)
 
+    def test_the_test_job_records_the_machine_paging_before_the_suite_starts(self) -> None:
+        steps = _steps(_job("test"))
+        sampler = next(i for i, step in enumerate(steps) if "sample-linux-memory.sh" in step)
+        suite = next(i for i, step in enumerate(steps) if "sbt -v test" in step)
+        self.assertLess(sampler, suite)
+        line = next(l for l in steps[sampler].splitlines() if "sample-linux-memory.sh" in l)
+        self.assertIn("nohup bash .github/scripts/sample-linux-memory.sh loop jvm-diag 5", line)
+        # In the background, so the sampler can neither hold the step open nor fail it.
+        self.assertTrue(line.rstrip().endswith("&"))
+
+    def test_the_linux_sampler_tests_run_with_the_other_script_tests(self) -> None:
+        self.assertIn("scripts.test_sample_linux_memory", _CI)
+
 
 if __name__ == "__main__":
     unittest.main()

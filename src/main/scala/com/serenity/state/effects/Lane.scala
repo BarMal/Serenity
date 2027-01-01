@@ -31,6 +31,9 @@ enum LaneKey:
   /** The cursor readout's rest (#3225): a newer caret move restarts it. */
   case Readout
 
+  /** Today's count of words written (#3225): a newer edit restarts the wait for a pause in typing. */
+  case WordsToday
+
   /** The "Go to File" finder's walk of the project: reopening the finder supersedes a walk still running. */
   case ProjectFiles
 
@@ -55,6 +58,9 @@ enum LaneKey:
   /** The wait before notices due at `deadlineNanos` are swept away: a lane per deadline, so each runs out on its own.
     */
   case NoticeExpiry(deadlineNanos: Long)
+
+  /** All of a find query's matches, once typing pauses; `Search` previews its nearest one between keys. */
+  case SearchSettled
 
   case Search, Analysis, Theme, Config, Presets, Keybindings, Session, Project, Dialog, Timer, RenameEdit
 

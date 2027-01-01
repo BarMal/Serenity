@@ -15,7 +15,6 @@ import com.serenity.ui.renderer.{
   PixelDrawing,
   PixelShift,
   RenderSurface,
-  RendererHighlights,
   ScreenIdentity,
   StyledFontCache,
   SurfaceActivity,
@@ -60,9 +59,8 @@ final class SkiaRenderSurface(
     contentOwner: Option[AnyRef] = None
 ) extends RenderSurface
     with TextDrawing
-    with PixelDrawing
+    with SkiaPixelFills
     with Effects
-    with SkiaExcludedPixels
     with SkiaInkReach
     with PixelCopying:
   import SkiaRenderSurface.*
@@ -114,7 +112,7 @@ final class SkiaRenderSurface(
   protected val painted     = PaintedPixels(caches.touchedPixels)
   private val underlineRef  = AtomicBoolean(false)
   private val shadowRef     = AtomicBoolean(false)
-  private val fontSpacing   = AtomicBoolean(false)
+  private val gridText      = GridTextScope(metrics.ascent)
   private val userClipDepth = AtomicInteger(0)
   private val pixelMover =
     SkiaPixelMover(canvas, retainedSurface, changes, phases, deviceScaleX, deviceScaleY, userClipDepth)
@@ -133,27 +131,29 @@ final class SkiaRenderSurface(
   private def background: RenderColor = RenderColor.fromArgb(bgRef.get())
 
   /** `argb` with this frame's translucency (see [[setAlpha]]) applied to its own alpha. */
-  private def blended(argb: Int): Int =
+  protected def blended(argb: Int): Int =
     val scale = alphaRef.get()
     if scale == OpaqueAlpha then argb else (((argb >>> 24) * scale / OpaqueAlpha) << 24) | (argb & 0x00ffffff)
 
   private def argbOf(color: RenderColor): Int = blended(color.argb)
 
-  private def filled(color: RenderColor): Paint =
+  protected def filled(color: RenderColor): Paint =
     fill.setBlendMode(BlendMode.SRC_OVER)
     fill.setColor(blended(color.argb))
     fill
 
-  private def paintRect(area: Rect, paint: Paint): Unit =
+  protected def paintRect(area: Rect, paint: Paint): Unit =
     val grow = if paint.getMode == PaintMode.STROKE then 2.0 * paint.getStrokeWidth + 1.0 else 0.0
     recordPaint(area.getLeft, area.getTop, area.getWidth, area.getHeight, grow)
     awayFromKept(area.getLeft, area.getTop, area.getRight, area.getBottom)(canvas.drawRect(area, paint): Unit)
 
   /** Counts a draw of this box and tells the frame's record where it is, `growPx` wider on every side. */
-  private def recordPaint(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
+  protected def recordPaint(xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, growPx: Double = 0.0): Unit =
     countRaster(widthPx, heightPx)
     recordChange(xPx, yPx, widthPx, heightPx, growPx)
     inked(yPx - growPx, yPx + heightPx + growPx)
+
+  protected def squiggleTiles: SkiaSquiggleTiles = caches.squiggles
 
   private def countRaster(widthPx: Double, heightPx: Double): Unit =
     activity.rasterised(math.round(widthPx.max(0.0) * deviceScaleX * heightPx.max(0.0) * deviceScaleY))
@@ -249,10 +249,9 @@ final class SkiaRenderSurface(
     try draw
     finally currentFontRef.set(surfaceFont)
 
-  override def withFontSpacing(draw: => Unit): Unit =
-    val before = fontSpacing.getAndSet(true)
-    try draw
-    finally fontSpacing.set(before)
+  override def withFontSpacing(draw: => Unit): Unit = gridText.spacedByFont(draw)
+
+  override def withBaseline(ascentPx: Int)(draw: => Unit): Unit = gridText.withAscent(ascentPx)(draw)
 
   override def shapesStretchesOf(text: String): Boolean =
     SkiaShapedTextCache.worthShaping(baseFontRef.get(), text)
@@ -353,13 +352,13 @@ final class SkiaRenderSurface(
       painted.touched(px, py, width, metrics.lineHeight)
       recordText(px.toDouble, py.toDouble, width.toDouble, metrics.lineHeight)
       awayFromKept(px.toFloat, py.toFloat, (px + width).toFloat, (py + metrics.lineHeight).toFloat):
-        if fontSpacing.get() || CellRuns.isNarrow(s) then
-          drawText(s, 0, s.length, px.toFloat, (py + metrics.ascent).toFloat)
+        if gridText.isSpacedByFont || CellRuns.isNarrow(s) then
+          drawText(s, 0, s.length, px.toFloat, (py + gridText.ascent).toFloat)
         else
           CellRuns.pieces(s).foreach { (cell, piece) =>
-            drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + metrics.ascent).toFloat)
+            drawText(piece, 0, piece.length, (px + cell * metrics.charWidth).toFloat, (py + gridText.ascent).toFloat)
           }
-      drawRules(px, width, py + metrics.ascent)
+      drawRules(px, width, py + gridText.ascent)
 
   def fillRect(x: Int, y: Int, width: Int, height: Int, char: Char): Unit =
     val px = metrics.toPixelX(x)
@@ -429,17 +428,25 @@ final class SkiaRenderSurface(
     alphaRef.set(math.round(clamped * OpaqueAlpha))
 
   override def strokeRect(x: Int, y: Int, width: Int, height: Int, color: RenderColor, strokeWidth: Float): Unit =
-    val px    = metrics.toPixelX(x)
-    val py    = metrics.toPixelY(y)
-    val pw    = width * metrics.charWidth
-    val ph    = height * metrics.lineHeight
+    strokePixelRect(
+      PixelRect(metrics.toPixelX(x), metrics.toPixelY(y), width * metrics.charWidth, height * metrics.lineHeight),
+      color,
+      strokeWidth
+    )
+
+  def strokePixelRect(area: PixelRect, color: RenderColor, strokeWidth: Float): Unit =
     val inset = math.ceil(strokeWidth / 2).toInt
-    painted.touched(px, py, pw, ph)
+    painted.touched(area.xPx, area.yPx, area.widthPx, area.heightPx)
     stroke.setBlendMode(BlendMode.SRC_OVER)
     stroke.setColor(argbOf(color))
     stroke.setStrokeWidth(strokeWidth)
     paintRect(
-      rect((px + inset).toFloat, (py + inset).toFloat, (pw - 2 * inset).toFloat, (ph - 2 * inset).toFloat),
+      rect(
+        (area.xPx + inset).toFloat,
+        (area.yPx + inset).toFloat,
+        (area.widthPx - 2 * inset).toFloat,
+        (area.heightPx - 2 * inset).toFloat
+      ),
       stroke
     )
 
@@ -456,52 +463,6 @@ final class SkiaRenderSurface(
     finally
       userClipDepth.decrementAndGet()
       restoreTo(saved)
-
-  override def fillPixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor): Unit =
-    painted.touched(xPx, yPx, widthPx.max(1), heightPx.max(1))
-    paintRect(
-      rect(xPx.toFloat, yPx.toFloat, widthPx.max(1).toFloat, heightPx.max(1).toFloat),
-      filled(color)
-    )
-
-  /** One path of all the rects and one draw into Skia, not a native call each. The frame's record still gets each. */
-  override def fillPixelRects(rects: IArray[Int], color: RenderColor): Unit =
-    if rects.length >= 4 then drawRecorded(rects)((_, _) => RectPath.fill(canvas, rects, filled(color)))
-
-  /** One image draw from the squiggle's painted strip, not a path of its segments (#2489), recorded as the box they
-    * span.
-    */
-  override def fillSquiggle(
-    startXPx: Int,
-    widthPx: Int,
-    topPx: Int,
-    amplitude: Int,
-    clipBottomPx: Int,
-    color: RenderColor
-  ): Unit =
-    // Booked as the one box its segments span, worked out without making them, not a record per segment: the records
-    // were change-recorder entries nothing merges, as many as the squiggle is wide and tall, so a face with more
-    // descent cost a typing frame of misspelled prose four times as many (#2884). Recording more than was painted is
-    // the safe direction.
-    RendererHighlights.squiggleBounds(startXPx, widthPx, topPx, amplitude, clipBottomPx).foreach { box =>
-      painted.touched(box.xPx, box.yPx, box.widthPx, box.heightPx)
-      recordPaint(box.xPx.toDouble, box.yPx.toDouble, box.widthPx.toDouble, box.heightPx.toDouble)
-      awayFromKeptInside(box)(
-        caches.squiggles.draw(canvas, amplitude, blended(color.argb), startXPx, topPx, box.rightPx, box.bottomPx)
-      )
-    }
-
-  /** Records `rects` as painted, one-pixel minimum, then runs `draw` with their right and bottom, off kept pixels. */
-  private def drawRecorded(rects: IArray[Int])(draw: (Int, Int) => Unit): Unit =
-    val (left, top, right, bottom) =
-      (0 until rects.length by 4).foldLeft((Int.MaxValue, Int.MaxValue, Int.MinValue, Int.MinValue)) {
-        case ((l, t, r, b), i) =>
-          val (x, y, w, h) = (rects(i), rects(i + 1), rects(i + 2).max(1), rects(i + 3).max(1))
-          painted.touched(x, y, w, h)
-          recordPaint(x.toDouble, y.toDouble, w.toDouble, h.toDouble)
-          (l.min(x), t.min(y), r.max(x + w), b.max(y + h))
-      }
-    awayFromKept(left.toFloat, top.toFloat, right.toFloat, bottom.toFloat)(draw(right, bottom))
 
   override def copyPixels(from: PixelRect, dyPx: Int): Unit =
     painted.forgetClear()

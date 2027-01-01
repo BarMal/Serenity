@@ -318,6 +318,7 @@ final class SkiaShapedTextCache(
   private val previous   = new java.util.concurrent.atomic.AtomicReference(new Stretches())
   private val shapedN    = new java.util.concurrent.atomic.AtomicLong(0)
   private val lineN      = new java.util.concurrent.atomic.AtomicLong(0)
+  private val graphemeN  = new java.util.concurrent.atomic.AtomicLong(0)
   private val promotedN  = new java.util.concurrent.atomic.LongAdder()
   private val lookupN    = new java.util.concurrent.atomic.LongAdder()
   private val evictedN   = new java.util.concurrent.atomic.LongAdder()
@@ -336,6 +337,9 @@ final class SkiaShapedTextCache(
 
   /** How many of those went through Skiko's `TextLine`, the slow path. */
   private[skia] def lineShapings: Long = lineN.get()
+
+  /** Stretches shaped grapheme by grapheme ([[shapeByGrapheme]]), which segments the text first. */
+  private[skia] def graphemeShapings: Long = graphemeN.get()
 
   private def timed[A](record: Long => Unit)(work: => A): A =
     val started = System.nanoTime()
@@ -392,7 +396,7 @@ final class SkiaShapedTextCache(
         )
 
   /** Text of plain characters and a few simple symbols, shaped with the font runs `TextLine` would choose; `None` when
-    * it is not such text, a character has no font, or the shaper does not give one glyph a character.
+    * it is not such text or a character has no font.
     */
   private def shapeWithRuns(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     Option.when(FallbackRuns.eligible(text))(text).flatMap { _ =>
@@ -409,7 +413,18 @@ final class SkiaShapedTextCache(
           Float.MaxValue,
           collector
         )
-        RunsStretch.of(runs, collector)
+        val stretch: Option[SkiaShapedStretch] = RunsStretch.of(runs, collector)
+        // A ligature gives two characters one glyph, which `RunsStretch` does not model. A row of Latin text and general
+        // punctuation (curly quotes, dashes, the ellipsis) is laid out from the same shaping by cluster instead, each
+        // character a grapheme of its own, rather than segmented and shaped again (#3397). Other scripts keep the
+        // grapheme route, which shapes them in their own script runs; CR LF is one grapheme, so it keeps it too.
+        stretch.orElse(
+          Option
+            .when(SkiaShapedTextCache.latinWithPunctuation(text))(
+              runs.zip(ends).map((run, end) => (end, run._2))
+            )
+            .flatMap(fonts => ClusterStretch.of(text, collector.frozen, fonts, Array.range(0, text.length + 1)))
+        )
       }
     }
 
@@ -418,6 +433,7 @@ final class SkiaShapedTextCache(
     */
   private def shapeByGrapheme(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     GraphemeRuns.of(text, font.font, fallbacks).flatMap { runs =>
+      val _         = graphemeN.incrementAndGet()
       val collector = new GlyphCollector()
       shaper.shape(
         text,
@@ -500,6 +516,21 @@ object SkiaShapedTextCache:
     * by Skiko's `TextLine`.
     */
   private[ui] def shapedByLatinRuns(text: String): Boolean = text.forall(_ < FirstCharNeedingScriptRuns)
+
+  /** Whether `text` is Latin text and general punctuation (curly quotes, dashes, the ellipsis) without a tab or CR,
+    * which the font runs shape as one Latin run and lay out by glyph or by cluster from that one shaping (#3397).
+    */
+  private[skia] def latinWithPunctuation(text: String): Boolean =
+    text.indexOf('\t') < 0 && text.indexOf('\r') < 0 &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || (c >= '\u2000' && c <= '\u206f'))
+
+  /** Whether `text` is drawn from one Latin run in `font`, the way Latin text is shaped: it is
+    * [[latinWithPunctuation]], the font runs would give it, and `font` has a glyph for each of its punctuation marks,
+    * so they give it one run.
+    */
+  private[skia] def drawnAsOneLatinRun(text: String, font: Font): Boolean =
+    latinWithPunctuation(text) && FallbackRuns.eligible(text) &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || font.getTypeface.getUTF32Glyph(c.toInt) != 0)
 
   final private case class Key(text: String, font: ShapingFont)
 
