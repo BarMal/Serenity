@@ -181,15 +181,25 @@ final class SkiaGlPresenter private (
           made.offscreen.draw(canvas, 0, 0, copy)
     finally copy.close()
 
-  /** The device pixels the thumbs and carets shown now can reach; a styled caret's edges are smoothed over one more. */
+  /** The device pixels the thumbs, the moving panel and the carets shown now can reach; a styled caret's edges, and the
+    * panel's smoothly scaled picture, reach one more.
+    */
   private def overlayAreas(scale: Double): List[DeviceArea] =
-    thumbs.get().map(_.deviceRect(scale, scale)) ++ carets.get().map { caret =>
-      val left   = math.floor(caret.rect.xPx * scale).toInt - 1
-      val top    = math.floor(caret.rect.yPx * scale).toInt - 1
-      val right  = math.ceil(caret.rect.rightPx * scale).toInt + 1
-      val bottom = math.ceil(caret.rect.bottomPx * scale).toInt + 1
-      DeviceArea(left, top, right - left, bottom - top)
-    }
+    thumbs.get().map(_.deviceRect(scale, scale)) ++ panel.get.map(moving => reach(moving.area)) ++
+      carets.get().map { caret =>
+        val left   = math.floor(caret.rect.xPx * scale).toInt - 1
+        val top    = math.floor(caret.rect.yPx * scale).toInt - 1
+        val right  = math.ceil(caret.rect.rightPx * scale).toInt + 1
+        val bottom = math.ceil(caret.rect.bottomPx * scale).toInt + 1
+        DeviceArea(left, top, right - left, bottom - top)
+      }
+
+  private def reach(area: Rect): DeviceArea =
+    val left   = math.floor(area.getLeft).toInt - 1
+    val top    = math.floor(area.getTop).toInt - 1
+    val right  = math.ceil(area.getRight).toInt + 1
+    val bottom = math.ceil(area.getBottom).toInt + 1
+    DeviceArea(left, top, right - left, bottom - top)
 
   private def drawPanel(canvas: Canvas, moving: MovingPanel): Unit =
     val picture = moving.picture

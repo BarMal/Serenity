@@ -8,6 +8,7 @@ import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlWindow, WindowBuffers}
+import org.jetbrains.skia.{Image, Rect, Surface}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -123,6 +124,24 @@ class SkiaGlPartialPresentNativeSpec extends AnyFlatSpec with Matchers with Show
         window.settle()
       }
     }
+
+  it should "take a moving panel off where it was, and put it where it is" taggedAs SdlNativeTest in {
+    val picture: Image =
+      val painted = Surface.Companion.makeRasterN32Premul(40, 30)
+      painted.getCanvas.clear(0xff00ff00.toInt)
+      val snapshot = painted.makeImageSnapshot()
+      painted.close()
+      snapshot
+    try
+      shows { (window, settings) =>
+        frame(window, settings)(background(grey))
+        List(Some(10f), Some(30f), Some(80f), None, Some(20f), None).foreach { left =>
+          window.presenter.showPanel(left.map(x => MovingPanel(picture, Rect.Companion.makeXYWH(x, 20f, 40f, 30f), 1f)))
+          window.settle()
+        }
+      }
+    finally picture.close()
+  }
 
   it should "show frames that were drawn between two presents, and a present that drew none" taggedAs SdlNativeTest in
     shows { (window, settings) =>
