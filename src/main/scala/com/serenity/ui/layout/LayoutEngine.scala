@@ -291,9 +291,7 @@ object LayoutEngine:
     * a column's text wraps in `columnWidthCells - perColumnGutterWidth`.
     */
   def perColumnGutterWidth(state: AppState): Int =
-    val surfaceConfig    = state.persisted.config.surfaceConfig
-    val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
-    if state.chrome.lineNumbers && columnModeActive then lineNumberCounterWidth(state) else 0
+    if state.chrome.lineNumbers && ColumnMode.isOn(state.persisted.config) then lineNumberCounterWidth(state) else 0
 
   def calculateViewportForCursor(
     cursor: CursorPosition,
@@ -467,7 +465,7 @@ object LayoutEngine:
                   buffer,
                   contentRect,
                   surfaceConfig.wordWrapEnabled,
-                  columnModeEnabled = surfaceConfig.columnModeEnabled,
+                  columnModeEnabled = ColumnMode.shows(state, buffer),
                   surfaceConfig,
                   ProseColumn.wrapCells(state)
                 )

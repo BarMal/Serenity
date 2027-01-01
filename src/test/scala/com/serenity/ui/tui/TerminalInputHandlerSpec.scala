@@ -3,6 +3,7 @@ package com.serenity.ui.tui
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.*
 
@@ -565,6 +566,26 @@ class TerminalInputHandlerSpec extends AnyFlatSpec with Matchers:
 
     program.unsafeRunTimed(StreamTimeout).getOrElse(fail("timed out"))
     out.toString(StandardCharsets.UTF_8) shouldBe "\u001b[?2004h\u001b[?2004l"
+  }
+
+  "a wheel notch" should "scroll by the wheel setting in force when it arrives, not when the handler was built" in {
+    val lines  = new AtomicInteger(3)
+    val reader = new FakeTerminalReader
+    val program = for
+      clipboard <- InProcessClipboard[IO]
+      router    <- InputRouter.create[IO, Event](translator)
+      handler <- TerminalInputHandler.create(
+        structuralTerminal(),
+        router,
+        clipboard,
+        wheelScrollLines = () => lines.get(),
+        readerOverride = Some(reader)
+      )
+      _      <- IO { lines.set(7); reader.feed(csi("<65;1;1M")); reader.feedEof() }
+      events <- handler.eventStream.take(1).compile.toList
+    yield events
+
+    runVirtual(program) shouldBe List(MouseWheel(0, 0, 7))
   }
 
   "TerminalInputHandler.defaultMouseTrackingSupported" should "be driven by System.console(), the JDK-level signal that is null for exactly the non-tty MSYS-pipe stdin this issue is about" in {

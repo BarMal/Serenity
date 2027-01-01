@@ -27,8 +27,8 @@ private[command] trait CommandRunnerLifecycle:
     copy(
       isActive = true,
       surface = CommandRunnerSurface.Palette(CommandPaletteState(filteredCommands = registry.getAllCommands)),
-      optionSelections = CommandRunnerOptionSelections.default(config, fontFamilies),
-      inputItems = CommandRunnerSettingsInputItems.build(config, capabilities),
+      optionSelections = currentSelections(config),
+      inputItems = currentInputs(config, capabilities),
       commandBindings = CommandRunner.commandBindings(config),
       capabilities = capabilities,
       statusSegments = config.statusLine.segments,
@@ -42,11 +42,22 @@ private[command] trait CommandRunnerLifecycle:
       context = context.copy(previousFontSizes = config.editorConfig.fontConfig.previousSizes)
     ).withSearchCacheRefreshed.syncEditMode
 
+  // The generated rows are added here and not in the two builders, which each preset's page also calls for its own
+  // config: those pages show none of them.
+  private def currentSelections(config: AppConfig): Map[String, Int] =
+    CommandRunnerOptionSelections.default(config, fontFamilies) ++ CommandRunnerSettingsGenerated.selections(config)
+
+  private def currentInputs(
+    config: AppConfig,
+    capabilities: FrontendCapabilities
+  ): List[CommandSurfaceItem.InputItem] =
+    CommandRunnerSettingsInputItems.build(config, capabilities) ++ CommandRunnerSettingsGenerated.inputItems(config)
+
   /** Rebuild input items from a new config (called after a setting is applied) */
   def updateInputItems(config: AppConfig): CommandRunner =
     copy(
-      inputItems = CommandRunnerSettingsInputItems.build(config, capabilities),
-      optionSelections = CommandRunnerOptionSelections.default(config, fontFamilies),
+      inputItems = currentInputs(config, capabilities),
+      optionSelections = currentSelections(config),
       commandBindings = CommandRunner.commandBindings(config),
       statusSegments = config.statusLine.segments,
       groupPreviews = config.surfaceConfig.settingsGroupPreviews,

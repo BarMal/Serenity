@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.state.models.AppState
+import com.serenity.state.models.{AppState, ColumnMode, PaneId}
 
 /** Where an editor pane's scrollbar lies. In the GUI it is a thin strip over the right edge of the pane's content,
   * drawn on top of the text: it takes no room from the text, which wraps at the width it always did, and the text
@@ -16,23 +16,24 @@ object ScrollbarLayout:
   private val MinPaneColumns: Int = 12
 
   /** A column-mode page is scrolled a page at a time, so it has no bar; nor has any pane when the user turned the
-    * scrollbar off (`editor.scrollbar`).
+    * scrollbar off (`editor.scrollbar`). Without a pane, as column mode is set.
     */
-  private def barless(state: AppState): Boolean =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    !state.chrome.scrollbar || (surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled)
+  private def barless(state: AppState, paneId: Option[PaneId]): Boolean =
+    !state.chrome.scrollbar ||
+      paneId.fold(ColumnMode.isOn(state.persisted.config))(ColumnMode.showsIn(state, _))
 
   /** Whether the GUI draws a strip over a pane whose content is `contentRect`. */
-  def shown(state: AppState, contentRect: LayoutRect): Boolean =
-    !state.runtime.capabilities.isCellGrid && !barless(state) && contentRect.width >= MinPaneColumns
+  def shown(state: AppState, contentRect: LayoutRect, paneId: Option[PaneId] = None): Boolean =
+    !state.runtime.capabilities.isCellGrid && !barless(state, paneId) && contentRect.width >= MinPaneColumns
 
   /** The columns a terminal pane `bandWidth` wide gives its scrollbar. */
-  def terminalColumns(state: AppState, bandWidth: Int): Int =
-    if state.runtime.capabilities.isCellGrid && !barless(state) && bandWidth >= MinPaneColumns then 1 else 0
+  def terminalColumns(state: AppState, bandWidth: Int, paneId: Option[PaneId] = None): Int =
+    if state.runtime.capabilities.isCellGrid && !barless(state, paneId) && bandWidth >= MinPaneColumns then 1 else 0
 
   /** Whether `layout`'s pane has a scrollbar, in the GUI or a terminal. */
-  def hasBar(state: AppState, layout: EditorPaneLayout): Boolean =
-    if state.runtime.capabilities.isCellGrid then layout.scrollbarRect.width > 0 else shown(state, layout.contentRect)
+  def hasBar(state: AppState, layout: EditorPaneLayout, paneId: Option[PaneId] = None): Boolean =
+    if state.runtime.capabilities.isCellGrid then layout.scrollbarRect.width > 0
+    else shown(state, layout.contentRect, paneId)
 
   /** Where `layout`'s bar lies in pixels of `metrics`: the strip over the content, or the terminal's reserved column.
     */

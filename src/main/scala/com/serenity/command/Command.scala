@@ -415,6 +415,9 @@ enum SettingsIntent:
   case SpellCheck(intent: SpellCheckIntent)
   case General(intent: GeneralSettingsIntent)
 
+  /** One registered setting given `text`, read as the config file would read it. */
+  case Registered(key: String, text: String)
+
 /** What a settings edit changes: the live config, or one stored UI preset. */
 enum SettingsTarget:
   case Global

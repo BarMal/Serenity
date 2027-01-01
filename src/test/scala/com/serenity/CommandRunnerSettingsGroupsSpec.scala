@@ -10,6 +10,9 @@ import org.scalatest.matchers.should.Matchers
 
 class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
 
+  private def rowsUnder(section: String, names: String*): List[String] =
+    names.map(name => s"setting-$section.$name").toList
+
   given Balance = Balance.default
 
   private def groupById(items: List[CommandSurfaceItem], id: String): CommandSurfaceItem.GroupItem =
@@ -75,7 +78,13 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
     val workspaceLayoutGroup = nestedGroup("settings-workspace-layout")
     workspaceLayoutGroup.label shouldBe "Panels"
     workspaceLayoutGroup.children.map(_.id) shouldBe
-      List("arrange-panels", "panel-escape-code", "panel-escape-prose")
+      List(
+        "arrange-panels",
+        "panel-escape-code",
+        "panel-escape-prose",
+        "setting-explorer.open_mode",
+        "setting-workspace.minimum_pane_width"
+      )
     group("settings-ui-presets").children.map(_.id) shouldBe List(
       "settings-preset-select",
       "settings-preset-create",
@@ -88,7 +97,9 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-text-area",
       "settings-document-defaults",
       "settings-saving",
-      "settings-navigation"
+      "settings-navigation",
+      "settings-chapter-openings",
+      "settings-export"
     )
     nestedGroup("settings-navigation").label shouldBe "Comments"
     group("settings-typography").children.map(_.id) shouldBe List(
@@ -97,7 +108,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-code-font",
       "settings-ui-font",
       "settings-text-scale",
-      "settings-rich-text"
+      "settings-rich-text",
+      "setting-typography.fallback.families"
     )
     group("settings-look").label shouldBe "Look"
     group("settings-look").children.map(_.id) shouldBe List(
@@ -105,10 +117,13 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-follow-system",
       "settings-interface-layout",
       "settings-cursor",
-      "settings-look-advanced"
+      "settings-look-advanced",
+      "settings-notices"
     )
     nestedGroup("settings-cursor").label shouldBe "Cursor"
-    nestedGroup("settings-cursor").children.map(_.id) shouldBe List("cursor-mode")
+    nestedGroup("settings-cursor").children.map(_.id) shouldBe ("cursor-mode" ::
+      rowsUnder("editor.cursor", "active_color", "inactive_color", "blink_timeout_ms", "offscreen_surfaces") ++
+      rowsUnder("ui.command_runner.cursor_peek", "enabled", "modifier", "tap_window_ms", "placement"))
     nestedGroup("settings-status-line").label shouldBe "Status Line"
     nestedGroup("settings-status-line").children.map(_.id) should contain allOf ("status-placement", "status-title")
     // issue #1046: command-runner visible-rows/item-gap-rows/cursor-gap-rows are no longer separate rows here --
@@ -126,7 +141,19 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "palette-section-headings",
       "palette-inline-completion",
       "palette-recent-count",
-      "settings-summon"
+      "settings-summon",
+      "setting-ui.start_page",
+      "setting-ui.panel_title_style",
+      "setting-ui.pane_header_style",
+      "setting-ui.list_rows",
+      "setting-ui.file_name.pane_header",
+      "setting-ui.file_name.tab",
+      "setting-ui.file_name.window_title",
+      "setting-ui.readout.enabled",
+      "setting-ui.readout.rest_ms",
+      "setting-ui.menu_bar_letters",
+      "setting-ui.context_menu.dividers",
+      "setting-ui.file_dialog"
     )
     // Blur, spacing, corners, outlines, render cadence and decorative extras are one Advanced leaf, not five groups.
     nestedGroup("settings-look-advanced").label shouldBe "Advanced"
@@ -140,9 +167,25 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "ui-corner-radius",
       "docked-corner-style",
       "pane-header-corners",
-      "tab-max-width"
+      "tab-max-width",
+      "setting-ui.render.skia_vsync",
+      "setting-ui.render.skia_frames",
+      "setting-ui.render.cache_capacity",
+      "setting-ui.render.frame_timing",
+      "setting-ui.render.latency_trace",
+      "setting-startup.warm_up",
+      "setting-performance.memory.compact",
+      "setting-document.analysis_debounce_ms",
+      "setting-document.outline_debounce_ms"
     )
-    group("settings-language-tools").children.map(_.id) shouldBe List("buffer-language", "settings-spellcheck")
+    group("settings-language-tools").children.map(_.id) shouldBe List(
+      "buffer-language",
+      "settings-spellcheck",
+      "setting-ui.diagnostic_highlight_blend_weight",
+      "setting-editor.large_file.optimizations",
+      "setting-editor.large_file.warn_above_chars",
+      "setting-editor.large_file.tooling_off_above_chars"
+    )
     nestedGroup("settings-text-display").label shouldBe "Text Display"
     nestedGroup("settings-text-display").children.map(_.id) shouldBe List(
       "line-numbers",
@@ -159,7 +202,9 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "focused-text-body",
       "contextual-toolbar",
       "contextual-toolbar-display"
-    )
+    ) ++ rowsUnder("editor", "wrap_column", "column_mode", "pane_headers", "tab_strip", "scrollbar", "comments") ++
+      rowsUnder("editor", "syntax_highlighting", "unhighlighted_code", "clipboard.primary_selection") ++
+      rowsUnder("editor", "line_number_divider", "find.live_search", "find.settle_delay_ms")
     nestedGroup("settings-text-area").label shouldBe "Text Area"
     nestedGroup("settings-text-area").children.map(_.id) shouldBe List(
       "text-area-left",
@@ -265,14 +310,24 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
     val options     = textDisplay.children.collect { case option: CommandSurfaceItem.OptionItem => option }
 
     options.map(option => option.id -> option.selectedOption) shouldBe List(
-      "line-numbers"               -> "Off",
-      "line-number-side"           -> "Left",
-      "line-wrap"                  -> "Off",
-      "visual-line-navigation"     -> "On",
-      "typewriter-scrolling"       -> "Off",
-      "focused-text-body"          -> "Off",
-      "contextual-toolbar"         -> "Off",
-      "contextual-toolbar-display" -> "Text Only"
+      "line-numbers"                               -> "Off",
+      "line-number-side"                           -> "Left",
+      "line-wrap"                                  -> "Off",
+      "visual-line-navigation"                     -> "On",
+      "typewriter-scrolling"                       -> "Off",
+      "focused-text-body"                          -> "Off",
+      "contextual-toolbar"                         -> "Off",
+      "contextual-toolbar-display"                 -> "Text Only",
+      "setting-editor.column_mode"                 -> "Off",
+      "setting-editor.pane_headers"                -> "On",
+      "setting-editor.tab_strip"                   -> "Auto",
+      "setting-editor.scrollbar"                   -> "On",
+      "setting-editor.comments"                    -> "Floating",
+      "setting-editor.syntax_highlighting"         -> "Off",
+      "setting-editor.unhighlighted_code"          -> "Plain",
+      "setting-editor.clipboard.primary_selection" -> "On",
+      "setting-editor.line_number_divider"         -> "None",
+      "setting-editor.find.live_search"            -> "On"
     )
     options.flatMap(_.selectedIntent) shouldBe List(
       CommandIntent.Settings(SettingsIntent.TextDisplay(TextDisplayIntent.SetLineNumbers(false))),
@@ -284,7 +339,17 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       CommandIntent.Settings(SettingsIntent.TextDisplay(TextDisplayIntent.SetContextualToolbarEnabled(false))),
       CommandIntent.Settings(
         SettingsIntent.TextDisplay(TextDisplayIntent.SetContextualToolbarDisplayMode(ToolbarDisplayMode.TextOnly))
-      )
+      ),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.column_mode", "false")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.pane_headers", "true")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.tab_strip", "auto")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.scrollbar", "true")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.comments", "floating")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.syntax_highlighting", "false")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.unhighlighted_code", "plain")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.clipboard.primary_selection", "true")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.line_number_divider", "none")),
+      CommandIntent.Settings(SettingsIntent.Registered("editor.find.live_search", "true"))
     )
   }
 
