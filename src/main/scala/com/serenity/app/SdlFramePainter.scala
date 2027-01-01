@@ -47,23 +47,24 @@ final class SdlFramePainter(
   ): Unit =
     val view    = currentView()
     val overlay = new AtomicReference(FrameOverlay.Empty)
-    def drawing = presenter.draw(settings(view, display, caches), caches.framePhases) { surface =>
-      overlay.set(
-        RendererCursorOverlay.renderWithOverlay(
-          state,
-          surface,
-          view,
-          caretCanvases,
-          display.codeFont,
-          display.textFont,
-          display.uiFont,
-          display.uiMetrics,
-          cursorColor,
-          damage,
-          caches
+    def drawing =
+      presenter.draw(settings(view, display, caches, state.persisted.theme.background), caches.framePhases) { surface =>
+        overlay.set(
+          RendererCursorOverlay.renderWithOverlay(
+            state,
+            surface,
+            view,
+            caretCanvases,
+            display.codeFont,
+            display.textFont,
+            display.uiFont,
+            display.uiMetrics,
+            cursorColor,
+            damage,
+            caches
+          )
         )
-      )
-    }
+      }
     caches.framePhases
       .awaitDrawn(Await.result(drawing, Duration.Inf))
       .fold(
@@ -110,7 +111,8 @@ final class SdlFramePainter(
   private def settings(
     view: SurfaceView,
     display: RuntimeDisplayState.Snapshot,
-    caches: RenderCaches
+    caches: RenderCaches,
+    page: RenderColor
   ): GlFrameSettings =
     val geometry = view.geometry
     GlFrameSettings(
@@ -122,5 +124,6 @@ final class SdlFramePainter(
       caches.surfaceText,
       caches.backendCaches,
       geometry.identity,
-      geometry.windowPixels
+      geometry.windowPixels,
+      page
     )
