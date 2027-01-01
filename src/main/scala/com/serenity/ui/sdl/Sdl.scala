@@ -49,21 +49,10 @@ final class Sdl private (
   /** Starts the video subsystem, on `videoDriver` when given (`wayland`, `dummy`, ...) and on SDL's choice otherwise.
     */
   def init(videoDriver: Option[String]): Either[SdlError, Unit] =
-    (videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList ++ List(KnownAs, DrawsComposition, OneCloseRequest))
+    Sdl
+      .initHints(videoDriver)
       .traverse_((name, value) => setHint(name, value))
       .flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
-
-  /** What the desktop calls the application, for its icon and window rules; SDL would give the process's name, `java`.
-    */
-  private val KnownAs = "SDL_APP_ID" -> "serenity"
-
-  /** The application shows the text being composed; the candidates stay the input method's own window. */
-  private val DrawsComposition = "SDL_IME_IMPLEMENTED_UI" -> "composition"
-
-  /** SDL would follow the last window's close request with a quit, and the window takes both as a request to close. A
-    * quit from the system (macOS's Quit, the session ending) still arrives.
-    */
-  private val OneCloseRequest = "SDL_QUIT_ON_LAST_WINDOW_CLOSE" -> "0"
 
   private[sdl] def setHint(name: String, value: String): Either[SdlError, Unit] =
     scratch(area =>
@@ -71,6 +60,14 @@ final class Sdl private (
     )
 
   def quit(): Unit = handle(Quit).invokeExact(): Unit
+
+  /** The video drivers this build of SDL offers, whether or not the machine can use them. */
+  def videoDrivers: List[String] =
+    val count = handle(GetNumVideoDrivers).invokeExact(): Int
+    List.tabulate(count) { index =>
+      val name = handle(GetVideoDriver).invokeExact(index): MemorySegment
+      SdlEvent.cString(name)
+    }
 
   def currentVideoDriver: Option[String] =
     val name = handle(GetCurrentVideoDriver).invokeExact(): MemorySegment
@@ -234,6 +231,9 @@ final class Sdl private (
   /** Shows what was drawn since the last swap; with an interval of 1 it returns when the display is ready for more. */
   def glSwapWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(GlSwapWindow)(handle(GlSwapWindow).invokeExact(window.handle): Boolean)
+
+  /** Whether the GL context current on the calling thread is an EGL one, the kind Skia's lookup is built for. */
+  def eglCurrent: Boolean = (handle(EglGetCurrentDisplay).invokeExact(): MemorySegment).address() != 0L
 
   /** The address of a GL function of the current context, by name. An EGL implementation may answer for a name it does
     * not know, so a name that is not a GL function can still come back with an address.
@@ -433,6 +433,27 @@ final class Sdl private (
   def close(): Unit = arena.close()
 
 object Sdl:
+
+  /** What the desktop calls the application, for its icon and window rules; SDL would give the process's name, `java`.
+    */
+  private val KnownAs = "SDL_APP_ID" -> "serenity"
+
+  /** The application shows the text being composed; the candidates stay the input method's own window. */
+  private val DrawsComposition = "SDL_IME_IMPLEMENTED_UI" -> "composition"
+
+  /** SDL would follow the last window's close request with a quit, and the window takes both as a request to close. A
+    * quit from the system (macOS's Quit, the session ending) still arrives.
+    */
+  private val OneCloseRequest = "SDL_QUIT_ON_LAST_WINDOW_CLOSE" -> "0"
+
+  /** EGL on every driver: on X11 SDL would otherwise make a GLX context, whose lookup answers any name, EGL ones
+    * included, and Skia's look for EGL's extensions then reads from a function that is not there (#3035).
+    */
+  private val EglEverywhere = "SDL_VIDEO_FORCE_EGL" -> "1"
+
+  /** The hints SDL is started with, the video driver first when one is chosen. */
+  def initHints(videoDriver: Option[String]): List[(String, String)] =
+    videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList ++ List(KnownAs, DrawsComposition, OneCloseRequest, EglEverywhere)
 
   /** Loads libSDL3 (see [[SdlLibrary]]) and binds every function the binding calls. */
   def load(properties: Map[String, String], fileExists: Path => Boolean): Either[SdlError, Sdl] =

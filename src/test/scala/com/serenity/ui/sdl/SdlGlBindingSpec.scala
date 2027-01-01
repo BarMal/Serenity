@@ -58,6 +58,20 @@ class SdlGlBindingSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       sdl.quit()
   }
 
+  it should "have an EGL display current once its context is, as Skia's lookup needs" taggedAs SdlNativeTest in {
+    ok(sdl.init(Some("offscreen")))
+    requestEs3()
+    val window  = ok(sdl.createWindow("gl binding spec", 64, 48, SdlLayouts.WindowOpenGl))
+    val context = ok(sdl.glCreateContext(window))
+    try
+      ok(sdl.glMakeCurrent(window, context))
+      sdl.eglCurrent shouldBe true
+    finally
+      sdl.glDestroyContext(context)
+      sdl.destroyWindow(window)
+      sdl.quit()
+  }
+
   "A GL window on the dummy driver" should "fail with SDL's own text, as a machine without GL does" taggedAs SdlNativeTest in {
     ok(sdl.init(Some("dummy")))
     try

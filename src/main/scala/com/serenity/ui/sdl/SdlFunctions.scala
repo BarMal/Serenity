@@ -21,6 +21,8 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GetVersion            extends SdlFunction("SDL_GetVersion", FunctionDescriptor.of(Int32))
   case SetHint               extends SdlFunction("SDL_SetHint", FunctionDescriptor.of(Bool, Pointer, Pointer))
   case GetCurrentVideoDriver extends SdlFunction("SDL_GetCurrentVideoDriver", FunctionDescriptor.of(Pointer))
+  case GetNumVideoDrivers    extends SdlFunction("SDL_GetNumVideoDrivers", FunctionDescriptor.of(Int32))
+  case GetVideoDriver        extends SdlFunction("SDL_GetVideoDriver", FunctionDescriptor.of(Pointer, Int32))
   case Free                  extends SdlFunction("SDL_free", FunctionDescriptor.ofVoid(Pointer))
   case CreateWindow
       extends SdlFunction("SDL_CreateWindow", FunctionDescriptor.of(Pointer, Pointer, Int32, Int32, Int64))
@@ -53,6 +55,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GlSetSwapInterval     extends SdlFunction("SDL_GL_SetSwapInterval", FunctionDescriptor.of(Bool, Int32))
   case GlSwapWindow          extends SdlFunction("SDL_GL_SwapWindow", FunctionDescriptor.of(Bool, Pointer))
   case GlGetProcAddress      extends SdlFunction("SDL_GL_GetProcAddress", FunctionDescriptor.of(Pointer, Pointer))
+  case EglGetCurrentDisplay  extends SdlFunction("SDL_EGL_GetCurrentDisplay", FunctionDescriptor.of(Pointer))
   case GetDisplayForWindow   extends SdlFunction("SDL_GetDisplayForWindow", FunctionDescriptor.of(Int32, Pointer))
   case GetCurrentDisplayMode extends SdlFunction("SDL_GetCurrentDisplayMode", FunctionDescriptor.of(Pointer, Int32))
   case PollEvent             extends SdlFunction("SDL_PollEvent", FunctionDescriptor.of(Bool, Pointer))
