@@ -16,6 +16,8 @@ object ContextMenuSurfaceComposition:
   // The check mark's column, kept on every row of a menu with an item that is on or off, so the labels line up.
   private val CheckMark   = "✓ "
   val SubmenuArrow        = "▸"
+  val MoreAbove           = "▴"
+  val MoreBelow           = "▾"
   private val CheckColumn = "  "
   private val KeyGapCells = 2
 
@@ -25,30 +27,25 @@ object ContextMenuSurfaceComposition:
     if !hasCheckColumn(menu) then item.label
     else (if item.checked.contains(true) then CheckMark else CheckColumn) + item.label
 
-  /** The context menu's frame height: header, one row per item at `itemTargetRows`/`itemGapRows`, and a selection-count
-    * footer whenever it has items -- the same `SurfaceFrameLayout.frameHeightForItemRows` call
-    * `FloatingSurfaceLayout`'s `ContextMenu` case used to make inline, mirroring `ModalSurfaceComposition.frameHeight`.
-    */
+  /** The cells of a grid that show every item, one row each at `itemTargetRows`/`itemGapRows`. */
   def frameHeight(menu: ContextMenu, itemGapRows: Double = 0.0, itemTargetRows: Int = 1): Int =
     SurfaceFrameLayout.frameHeightForItemRows(
       itemRows = menu.items.length,
-      hasHeader = true,
-      hasFooter = menu.items.nonEmpty,
+      hasHeader = false,
+      hasFooter = false,
       borderCells = SurfaceFrameLayout.DefaultBorderCells,
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows
     )
 
-  /** The cells of the menu's widest row (title, item label or selection-count footer) with a cell of padding each side
-    * -- the content width, before the frame's border.
+  /** The cells of the menu's widest row with a cell of padding each side -- the content width, before the frame's
+    * border.
     */
   def preferredWidth(menu: ContextMenu): Int =
-    val footer = Option.when(menu.items.nonEmpty)(s"${menu.items.length}/${menu.items.length}")
     val items = menu.items.map(item =>
       CharWidth.ofText(shownLabel(menu, item)) + keyOf(item).fold(0)(key => KeyGapCells + CharWidth.ofText(key))
     )
-    val rows = (menu.title :: footer.toList).map(CharWidth.ofText) ++ items
-    rows.maxOption.getOrElse(0) + (2 * RowPaddingCells)
+    items.maxOption.getOrElse(0) + (2 * RowPaddingCells)
 
   /** The menu in `frameRect` as `state` has its rows: as tall as the interface font and density make them where text is
     * measured, and whole cells on a grid. Painting, the mouse, submenus and assistive technology all read this one.
@@ -65,13 +62,13 @@ object ContextMenuSurfaceComposition:
   /** Where each row of a menu's `window` is, inside `bounds`. */
   final private case class PlacedRows(
       bounds: LogicalPixelRect,
-      window: SurfaceItemWindow,
+      window: MenuWindow,
       rects: List[(SurfaceContentRowKind, LogicalPixelRect)],
       frame: Option[LogicalPixelRect] = None
   )
 
   private def composed(menu: ContextMenu, rows: PlacedRows): ResolvedSurfaceComposition =
-    plan(rows.bounds, boxesFor(menu, rows.window, rows.rects)).copy(frame = rows.frame)
+    plan(rows.bounds, boxesFor(menu, rows)).copy(frame = rows.frame)
 
   private def rowsFor(menu: ContextMenu, frameRect: LayoutRect, state: AppState): PlacedRows =
     MenuRowHeight.of(state) match
@@ -84,7 +81,7 @@ object ContextMenuSurfaceComposition:
   def frameHeightFor(menu: ContextMenu, state: AppState): Int =
     MenuRowHeight.of(state) match
       case Some(row) =>
-        row.cellsFor(row.topPx(menu, state) + row.frameHeightPx(1 + footerRows(menu), menu.items.size))
+        row.cellsFor(row.topPx(menu, state) + row.frameHeightPx(chrome = 0, menu.items.size))
       case None =>
         val (gapRows, targetRows) = gridRows(menu, state)
         frameHeight(menu, gapRows, targetRows)
@@ -95,16 +92,16 @@ object ContextMenuSurfaceComposition:
       SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state)
     )
 
-  private def footerRows(menu: ContextMenu): Int = if menu.items.nonEmpty then 1 else 0
-
   /** Rows one under another in a frame that is as tall as they and its padding are, `topPx` down the cells of
     * `frameRect`.
     */
   private def measured(menu: ContextMenu, frameRect: LayoutRect, row: MenuRowHeight, topPx: Int): PlacedRows =
-    val footer   = footerRows(menu)
-    val fitting  = row.itemsIn(frameRect.height * row.gridPx - topPx, 1 + footer)
-    val window   = SurfaceItemWindow.around(menu.selectedIndex, menu.items.size, fitting.max(footer))
-    val heightPx = row.frameHeightPx(1 + footer, window.rowCount)
+    val roomPx = frameRect.height * row.gridPx - topPx
+    val window = MenuWindow.of(
+      menu,
+      (above, below) => row.itemsIn(roomPx, chrome = (if above then 1 else 0) + (if below then 1 else 0))
+    )
+    val heightPx = row.frameHeightPx(window.chromeRows, window.items.rowCount)
     val content  = SurfaceFrameLayout(frameRect).contentRect
     val bounds = LogicalPixelRect(
       content.x.toDouble,
@@ -112,12 +109,8 @@ object ContextMenuSurfaceComposition:
       content.width.toDouble,
       row.inCells(heightPx - 2 * row.paddingPx)
     )
-    val kinds =
-      SurfaceContentRowKind.Header ::
-        List.tabulate(window.rowCount)(SurfaceContentRowKind.Item(_)) :::
-        List.fill(footer)(SurfaceContentRowKind.Footer)
-    val rows = kinds.zipWithIndex.map { (kind, index) =>
-      val down = index * row.px + gapsAbove(kind, window.rowCount) * row.gapPx
+    val rows = window.kinds.zipWithIndex.map { (kind, index) =>
+      val down = index * row.px + gapsAbove(kind, window.items.rowCount) * row.gapPx
       kind -> LogicalPixelRect(
         bounds.x,
         frameRect.y + row.inCells(topPx + row.paddingPx + down),
@@ -141,6 +134,14 @@ object ContextMenuSurfaceComposition:
 
   def itemFocusId(index: Int): SurfaceFocusId = SurfaceFocusId(s"context-menu-item-$index")
 
+  private val MorePrefix = "context-menu-more-"
+
+  private def moreFocusId(next: Int): SurfaceFocusId = SurfaceFocusId(s"$MorePrefix$next")
+
+  /** The item a click on `hit` scrolls to, where it is a row that says there are more. */
+  def scrollsTo(hit: SurfaceHitRegion): Option[Int] =
+    Option(hit.focusId.value).filter(_.startsWith(MorePrefix)).flatMap(_.stripPrefix(MorePrefix).toIntOption)
+
   def forMenu(
     menu: ContextMenu,
     frameRect: LayoutRect,
@@ -155,41 +156,40 @@ object ContextMenuSurfaceComposition:
     itemGapRows: Double,
     itemTargetRows: Int
   ): PlacedRows =
-    val content   = SurfaceFrameLayout(frameRect).contentRect
-    val bounds    = logicalRect(content.x, content.y, content.width, content.height)
-    val hasFooter = menu.items.nonEmpty
-    val itemWindow = SurfaceFrameLayout(frameRect).itemWindow(
-      itemCount = menu.items.size,
-      selectedIndex = menu.selectedIndex,
-      hasHeader = true,
-      hasFooter = hasFooter,
-      itemGapRows = itemGapRows,
-      itemTargetRows = itemTargetRows
+    val content = SurfaceFrameLayout(frameRect).contentRect
+    val bounds  = logicalRect(content.x, content.y, content.width, content.height)
+    val window = MenuWindow.of(
+      menu,
+      (above, below) =>
+        SurfaceFrameLayout(frameRect)
+          .visibleItemRows(above, below, itemGapRows = itemGapRows, itemTargetRows = itemTargetRows)
     )
     val slots = SurfaceFrameLayout.contentRowSlotsFor(
       content,
-      itemWindow.rowCount,
-      hasHeader = true,
-      hasFooter = hasFooter,
+      window.items.rowCount,
+      hasHeader = window.above,
+      hasFooter = window.below,
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows
     )
 
-    PlacedRows(bounds, itemWindow, slots.map(slot => slot.kind -> rowRect(bounds, slot.y - content.y)))
+    PlacedRows(bounds, window, slots.map(slot => slot.kind -> rowRect(bounds, slot.y - content.y)))
 
-  private def boxesFor(
-    menu: ContextMenu,
-    window: SurfaceItemWindow,
-    rows: List[(SurfaceContentRowKind, LogicalPixelRect)]
-  ): List[SurfacePaintBox] =
-    val visibleItems = window.slice(menu.items)
-    rows.flatMap { (kind, rect) =>
+  private def boxesFor(menu: ContextMenu, rows: PlacedRows): List[SurfacePaintBox] =
+    val visibleItems = rows.window.items.slice(menu.items)
+    val first        = rows.window.items.offset
+    // Measured text is drawn a little to the right of its box's edge.
+    val arrowCells = if rows.frame.isDefined then 3 else 1
+    def arrowIn(rect: LogicalPixelRect): LogicalPixelRect =
+      val down = math.floor((rect.width - arrowCells).max(0.0) / 2)
+      rect.copy(x = rect.x + down, width = rect.width - down)
+    rows.rects.flatMap { (kind, rect) =>
       kind match
-        case SurfaceContentRowKind.Header => Some(textBox(menu.title, rect))
+        case SurfaceContentRowKind.Header => Some(moreBox(MoreAbove, first - 1, arrowIn(rect)))
         case SurfaceContentRowKind.Item(index) =>
-          visibleItems.lift(index).map(item => itemBox(menu, item, index, window.offset + index, rect))
+          visibleItems.lift(index).map(item => itemBox(menu, item, index, first + index, rect))
         case SurfaceContentRowKind.Footer =>
-          Some(textBox(s"${menu.selectedIndex + 1}/${menu.items.length}", rect))
+          Some(moreBox(MoreBelow, first + rows.window.items.rowCount, arrowIn(rect)))
         case SurfaceContentRowKind.KeyHint => None
     }
 
@@ -215,14 +215,14 @@ object ContextMenuSurfaceComposition:
       for
         focusId <- box.focusId
         label   <- box.semanticLabel
-      yield SurfaceHitRegion(box.rect, focusId, box.actionId, label)
+      yield SurfaceHitRegion(box.rect.copy(x = bounds.x, width = bounds.width), focusId, box.actionId, label)
     }
     ResolvedSurfaceComposition(
       bounds = bounds,
       intrinsicSize = SurfaceIntrinsicSize(bounds.width, bounds.height),
       paintBoxes = clipped,
       hitRegions = hits,
-      focusOrder = hits.map(_.focusId)
+      focusOrder = hits.filter(_.actionId.isDefined).map(_.focusId)
     )
 
   /** What goes on the right of the row: the key that does the same, or the arrow of a row that opens a submenu. */
@@ -248,8 +248,16 @@ object ContextMenuSurfaceComposition:
       case None if letter.isDefined => box.copy(segments = List(label))
       case None                     => box.copy(tone = labelTone)
 
-  private def textBox(text: String, rect: LogicalPixelRect): SurfacePaintBox =
-    SurfacePaintBox(SurfacePaintKind.Text, rect, text = Some(text), semanticLabel = Some(text))
+  /** The row that says there are more items past the last one shown, `next` being the nearest of them. */
+  private def moreBox(arrow: String, next: Int, rect: LogicalPixelRect): SurfacePaintBox =
+    SurfacePaintBox(
+      SurfacePaintKind.Text,
+      rect,
+      text = Some(arrow),
+      focusId = Some(moreFocusId(next)),
+      semanticLabel = Some("More"),
+      tone = OverlayTone.Muted
+    )
 
   private def actionBox(
     label: String,
