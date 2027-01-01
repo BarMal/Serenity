@@ -1,6 +1,7 @@
 package com.serenity
 
-import com.serenity.config.{LineNumberLayout, LineNumberSide}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{LineNumberDivider, LineNumberLayout, LineNumberSide}
 import com.serenity.state.models.*
 import com.serenity.testkit.{ActivePane, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.*
@@ -35,7 +36,9 @@ class LineNumberPlacementRenderSpec extends AnyFlatSpec with Matchers:
           workspaceTree = Some(TestWorkspaceTrees.linear(PaneId(0)))
         ),
         theme = Theme.light,
-        config = base.persisted.config.withLineNumberLayout(LineNumberLayout(side = side))
+        config = base.persisted.config
+          .withLineNumberLayout(LineNumberLayout(side = side))
+          .withLineNumberDivider(LineNumberDivider.Stripe)
       )
     )
 

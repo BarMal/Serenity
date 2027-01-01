@@ -5,9 +5,14 @@ import java.nio.file.Path
 import com.serenity.ui.layout.Symbol
 
 /** The headings of every source a `manuscript.conf` includes, in its order (#3225), as last read from disk, and the
-  * book's word goal if the conf sets one.
+  * book's word goals, for the whole book and for a day, if the conf sets them.
   */
-final case class BookOutline(confDir: Path, sources: Vector[BookSource], goal: Option[Int] = None):
+final case class BookOutline(
+    confDir: Path,
+    sources: Vector[BookSource],
+    goal: Option[Int] = None,
+    dailyGoal: Option[Int] = None
+):
 
   def contains(path: Path): Boolean = sources.exists(_.path == path)
 

@@ -21,7 +21,9 @@ object TextAreaInsets:
   val MaxCombinedInset: Double = 0.8
   val MinTextAreaWidth: Double = 1.0 - MaxCombinedInset
 
-  /** Insets that are all shares of the width, as every setting here was before gutters had units. */
+  /** Insets that are all shares, as every setting here was before gutters had units: left and right of the width, top
+    * and bottom of the height.
+    */
   def percent(
     left: Double = DefaultInset,
     right: Double = DefaultInset,

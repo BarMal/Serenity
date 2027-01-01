@@ -28,7 +28,7 @@ object SdlInputTranslation:
   final case class Settings(
       metrics: () => CellMetrics,
       uiMetrics: () => CellMetrics,
-      wheelScrollLines: Int,
+      wheelScrollLines: () => Int,
       gestures: SdlKeyGestures.Settings,
       units: () => WindowUnits = () => WindowUnits.Logical
   )
@@ -188,7 +188,7 @@ object SdlInputTranslation:
     val (afterVertical, vertical) = notches(state.wheel, WheelAxis.Vertical, upright)
     val (afterBoth, horizontal)   = notches(afterVertical, WheelAxis.Horizontal, sideways)
     val metrics                   = settings.metrics()
-    val lines                     = settings.wheelScrollLines
+    val lines                     = settings.wheelScrollLines()
 
     val verticalEvents = vertical.toList.map { count =>
       PendingInput.Ready(

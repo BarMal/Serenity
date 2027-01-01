@@ -59,7 +59,7 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
       .map(_.group)
 
   private def matchingSettingsGroups(lowerTerm: String): List[CommandSurfaceItem.GroupItem] =
-    val matchingGroups = searchableGroups.zipWithIndex
+    val ranked = searchableGroups.zipWithIndex
       .flatMap {
         case (searchable, index) =>
           val groupMatch = searchable.searchText.contains(lowerTerm)
@@ -69,10 +69,12 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
           )
       }
       .sortBy { case (group, (rank, index)) => (rank, index, group.id) }
+    val better         = ranked.filter { case (_, (rank, _)) => rank < CommandRunnerSearch.LastResortRank }
+    val matchingGroups = if better.nonEmpty then better else ranked
     val directGlobalGroups = matchingGroups.collect {
       case (group, _) if !group.id.startsWith("settings-preset-") && group.children.exists {
             case _: CommandSurfaceItem.GroupItem => false
-            case _                               => true
+            case child                           => !CommandRunnerSettingsGenerated.isRowId(child.id)
           } =>
         group
     }
@@ -81,8 +83,10 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
 
   private def matchingSettingLeaves(term: String): List[CommandSurfaceItem.SettingSearchItem] =
     val terms = term.split(" ").filter(_.nonEmpty).toList
-    searchableLeaves
+    val ranked = searchableLeaves
       .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> _))
+    val better = ranked.filter(_._2 < CommandRunnerSearch.LastResortRank)
+    (if better.nonEmpty then better else ranked)
       .sortBy { case (item, rank) => (rank, item.breadcrumb, item.targetItemId) }
       .map(_._1)
       .distinctBy(_.targetItemId)
@@ -166,7 +170,12 @@ object CommandRunnerSettingsIndex:
     if groupMatch && label == term then 0
     else if groupMatch && label.startsWith(term) then 1
     else if groupMatch then 2
-    else 3
+    else if group.children.exists(child =>
+          !isGroup(child) && !CommandRunnerSettingsGenerated.isRowId(child.id) &&
+            CommandRunnerSearch.directItemSearchText(child).contains(term)
+        )
+    then 3
+    else CommandRunnerSearch.LastResortRank
 
   // issue #1060: a family-of-CommandItems picker (e.g. `code-font`, `rich-text-font-family`) is an inline value
   // editor embedded in its parent settings row, not an independent navigable settings section -- it has no children

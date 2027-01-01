@@ -142,6 +142,9 @@ final private[skia] class SkiaRoundedOutlines(
     restore(corners.bottomRight, underlay.bottomRight, px + pw - radius, py + ph - radius)
     restore(corners.bottomLeft, underlay.bottomLeft, px, py + ph - radius)
 
+  private def pixelArea(x: Int, y: Int, width: Int, height: Int): PixelRect =
+    PixelRect(metrics.toPixelX(x), metrics.toPixelY(y), width * metrics.charWidth, height * metrics.lineHeight)
+
   override def strokeRoundRect(
     x: Int,
     y: Int,
@@ -152,13 +155,19 @@ final private[skia] class SkiaRoundedOutlines(
     color: RenderColor,
     strokeWidth: Float
   ): Unit =
-    val pw     = width * metrics.charWidth
-    val ph     = height * metrics.lineHeight
-    val radius = CornerRounding.effectiveRadiusPx(radiusPx, pw, ph)
-    if radius == 0 || !corners.any then strokeRect(x, y, width, height, color, strokeWidth)
+    strokeRoundPixelRect(pixelArea(x, y, width, height), corners, radiusPx, color, strokeWidth)
+
+  override def strokeRoundPixelRect(
+    area: PixelRect,
+    corners: RoundedCorners,
+    radiusPx: Int,
+    color: RenderColor,
+    strokeWidth: Float
+  ): Unit =
+    val PixelRect(px, py, pw, ph) = area
+    val radius                    = CornerRounding.effectiveRadiusPx(radiusPx, pw, ph)
+    if radius == 0 || !corners.any then flat.strokePixelRect(area, color, strokeWidth)
     else
-      val px    = metrics.toPixelX(x)
-      val py    = metrics.toPixelY(y)
       val inset = math.ceil(strokeWidth / 2).toInt
       recordPaint(px.toDouble, py.toDouble, pw.toDouble, ph.toDouble, 2.0 * strokeWidth + 1.0)
       roundedStroke.setBlendMode(BlendMode.SRC_OVER)
@@ -181,27 +190,33 @@ final private[skia] class SkiaRoundedOutlines(
   override def withRoundRectClip(x: Int, y: Int, width: Int, height: Int, corners: RoundedCorners, radiusPx: Int)(
     render: => Unit
   ): Unit =
-    val pw     = width * metrics.charWidth
-    val ph     = height * metrics.lineHeight
-    val radius = CornerRounding.effectiveRadiusPx(radiusPx, pw, ph)
-    if radius == 0 || !corners.any then render
-    else
-      val saved = canvas.save()
-      userClipDepth.incrementAndGet()
-      try
-        val _ = canvas.clipRRect(
-          roundedRect(
-            metrics.toPixelX(x).toFloat,
-            metrics.toPixelY(y).toFloat,
-            pw.toFloat,
-            ph.toFloat,
-            radius.toFloat,
-            corners
-          ),
-          ClipMode.INTERSECT,
-          true
-        )
-        render
-      finally
-        userClipDepth.decrementAndGet()
-        val _ = canvas.restoreToCount(saved)
+    val area = pixelArea(x, y, width, height)
+    if !rounds(area, corners, radiusPx) then render else roundClipped(area, corners, radiusPx)(render)
+
+  override def withRoundPixelClip(area: PixelRect, corners: RoundedCorners, radiusPx: Int)(render: => Unit): Unit =
+    if !rounds(area, corners, radiusPx) then withPixelClip(area.xPx, area.yPx, area.widthPx, area.heightPx)(render)
+    else roundClipped(area, corners, radiusPx)(render)
+
+  private def rounds(area: PixelRect, corners: RoundedCorners, radiusPx: Int): Boolean =
+    corners.any && CornerRounding.effectiveRadiusPx(radiusPx, area.widthPx, area.heightPx) > 0
+
+  private def roundClipped(area: PixelRect, corners: RoundedCorners, radiusPx: Int)(render: => Unit): Unit =
+    val saved = canvas.save()
+    userClipDepth.incrementAndGet()
+    try
+      val _ = canvas.clipRRect(
+        roundedRect(
+          area.xPx.toFloat,
+          area.yPx.toFloat,
+          area.widthPx.toFloat,
+          area.heightPx.toFloat,
+          CornerRounding.effectiveRadiusPx(radiusPx, area.widthPx, area.heightPx).toFloat,
+          corners
+        ),
+        ClipMode.INTERSECT,
+        true
+      )
+      render
+    finally
+      userClipDepth.decrementAndGet()
+      val _ = canvas.restoreToCount(saved)
