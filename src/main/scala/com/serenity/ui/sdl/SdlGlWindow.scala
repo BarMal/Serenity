@@ -94,6 +94,11 @@ final class SdlGlWindow private (
 
   def pixelSize: IO[(Int, Int)] = hub.state.map(current => (current.pixelWidth, current.pixelHeight))
 
+  /** [[pixelSize]] as the last event left it, read without waiting; any thread may read it. */
+  def pixelSizeNow: (Int, Int) =
+    val current = hub.stateNow
+    (current.pixelWidth, current.pixelHeight)
+
   /** The scale the display asked for (1.5 stays 1.5). */
   def deviceScale: IO[Double] = hub.state.map(_.scale)
 
