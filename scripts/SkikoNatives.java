@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -15,15 +16,18 @@ import java.util.regex.Pattern;
  *
  *   java scripts/SkikoNatives.java path/to/Serenity.jar path/to/natives linux-x64
  *
- * The libraries for the named target are copied into the directory; every Skiko native entry (that target's, the other
- * architecture's dylib that the macOS runtime jar always carries, and the .sha256 files) is then deleted from the jar.
+ * Skiko keeps its natives at the top of the jar, where nothing else has any, so the jar's own list decides what ships: a
+ * library is copied into the directory unless its name says it is for another target. All of them (the other
+ * architecture's dylib that the macOS runtime jar always carries and the .sha256 files too) are deleted from the jar.
  * The jar therefore holds no Mach-O binary for notarisation to inspect, and Skiko can only load the signed copy that
  * -Dskiko.library.path points at. On Windows the ICU data file icudtl.dat travels with the DLL: Skiko's native code
  * looks for it in the DLL's own directory.
  */
 public final class SkikoNatives {
   private static final Pattern NATIVE_ENTRY =
-      Pattern.compile("(?:lib)?skiko-.*\\.(?:so|dylib|dll)(?:\\.sha256)?|icudtl\\.dat");
+      Pattern.compile(".*\\.(?:so|dylib|dll)(?:\\.sha256)?|icudtl\\.dat");
+
+  private static final Pattern NAMED_TARGET = Pattern.compile("(?:linux|macos|windows)-(?:x64|arm64)(?=\\.)");
 
   /** Skiko loads the GPU backend and the window layer from libraries of their own, beside the one that holds Skia. */
   private static final List<String> FAMILIES = List.of("skiko", "skiko-ganesh", "skiko-platform");
@@ -56,7 +60,7 @@ public final class SkikoNatives {
       }
       for (Path entry : nativeEntries) {
         String name = entry.getFileName().toString();
-        boolean library = name.contains("-" + target + ".") && !name.endsWith(".sha256");
+        boolean library = !name.endsWith(".sha256") && !name.equals("icudtl.dat") && !isForAnotherTarget(name, target);
         boolean icuData = windows && name.equals("icudtl.dat");
         if (library || icuData) {
           Files.copy(entry, natives.resolve(name), StandardCopyOption.REPLACE_EXISTING);
@@ -82,6 +86,11 @@ public final class SkikoNatives {
     }
     System.out.println("Extracted to " + natives + ": " + String.join(", ", extracted));
     System.out.println("Removed from " + jar + ": " + String.join(", ", removed));
+  }
+
+  private static boolean isForAnotherTarget(String library, String target) {
+    Matcher named = NAMED_TARGET.matcher(library);
+    return named.find() && !named.group().equals(target);
   }
 
   private static String libraryFile(String family, String target) {

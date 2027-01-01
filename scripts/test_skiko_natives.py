@@ -55,6 +55,19 @@ class SkikoNativesTest(unittest.TestCase):
                 self.assertEqual({name: name for name in shipped}, self._extracted())
                 self.assertEqual(["Main.class"], self._left_in_jar())
 
+    def test_a_library_a_later_skiko_adds_is_shipped_whatever_it_is_called(self) -> None:
+        added = ["libskiko-graphite-linux-x64.so", "libskia-extra.so"]
+        result = self._run("linux-x64", _libraries("linux-x64") + added)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(sorted(_libraries("linux-x64") + added), sorted(self._extracted()))
+        self.assertEqual(["Main.class"], self._left_in_jar())
+
+    def test_a_library_below_the_top_of_the_jar_is_left_alone(self) -> None:
+        nested = "com/sun/jna/linux-x86-64/libjnidispatch.so"
+        result = self._run("linux-x64", [*_libraries("linux-x64"), nested])
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["Main.class", nested], self._left_in_jar())
+
     def test_another_architectures_libraries_are_removed_but_not_shipped(self) -> None:
         result = self._run("macos-arm64", _libraries("macos-arm64") + _libraries("macos-x64"))
         self.assertEqual(0, result.returncode, result.stderr)
