@@ -183,8 +183,8 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
   "Find, Replace and Go to Line with no caret" should "keep to the dialogs' 72 columns, centred" in {
     val tooWide = for
       command <- List("find", "replace", "goto-line")
-      d = onStartPage()
-      _ = d.dispatch(RunCommand(command)).unsafeRunSync()
+      d    = onStartPage()
+      _    = d.dispatch(RunCommand(command)).unsafeRunSync()
       rect = drawnFocusedRect(d, s"$command-no-caret-width")
       if rect.width > 72 || (rect.x - (viewport.width - rect.x - rect.width)).abs > 1
     yield s"$command: $rect"
