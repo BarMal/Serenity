@@ -22,7 +22,7 @@ class SettingsPlacementSpec extends AnyFlatSpec with Matchers with ReleasesState
     acquire(UiScenarioDriver.create("settings-placement", environment, initialConfig = config)).unsafeRunSync()
 
   private def dispatch(d: UiScenarioDriver, events: Event*): Unit = events.foreach(e => d.dispatch(e).unsafeRunSync())
-  private def typed(text: String): Seq[Event]                      = text.map(InsertChar(_))
+  private def typed(text: String): Seq[Event]                     = text.map(InsertChar(_))
 
   private def rects(d: UiScenarioDriver, name: String): List[LayoutRect] =
     d.renderFrame(name).unsafeRunSync().evidence.surfaceRects.values.toList
@@ -67,7 +67,7 @@ class SettingsPlacementSpec extends AnyFlatSpec with Matchers with ReleasesState
   }
 
   it should "use the cursor gap someone has set, as the palette does" in {
-    val config = AppConfig.default.withCommandRunnerCursorGapRows(Some(3.0))
+    val config      = AppConfig.default.withCommandRunnerCursorGapRows(Some(3.0))
     val fromPalette = driver(config)
     dispatch(fromPalette, ToggleCommandRunner)
     val palette = onlyRect(fromPalette, "palette")

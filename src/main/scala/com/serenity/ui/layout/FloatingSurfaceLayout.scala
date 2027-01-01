@@ -132,9 +132,16 @@ object FloatingSurfaceLayout:
       val preferredBelowY = toolbarSelectionEndScreenPosition(surface, buffer, paneId, panes)
         .map(_.y + 1 + gapRows)
         .getOrElse(belowAnchorY)
+      val roomBelow = contentRect.bottom - preferredBelowY
+      val roomAbove = screenPosition.y - gapRows - contentRect.y
+      // The palette and Settings open below when their tallest fits there, or when there is more room below than above,
+      // and fit the side they chose: both decide alike, so they open on the same side and stay there.
+      val paletteBelow = roomBelow >= paletteReferenceHeight(state) || roomBelow >= roomAbove
       val roomOnPreferredSide = surface.presentation match
-        case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => screenPosition.y - gapRows - contentRect.y
-        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => contentRect.bottom - preferredBelowY
+        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) if placedLikePalette(surface.content) =>
+          if paletteBelow then roomBelow else roomAbove
+        case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => roomAbove
+        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => roomBelow
         case _                                                             => contentRect.height
       val preferredHeight =
         calculateFloatingSurfaceHeight(surface.content, preferredWidth, contentRect.height, state, roomOnPreferredSide)
@@ -153,10 +160,8 @@ object FloatingSurfaceLayout:
           surface.content match
             case SurfaceContent.ContextualToolbar(_) if preferredAboveY >= contentRect.y =>
               preferredAboveY
-            // The palette and Settings choose their side by their tallest, so they open on the same side and stay
-            // there as their results come and go.
             case content if placedLikePalette(content) =>
-              if preferredBelowY + paletteReferenceHeight(state) <= contentRect.bottom then preferredBelowY
+              if paletteBelow then preferredBelowY
               else math.max(contentRect.y, screenPosition.y - finalHeight - gapRows)
             case _ if preferredBelowY + finalHeight <= contentRect.bottom =>
               preferredBelowY

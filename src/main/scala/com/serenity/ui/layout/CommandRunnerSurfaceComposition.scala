@@ -28,16 +28,19 @@ object CommandRunnerSurfaceComposition:
   /** Recovers the absolute item index a `hitAt` hit's focus id addresses, the inverse of `focusId`. */
   def absoluteIndexOf(id: SurfaceFocusId): Option[Int] = id.value.stripPrefix(FocusIdPrefix).toIntOption
 
-  /** The command runner's frame height. Settings fits what it lists, up to the palette's most rows, since it opens where
-    * the palette was; the runner's own palette caps at [[FloatingSurfaceLayout.commandSurfaceMaxHeight]] and floors at
-    * the density's `commandSurfaceMinHeight`.
+  /** The command runner's frame height. Settings fits what it lists, up to the palette's most rows, since it opens
+    * where the palette was; the runner's own palette caps at [[FloatingSurfaceLayout.commandSurfaceMaxHeight]] and
+    * floors at the density's `commandSurfaceMinHeight`.
     */
   def frameHeight(state: AppState, maxHeight: Int, roomOnPreferredSide: Int = Int.MaxValue): Int =
     state.commandRunnerSurface.map(_.content) match
       // Settings shrinks to what it lists, as the palette does, up to the palette's most rows.
       case Some(content @ SurfaceContent.CommandPalette(runner)) if FloatingSurfaceLayout.placedLikePalette(content) =>
-        val rows = runner.settingsSurfaceItems.size.max(1).min(FloatingSurfaceLayout.paletteMaxRows(state))
-        math.min(maxHeight, FloatingSurfaceLayout.commandSurfaceFrameHeight(state, rows))
+        val wanted = runner.settingsSurfaceItems.size.max(1).min(FloatingSurfaceLayout.paletteMaxRows(state))
+        val limit  = math.min(maxHeight, roomOnPreferredSide)
+        // Whole rows only, so no spare room sits above the key hints when the side it opened on is short.
+        val rows = (wanted to 1 by -1).find(FloatingSurfaceLayout.commandSurfaceFrameHeight(state, _) <= limit).getOrElse(1)
+        FloatingSurfaceLayout.commandSurfaceFrameHeight(state, rows)
       case _ => paletteFrameHeight(state, maxHeight, roomOnPreferredSide)
 
   private def paletteFrameHeight(state: AppState, maxHeight: Int, roomOnPreferredSide: Int): Int =
