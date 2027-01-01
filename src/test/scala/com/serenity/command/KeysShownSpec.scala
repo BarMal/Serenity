@@ -83,7 +83,7 @@ class KeysShownSpec extends AnyFlatSpec with Matchers:
   }
 
   "The panel arrangement" should "name its keys as the menus write them" in {
-    val bindings = ModalKeyAction.defaultBindings
+    val bindings                    = ModalKeyAction.defaultBindings
     def key(action: ModalKeyAction) = bindings.getOrElse(action, Nil).headOption.fold("")(_.shown)
     val texts = PanelArrangementComposition
       .forArrangement(PanelArrangement.of(AppState.initial), LayoutRect(0, 0, 160, 30), bindings)
@@ -102,13 +102,17 @@ class KeysShownSpec extends AnyFlatSpec with Matchers:
       prompt = Some(NoticePrompt(NoticePromptId(1), List("Import build", "Not now")))
     )
     val rows = NoticeContent
-      .resolve(notice, LayoutRect(0, 0, 120, 6), NoticeContent.NoticeDisplay(focused = true, focusKey = None, queued = 0))
+      .resolve(
+        notice,
+        LayoutRect(0, 0, 120, 6),
+        NoticeContent.NoticeDisplay(focused = true, focusKey = None, queued = 0)
+      )
       .rows
 
     rows.flatMap(_.segments).map(_.text) should contain("Left/Right choose, Enter confirm, Esc dismiss")
   }
 
-  private val summon = CommandRunnerSettingsInputItemsSummon.items(SummonConfig())
+  private val summon                = CommandRunnerSettingsInputItemsSummon.items(SummonConfig())
   private def summonRow(id: String) = summon.find(_.id == id).getOrElse(fail(s"no $id row"))
 
   "The summon chord row" should "show its value, default and hint as the menus write keys" in {
