@@ -263,8 +263,8 @@ final case class ContextMenu(
     copy(selectedIndex = clampedIndex, scrolledTo = None)
 
 /** One bound key combination (or the handful bound to the same action) for one action, rendered for the shortcuts-help
-  * reference (issue #1247). `keys` is already display text (e.g. "ctrl+s"), produced by `ShortcutsHelpContent` from
-  * `HotkeyTrigger.render` -- this case class carries no live config so it stays a plain, renderer-friendly snapshot.
+  * reference (issue #1247). `keys` is already display text (e.g. "Ctrl+S"), produced by `ShortcutsHelpContent` from
+  * `HotkeyTrigger.shown` -- this case class carries no live config so it stays a plain, renderer-friendly snapshot.
   */
 final case class ShortcutHelpEntry(label: String, keys: String)
 

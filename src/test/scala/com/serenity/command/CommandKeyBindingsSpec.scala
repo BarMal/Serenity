@@ -75,14 +75,14 @@ class CommandKeyBindingsSpec extends AnyFlatSpec with Matchers:
   "The palette" should "show the key of a command bound by id" in {
     val runner = CommandRunner.empty.activate(CommandRegistry.withToggleUI, withLineKeys)
 
-    runner.bindingFor(registered(lineNumbers)) shouldBe Some("ctrl+alt+l")
+    runner.bindingFor(registered(lineNumbers)) shouldBe Some("Ctrl+Alt+L")
   }
 
   it should "still show the keys of commands a hotkey action performs" in {
     val runner = CommandRunner.empty.activate(CommandRegistry.withToggleUI, linux)
 
-    runner.bindingFor(registered("save")) shouldBe Some("ctrl+s")
-    runner.bindingFor(registered("go-to-file")) shouldBe Some("ctrl+e")
+    runner.bindingFor(registered("save")) shouldBe Some("Ctrl+S")
+    runner.bindingFor(registered("go-to-file")) shouldBe Some("Ctrl+E")
   }
 
   it should "show nothing for a command whose only key was taken by an action" in {
@@ -98,7 +98,7 @@ class CommandKeyBindingsSpec extends AnyFlatSpec with Matchers:
     CommandKeyBindings.commandFor(HotkeyAction.ToggleContextualToolbar) shouldBe
       Some(CommandId("toggle-contextual-toolbar"))
     displayed.get("toggle-shortcuts-help") shouldBe
-      Some(HotkeyConfig.forOs("Linux").bindingsFor(HotkeyAction.ToggleShortcutsHelp).head.render)
+      Some(HotkeyConfig.forOs("Linux").bindingsFor(HotkeyAction.ToggleShortcutsHelp).head.shown)
     displayed.get("toggle-contextual-toolbar") should not be empty
   }
 

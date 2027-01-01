@@ -3,7 +3,7 @@ package com.serenity.state.models
 import java.io.IOException
 import java.nio.file.{AccessDeniedException, Path}
 
-import com.serenity.config.{AppConfig, HotkeyAction}
+import com.serenity.config.{AppConfig, HotkeyAction, shown}
 import com.serenity.io.{AtomicFileWriteException, DocumentStorageError, FileManagerError, StorageLocation}
 import com.serenity.rope.Balance
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,7 +20,7 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
   private val local  = StorageLocation.Local(target)
 
   private def keysFor(action: HotkeyAction): String =
-    AppConfig.default.inputConfig.hotkeyConfig.bindingsFor(action).headOption.map(_.render).getOrElse(fail("unbound"))
+    AppConfig.default.inputConfig.hotkeyConfig.bindingsFor(action).headOption.map(_.shown).getOrElse(fail("unbound"))
 
   "A failed file save" should "name the file and say the cause plainly" in {
     val notice = FileFailureNotice.fileSaveFailed(
@@ -41,7 +41,7 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
     val hint = notice.hint.getOrElse(fail("no hint"))
     hint should include(s"${keysFor(HotkeyAction.Save)} retry")
     hint should include(s"${keysFor(HotkeyAction.SaveAs)} save as")
-    hint should include("esc dismiss")
+    hint should include("Esc dismiss")
   }
 
   it should "name an untitled buffer by its label when it has no file yet" in {
@@ -93,7 +93,7 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
 
     notice.level shouldBe NoticeLevel.Error
     notice.message shouldBe "Couldn't open notes.md: it isn't a text file."
-    notice.hint shouldBe Some("esc dismiss")
+    notice.hint shouldBe Some("Esc dismiss")
   }
 
   it should "say so plainly when the path is not a readable file" in {
@@ -106,7 +106,7 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
 
     notice.level shouldBe NoticeLevel.Error
     notice.message shouldBe "drafts is a folder. Use Open Folder to open it."
-    notice.hint shouldBe Some("esc dismiss")
+    notice.hint shouldBe Some("Esc dismiss")
   }
 
   "A native file dialog that cannot be shown" should "say so and give the cause" in {
@@ -114,7 +114,7 @@ class FileFailureNoticeTextSpec extends AnyFlatSpec with Matchers:
 
     notice.level shouldBe NoticeLevel.Error
     notice.message shouldBe "Couldn't show the file dialog: no display."
-    notice.hint shouldBe Some("esc dismiss")
+    notice.hint shouldBe Some("Esc dismiss")
   }
 
   "A failed reload" should "name the file and the cause" in {

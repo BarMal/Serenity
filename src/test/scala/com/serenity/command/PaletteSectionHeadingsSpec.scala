@@ -140,8 +140,8 @@ class PaletteSectionHeadingsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave the category out of a command's hint, as its heading names it" in {
-    choices(searched("save")).find(_.label == "Save").flatMap(_.hint) shouldBe Some("ctrl+s")
-    choices(searched("save", off)).find(_.label == "Save").flatMap(_.hint) shouldBe Some("File  ctrl+s")
+    choices(searched("save")).find(_.label == "Save").flatMap(_.hint) shouldBe Some("Ctrl+S")
+    choices(searched("save", off)).find(_.label == "Save").flatMap(_.hint) shouldBe Some("File  Ctrl+S")
   }
 
   "Before anything is typed, the picker" should "list its sections in the menu bar's order, Settings last" in {
