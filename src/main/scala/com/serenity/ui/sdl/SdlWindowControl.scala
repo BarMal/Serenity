@@ -27,7 +27,8 @@ final class SdlWindowControl private[sdl] (
     initialMetrics: CellMetrics,
     initialExtent: SdlWindowControl.Extent,
     drawnWith: String,
-    unitsAt: Double => WindowUnits
+    unitsAt: Double => WindowUnits,
+    publishRegions: ChromeRegions => Unit = _ => ()
 ) extends WindowControl:
   import SdlWindowControl.*
 
@@ -44,6 +45,8 @@ final class SdlWindowControl private[sdl] (
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
   private val focusObservers   = new AtomicReference(Vector.empty[Boolean => Unit])
   private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
+  private val maximizeWatchers = new AtomicReference(Vector.empty[() => Unit])
+  private val chrome           = new AtomicReference(ChromeRegions.None)
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -133,6 +136,17 @@ final class SdlWindowControl private[sdl] (
 
   def isMaximized: Boolean = maximized.get()
 
+  /** Told each time the window is maximized or restored, on the SDL thread; an observer that throws does not stop the
+    * rest.
+    */
+  def observeMaximized(observer: () => Unit): Unit =
+    val _ = maximizeWatchers.updateAndGet(_ :+ observer)
+
+  /** Where the window moves and resizes from, for SDL's hit-test; only a borderless window asks. */
+  def publishChrome(regions: ChromeRegions): Unit =
+    chrome.set(regions)
+    publishRegions(regions)
+
   override def minimizeWindow(): Unit = commands.minimize()
 
   // As SDL last said: a request it has not answered yet is asked again rather than undone.
@@ -157,16 +171,22 @@ final class SdlWindowControl private[sdl] (
       IO(changed(_.copy(pixelWidth = width, pixelHeight = height)))
     case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) =>
       IO(rescaled(unitsAt(scale))) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)     => focusChanged(true)
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)       => focusChanged(false)
-    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _) => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _) => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
-    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)       => IO(maximized.set(true))
-    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)        => IO(maximized.set(false))
-    case SdlEvent.DropBegin(window)                                 => IO(dropBegan(window))
-    case SdlEvent.DropFile(window, path)                            => IO(dropped(window, path))
-    case SdlEvent.DropComplete(window)                              => IO(dropCompleted(window))
-    case _                                                          => IO.unit
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)      => focusChanged(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)        => focusChanged(false)
+    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _)  => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _)  => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)        => maximizedNow(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)         => maximizedNow(false)
+    case SdlEvent.MouseButton(true, SdlLayouts.ButtonRight, _, x, y) => IO(systemMenuAt(x, y))
+    case SdlEvent.DropBegin(window)                                  => IO(dropBegan(window))
+    case SdlEvent.DropFile(window, path)                             => IO(dropped(window, path))
+    case SdlEvent.DropComplete(window)                               => IO(dropCompleted(window))
+    case _                                                           => IO.unit
+
+  // The press reaches the application as well, which opens nothing of its own on that row.
+  private def systemMenuAt(x: Float, y: Float): Unit =
+    val (atX, atY) = (math.floor(x).toInt, math.floor(y).toInt)
+    if chrome.get.hitTest(atX, atY) == SdlLayouts.HitTest.Draggable then commands.showSystemMenu(atX, atY)
 
   private def dropBegan(window: Int): Unit =
     val _ = dropping.updateAndGet(_ - window)
@@ -188,6 +208,11 @@ final class SdlWindowControl private[sdl] (
 
   private def focusChanged(focused: Boolean): IO[Unit] =
     (onFocusChange.get.toVector ++ focusObservers.get).traverse_(told => IO(told(focused)).handleErrorWith(reported))
+
+  private def maximizedNow(now: Boolean): IO[Unit] =
+    IO(maximized.getAndSet(now) != now).flatMap(changed =>
+      maximizeWatchers.get.traverse_(told => IO(told()).handleErrorWith(reported)).whenA(changed)
+    )
 
   private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))
 
@@ -294,9 +319,11 @@ object SdlWindowControl:
         val threading = window.threading.toString.toLowerCase
         val drawnWith =
           s"swap_interval=$interval render_thread=$threading driver=${driver.getOrElse("unknown")} renderer=${window.rendererName}"
-        val extent   = Extent(size._1, size._2, pixels._1, pixels._2, units)
+        val extent = Extent(size._1, size._2, pixels._1, pixels._2, units)
+        // A driver without hit-testing still opens the window, which then cannot be moved from its drawn title bar.
+        if window.borderless then sdl.setWindowHitTest(window.handle, sdl.hitTestCallback.stub).left.foreach(report)
         val commands = new SdlWindowCommands.Queued(window, report)
-        val control  = new SdlWindowControl(commands, metrics, extent, drawnWith, unitsAt)
+        val control  = new SdlWindowControl(commands, metrics, extent, drawnWith, unitsAt, sdl.hitTestCallback.publish)
         window.hub.watch(control.follow)
         control
     }

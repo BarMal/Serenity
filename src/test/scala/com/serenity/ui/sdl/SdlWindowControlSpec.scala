@@ -395,6 +395,25 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     window.commands.asked shouldBe empty
   }
 
+  it should "tell its observers when it changes, and only then, one that throws not stopping the rest" in {
+    val window = harness
+    val told   = new java.util.concurrent.atomic.AtomicInteger(0)
+    window.control.observeMaximized(() => throw new IllegalStateException("boom"))
+    window.control.observeMaximized(() =>
+      val _ = told.incrementAndGet()
+    )
+    settled(
+      List(
+        SdlEvent.WindowKind.Maximized,
+        SdlEvent.WindowKind.Maximized,
+        SdlEvent.WindowKind.Minimized,
+        SdlEvent.WindowKind.Restored,
+        SdlEvent.WindowKind.Restored
+      ).map(SdlEvent.Window(_, 0, 0)).traverse_(window.report(_))
+    )
+    told.get shouldBe 2
+  }
+
   it should "be minimised through SDL, and maximised or restored as it is now" in {
     val window = harness
     window.control.minimizeWindow()
@@ -402,6 +421,31 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     settled(window.report(SdlEvent.WindowKind.Maximized, 0, 0))
     window.control.toggleMaximizedWindow()
     window.commands.asked shouldBe Vector(Asked.Minimize, Asked.Maximize, Asked.Restore)
+  }
+
+  "A borderless SDL window" should "open the window system's menu on a right press where it moves from, and nowhere else" in {
+    val window = harness
+    window.control.publishChrome(
+      ChromeRegions(800, 600, IArray(SdlRect(0, 0, 800, 30)), IArray(SdlRect(700, 0, 100, 30)), resizeEdge = 6)
+    )
+    def press(button: Int, down: Boolean, x: Float, y: Float) = SdlEvent.MouseButton(down, button, 1, x, y)
+    settled(
+      List(
+        press(3, down = true, 400.5f, 15.5f),
+        press(3, down = false, 400.5f, 15.5f),
+        press(1, down = true, 400f, 15f),
+        press(3, down = true, 750f, 15f),
+        press(3, down = true, 400f, 100f),
+        press(3, down = true, 400f, 2f)
+      ).traverse_(window.report(_))
+    )
+    window.commands.asked shouldBe Vector(Asked.SystemMenu(400, 15))
+  }
+
+  it should "leave a right press to the application while it has published no chrome" in {
+    val window = harness
+    settled(window.report(SdlEvent.MouseButton(down = true, 3, 1, 400f, 15f)))
+    window.commands.asked shouldBe empty
   }
 
   "An SDL window's full screen" should "be asked of SDL from a windowed window, on Enter or on Toggle" in

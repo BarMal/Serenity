@@ -249,6 +249,7 @@ object SdlLayouts:
   // Red, green, blue and alpha bytes in that order in memory, whatever the byte order of the machine.
   val PixelFormatRgba32: Int = at("SDL_PIXELFORMAT_RGBA32").toInt
   val ButtonLeft: Int        = at("SDL_BUTTON_LEFT").toInt
+  val ButtonRight: Int       = at("SDL_BUTTON_RIGHT").toInt
   val MouseWheelFlipped: Int = at("SDL_MOUSEWHEEL_FLIPPED").toInt
 
   /** An `SDL_EventType`, by the name the header gives it. */

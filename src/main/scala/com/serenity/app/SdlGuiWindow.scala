@@ -6,8 +6,10 @@ import cats.data.EitherT
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.state.models.AppState
 import com.serenity.ui.layout.CellMetrics
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlIcon, SdlWindowControl, SdlWindowHost}
+import com.serenity.ui.renderer.SurfaceView
+import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlIcon, SdlWindowControl, SdlWindowHost, TitleBarChromeRegions}
 import com.serenity.ui.skia.{RgbaImage, SkiaGlPresenter}
 
 object SdlGuiWindow:
@@ -34,9 +36,34 @@ object SdlGuiWindow:
         host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
       yield GuiWindow(
         host,
-        SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt, control.caretPainted)
+        SdlFramePainter(
+          presenter,
+          () => control.surface,
+          report,
+          timings,
+          control.textInputAt,
+          control.caretPainted,
+          chromeOf(window, control)
+        )
       )
     opened.value
+
+  // A window with a border leaves its chrome to the window manager, so it has none to publish.
+  private def chromeOf(window: SdlGlWindow, control: SdlWindowControl): (AppState, SurfaceView) => Unit =
+    if !window.borderless then (_, _) => ()
+    else
+      (state, view) =>
+        control.publishChrome(
+          TitleBarChromeRegions.of(
+            state,
+            view.metrics,
+            view.viewportSize,
+            view.geometry.logicalWidthPx,
+            view.geometry.logicalHeightPx,
+            control.windowUnits,
+            control.isFullScreen
+          )
+        )
 
   // Decoded beside start-up rather than on the way to the first frame. A compositor without the icon protocol refuses
   // the icon, which the first-paint line says; its panel shows the desktop file's icon instead.
