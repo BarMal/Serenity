@@ -180,3 +180,7 @@ class SettingsSearchOrderSpec extends AnyFlatSpec with Matchers:
     val choice = "^(heading-h[1-6]-font|code-font|ui-font)-[0-9]+-.*".r
     leaves(settings("font")).map(_.targetItemId).filter(choice.matches) shouldBe empty
   }
+
+  "A search whose settings fill every place" should "still list the groups named for it" in {
+    groups(settings("font")).map(_.id) should contain allOf ("settings-code-font", "settings-ui-font")
+  }
