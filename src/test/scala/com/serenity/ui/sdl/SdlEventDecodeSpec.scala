@@ -143,7 +143,8 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
     List(
       "SDL_EVENT_WINDOW_MINIMIZED" -> SdlEvent.WindowKind.Minimized,
       "SDL_EVENT_WINDOW_MAXIMIZED" -> SdlEvent.WindowKind.Maximized,
-      "SDL_EVENT_WINDOW_RESTORED"  -> SdlEvent.WindowKind.Restored
+      "SDL_EVENT_WINDOW_RESTORED"  -> SdlEvent.WindowKind.Restored,
+      "SDL_EVENT_WINDOW_HIT_TEST"  -> SdlEvent.WindowKind.HitTest
     ).foreach((eventType, kind) => withEvent(eventType)((_, _) => ())(_ shouldBe SdlEvent.Window(kind, 0, 0)))
 
   it should "read the events that carry nothing" in {

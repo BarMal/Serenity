@@ -27,7 +27,8 @@ object TitleBarChromeRegions:
     logicalWidth: Int,
     logicalHeight: Int,
     units: WindowUnits,
-    fullScreen: Boolean
+    fullScreen: Boolean,
+    moves: ChromeRegions.MoveBy = ChromeRegions.MoveBy.Sdl
   ): ChromeRegions =
     val titleBar = state.runtime.titleBar
     if !titleBar.drawn then ChromeRegions.None
@@ -46,7 +47,8 @@ object TitleBarChromeRegions:
           row.map(rect => units.toWindow(pixels(LogicalPixelRect(rect.x, rect.y, rect.width, rect.height), cells)))
         ),
         controls = IArray.from(carved.map(units.toWindow)),
-        resizeEdge = if titleBar.maximized || fullScreen then 0 else units.toWindow(ResizeEdgeLogicalPx)
+        resizeEdge = if titleBar.maximized || fullScreen then 0 else units.toWindow(ResizeEdgeLogicalPx),
+        moves = moves
       )
 
   // Rounded as the title bar is painted, so a press lands on what it shows.

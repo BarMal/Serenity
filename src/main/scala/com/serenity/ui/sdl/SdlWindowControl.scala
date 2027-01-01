@@ -3,7 +3,7 @@ package com.serenity.ui.sdl
 import java.nio.file.Path
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
-import cats.effect.{Deferred, IO}
+import cats.effect.{Deferred, IO, Resource}
 import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
@@ -28,7 +28,9 @@ final class SdlWindowControl private[sdl] (
     initialExtent: SdlWindowControl.Extent,
     drawnWith: String,
     unitsAt: Double => WindowUnits,
-    publishRegions: ChromeRegions => Unit = _ => ()
+    publishRegions: ChromeRegions => Unit = _ => (),
+    doubleClick: SdlDoubleClick = SdlDoubleClick.SdlDefault,
+    clockNanos: () => Long = () => System.nanoTime()
 ) extends WindowControl:
   import SdlWindowControl.*
 
@@ -47,9 +49,15 @@ final class SdlWindowControl private[sdl] (
   private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
   private val maximizeWatchers = new AtomicReference(Vector.empty[() => Unit])
   private val chrome           = new AtomicReference(ChromeRegions.None)
-  private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
-  private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
-  private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
+  private val seats            = new AtomicReference(Option.empty[SdlWaylandSeats])
+  // A left press on the title bar a window moves itself from, until it moves the window or is released.
+  private val titlePress = new AtomicReference(Option.empty[(Float, Float)])
+  // Where the pointer last was, and the last move SDL started from the title bar, for a double click on X11.
+  private val pointerAt     = new AtomicReference((0f, 0f))
+  private val lastSdlMove   = new AtomicReference(Option.empty[(Long, Float, Float)])
+  private val onFileDrop    = new AtomicReference[Option[FileDropHandler]](None)
+  private val onDesktopOpen = new AtomicReference[Option[List[Path] => Unit]](None)
+  private val dropping      = new AtomicReference(Map.empty[Int, List[Path]])
   // What SDL last said: the compositor can leave full screen without being asked, and a request can be refused.
   private val fullScreen = new AtomicBoolean(false)
   // Likewise what SDL last said; a minimised window keeps the state it will be restored to.
@@ -147,6 +155,14 @@ final class SdlWindowControl private[sdl] (
     chrome.set(regions)
     publishRegions(regions)
 
+  /** The seats a borderless window on Wayland moves itself with, after a press SDL has passed on. */
+  private[sdl] def moveWith(moving: SdlWaylandSeats): Unit = seats.set(Some(moving))
+
+  /** Whether the window can start a move itself, which SDL cannot once it has passed a press on. */
+  def movesItself: Boolean = seats.get.exists(_.canMove)
+
+  def beginMove(): Unit = seats.get.foreach(commands.beginMove)
+
   override def minimizeWindow(): Unit = commands.minimize()
 
   // As SDL last said: a request it has not answered yet is asked again rather than undone.
@@ -178,15 +194,49 @@ final class SdlWindowControl private[sdl] (
     case SdlEvent.Window(SdlEvent.WindowKind.Maximized, _, _)        => maximizedNow(true)
     case SdlEvent.Window(SdlEvent.WindowKind.Restored, _, _)         => maximizedNow(false)
     case SdlEvent.MouseButton(true, SdlLayouts.ButtonRight, _, x, y) => IO(systemMenuAt(x, y))
-    case SdlEvent.DropBegin(window)                                  => IO(dropBegan(window))
-    case SdlEvent.DropFile(window, path)                             => IO(dropped(window, path))
-    case SdlEvent.DropComplete(window)                               => IO(dropCompleted(window))
-    case _                                                           => IO.unit
+    case SdlEvent.MouseButton(down, SdlLayouts.ButtonLeft, clicks, x, y) if hasChrome =>
+      IO(if down then titlePressed(clicks, x, y) else titlePress.set(None))
+    case SdlEvent.MouseMotion(x, y, _, _) if hasChrome      => IO(pointerMoved(x, y))
+    case SdlEvent.Window(SdlEvent.WindowKind.HitTest, _, _) => IO(movedBySdl())
+    case SdlEvent.DropBegin(window)                         => IO(dropBegan(window))
+    case SdlEvent.DropFile(window, path)                    => IO(dropped(window, path))
+    case SdlEvent.DropComplete(window)                      => IO(dropCompleted(window))
+    case _                                                  => IO.unit
 
   // The press reaches the application as well, which opens nothing of its own on that row.
   private def systemMenuAt(x: Float, y: Float): Unit =
     val (atX, atY) = (math.floor(x).toInt, math.floor(y).toInt)
-    if chrome.get.hitTest(atX, atY) == SdlLayouts.HitTest.Draggable then commands.showSystemMenu(atX, atY)
+    if chrome.get.movesAt(atX, atY) then commands.showSystemMenu(atX, atY)
+
+  private def hasChrome: Boolean = chrome.get ne ChromeRegions.None
+
+  private def movesItselfAt(x: Float, y: Float): Boolean =
+    val now = chrome.get
+    now.moves == ChromeRegions.MoveBy.Application && now.movesAt(math.floor(x).toInt, math.floor(y).toInt)
+
+  // SDL counts the clicks of a press it passes on, with its own double-click time and radius.
+  private def titlePressed(clicks: Int, x: Float, y: Float): Unit =
+    val onTitle = movesItselfAt(x, y)
+    titlePress.set(Option.when(onTitle && clicks % 2 == 1)((x, y)))
+    if onTitle && clicks % 2 == 0 then toggleMaximizedWindow()
+
+  private def pointerMoved(x: Float, y: Float): Unit =
+    pointerAt.set((x, y))
+    titlePress.get.foreach { (fromX, fromY) =>
+      val threshold = windowUnits.toWindow(DragThresholdLogicalPx)
+      if math.abs(x - fromX) >= threshold || math.abs(y - fromY) >= threshold then
+        titlePress.set(None)
+        beginMove()
+    }
+
+  // X11 keeps the press it moves the window for, and says only that it did, where the pointer last was.
+  private def movedBySdl(): Unit =
+    val (x, y) = pointerAt.get
+    if chrome.get.movesAt(math.floor(x).toInt, math.floor(y).toInt) then
+      val now    = clockNanos()
+      val paired = lastSdlMove.get.exists((at, lastX, lastY) => doubleClick.pairs(now - at, x - lastX, y - lastY))
+      lastSdlMove.set(Option.unless(paired)((now, x, y)))
+      if paired then toggleMaximizedWindow()
 
   private def dropBegan(window: Int): Unit =
     val _ = dropping.updateAndGet(_ - window)
@@ -236,6 +286,23 @@ final class SdlWindowControl private[sdl] (
     onResize.get.foreach(_.apply())
 
 object SdlWindowControl:
+
+  /** How far, in logical pixels, a press on a title bar the window moves itself from goes before it moves the window.
+    */
+  val DragThresholdLogicalPx = 4
+
+  /** Gives a borderless window on Wayland seats of its own to move itself with while it is open. One that cannot have
+    * them still moves from SDL's hit-test; `report` says why.
+    */
+  def movingItself(window: SdlGlWindow, control: SdlWindowControl, report: String => Unit): Resource[IO, Unit] =
+    if !window.borderless then Resource.unit
+    else
+      SdlWaylandSeats
+        .of(window)
+        .evalMap {
+          case Right(seats) => IO(seats.foreach(control.moveWith))
+          case Left(error)  => IO(report(s"The title bar cannot move the window itself: ${error.describe}"))
+        }
 
   /** The window's size in SDL's units and in the pixels of its framebuffer. */
   final private[sdl] case class Extent(
@@ -323,7 +390,15 @@ object SdlWindowControl:
         // A driver without hit-testing still opens the window, which then cannot be moved from its drawn title bar.
         if window.borderless then sdl.setWindowHitTest(window.handle, sdl.hitTestCallback.stub).left.foreach(report)
         val commands = new SdlWindowCommands.Queued(window, report)
-        val control  = new SdlWindowControl(commands, metrics, extent, drawnWith, unitsAt, sdl.hitTestCallback.publish)
+        val control = new SdlWindowControl(
+          commands,
+          metrics,
+          extent,
+          drawnWith,
+          unitsAt,
+          sdl.hitTestCallback.publish,
+          SdlDoubleClick.from(sdl.hint)
+        )
         window.hub.watch(control.follow)
         control
     }

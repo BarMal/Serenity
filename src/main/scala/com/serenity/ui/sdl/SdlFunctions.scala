@@ -20,6 +20,7 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
   case GetError              extends SdlFunction("SDL_GetError", FunctionDescriptor.of(Pointer))
   case GetVersion            extends SdlFunction("SDL_GetVersion", FunctionDescriptor.of(Int32))
   case SetHint               extends SdlFunction("SDL_SetHint", FunctionDescriptor.of(Bool, Pointer, Pointer))
+  case GetHint               extends SdlFunction("SDL_GetHint", FunctionDescriptor.of(Pointer, Pointer))
   case GetCurrentVideoDriver extends SdlFunction("SDL_GetCurrentVideoDriver", FunctionDescriptor.of(Pointer))
   case GetNumVideoDrivers    extends SdlFunction("SDL_GetNumVideoDrivers", FunctionDescriptor.of(Int32))
   case GetVideoDriver        extends SdlFunction("SDL_GetVideoDriver", FunctionDescriptor.of(Pointer, Int32))
@@ -39,6 +40,10 @@ private[sdl] enum SdlFunction(val symbol: String, val descriptor: FunctionDescri
       extends SdlFunction("SDL_SetWindowHitTest", FunctionDescriptor.of(Bool, Pointer, Pointer, Pointer))
   case ShowWindowSystemMenu
       extends SdlFunction("SDL_ShowWindowSystemMenu", FunctionDescriptor.of(Bool, Pointer, Int32, Int32))
+  case GetGlobalProperties extends SdlFunction("SDL_GetGlobalProperties", FunctionDescriptor.of(Int32))
+  case GetWindowProperties extends SdlFunction("SDL_GetWindowProperties", FunctionDescriptor.of(Int32, Pointer))
+  case GetPointerProperty
+      extends SdlFunction("SDL_GetPointerProperty", FunctionDescriptor.of(Pointer, Int32, Pointer, Pointer))
   case SetWindowFullscreen extends SdlFunction("SDL_SetWindowFullscreen", FunctionDescriptor.of(Bool, Pointer, Bool))
   case SetWindowTitle      extends SdlFunction("SDL_SetWindowTitle", FunctionDescriptor.of(Bool, Pointer, Pointer))
   case GetWindowSize extends SdlFunction("SDL_GetWindowSize", FunctionDescriptor.of(Bool, Pointer, Pointer, Pointer))

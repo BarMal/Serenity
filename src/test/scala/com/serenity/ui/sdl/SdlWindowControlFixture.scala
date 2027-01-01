@@ -1,6 +1,6 @@
 package com.serenity.ui.sdl
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
 import scala.concurrent.duration.*
 
@@ -20,6 +20,7 @@ object SdlWindowControlFixture:
     case FullScreen(on: Boolean)
     case Icon(icon: SdlIcon)
     case SystemMenu(x: Int, y: Int)
+    case BeginMove(seats: SdlWaylandSeats)
     case Raise, Hide, EndComposition, Bounds, Minimize, Maximize, Restore
 
   final class Recording extends SdlWindowCommands:
@@ -40,6 +41,7 @@ object SdlWindowControlFixture:
     def maximize(): Unit                                 = add(Asked.Maximize)
     def restore(): Unit                                  = add(Asked.Restore)
     def showSystemMenu(x: Int, y: Int): Unit             = add(Asked.SystemMenu(x, y))
+    def beginMove(seats: SdlWaylandSeats): Unit          = add(Asked.BeginMove(seats))
     val iconAnswer                                       = new AtomicReference(Option.empty[Either[SdlError, Unit]])
 
     def setIcon(icon: SdlIcon, answered: Either[SdlError, Unit] => Unit): Unit =
@@ -52,7 +54,12 @@ object SdlWindowControlFixture:
       add(Asked.Bounds)
       deliver(bounds.get)
 
-  final class Harness(val commands: Recording, val hub: SdlEventHub, val control: SdlWindowControl):
+  final class Harness(
+      val commands: Recording,
+      val hub: SdlEventHub,
+      val control: SdlWindowControl,
+      val clock: AtomicLong
+  ):
     def report(event: SdlEvent, scale: Double = 0.0): IO[Unit] = hub.publish(SdlEvent.Stamped(event, 1L), scale)
     def report(kind: SdlEvent.WindowKind, width: Int, height: Int): IO[Unit] =
       report(SdlEvent.Window(kind, width, height))
@@ -71,8 +78,17 @@ object SdlWindowControlFixture:
   def harness(extent: SdlWindowControl.Extent, unitsAt: Double => WindowUnits): Harness =
     val commands = new Recording
     val hub      = SdlEventHub.create(GlWindowState(1600, 1200, 2.0)).unsafeRunSync()
-    val control  = new SdlWindowControl(commands, cells, extent, drawnWith = "driver=none", unitsAt)
+    val clock    = new AtomicLong(0L)
+    val control = new SdlWindowControl(
+      commands,
+      cells,
+      extent,
+      drawnWith = "driver=none",
+      unitsAt,
+      doubleClick = SdlDoubleClick(timeMillis = 500, radius = 32),
+      clockNanos = () => clock.get
+    )
     hub.watch(control.follow)
-    new Harness(commands, hub, control)
+    new Harness(commands, hub, control, clock)
 
   def settled[A](io: IO[A]): A = io.timeout(10.seconds).unsafeRunSync()

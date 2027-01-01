@@ -31,6 +31,9 @@ private[sdl] trait SdlWindowCommands:
     */
   def showSystemMenu(x: Int, y: Int): Unit
 
+  /** Starts a move with the press `seats` keep, on the SDL thread, where their events arrive. */
+  def beginMove(seats: SdlWaylandSeats): Unit
+
   /** Asks for `icon` and gives SDL's answer to `answered` on the SDL thread. A compositor without the icon protocol
     * refuses it, which is no failure of the window, so the answer is not reported as one.
     */
@@ -59,6 +62,7 @@ private[sdl] object SdlWindowCommands:
     def maximize(): Unit                              = ask(_.maximizeWindow(window.handle))
     def restore(): Unit                               = ask(_.restoreWindow(window.handle))
     def showSystemMenu(x: Int, y: Int): Unit          = ask(_.showWindowSystemMenu(window.handle, x, y))
+    def beginMove(seats: SdlWaylandSeats): Unit       = ask(_ => Right(seats.beginMove()).map(_ => ()))
     def setIcon(icon: SdlIcon, answered: Either[SdlError, Unit] => Unit): Unit =
       window.post(sdl => answered(sdl.setWindowIcon(window.handle, icon)))
 

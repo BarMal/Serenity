@@ -110,6 +110,7 @@ object SdlLayouts:
     "SDL_EVENT_WINDOW_MINIMIZED"              -> 521L,
     "SDL_EVENT_WINDOW_MAXIMIZED"              -> 522L,
     "SDL_EVENT_WINDOW_RESTORED"               -> 523L,
+    "SDL_EVENT_WINDOW_HIT_TEST"               -> 529L,
     "SDL_EVENT_WINDOW_FOCUS_GAINED"           -> 526L,
     "SDL_EVENT_WINDOW_FOCUS_LOST"             -> 527L,
     "SDL_EVENT_WINDOW_CLOSE_REQUESTED"        -> 528L,

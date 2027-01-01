@@ -47,6 +47,15 @@ if command -v cc >/dev/null && pkg-config --exists wayland-client xkbcommon 2>/d
       $(pkg-config --cflags --libs wayland-client xkbcommon) &&
     export SERENITY_VKBD="$work/vkbd"
 fi
+# The title bar specs point through a virtual pointer of our own (ci/sdl3/vptr), which needs libwayland-dev only.
+vptr_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vptr"
+if command -v cc >/dev/null && pkg-config --exists wayland-client 2>/dev/null; then
+  wayland-scanner client-header "$vptr_dir/wlr-virtual-pointer-unstable-v1.xml" "$work/wlr-virtual-pointer-unstable-v1-client-protocol.h" &&
+    wayland-scanner private-code "$vptr_dir/wlr-virtual-pointer-unstable-v1.xml" "$work/wlr-virtual-pointer-unstable-v1-protocol.c" &&
+    cc -O1 -I "$work" -o "$work/vptr" "$vptr_dir/vptr.c" "$work/wlr-virtual-pointer-unstable-v1-protocol.c" \
+      $(pkg-config --cflags --libs wayland-client) &&
+    export SERENITY_VPTR="$work/vptr"
+fi
 # SDL composes dead keys with the compose table of LC_ALL, LC_CTYPE or LANG, and the "C" one composes nothing.
 if [ -z "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ]; then export LC_CTYPE=C.UTF-8; fi
 export SWAYSOCK="$(ls "$XDG_RUNTIME_DIR"/sway-ipc.*.sock | head -1)"

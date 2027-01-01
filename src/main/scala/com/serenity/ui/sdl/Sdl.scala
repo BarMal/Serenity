@@ -27,6 +27,12 @@ final class Sdl private (
   /** What every borderless window of this library asks where it moves and resizes from; see [[SdlHitTestCallback]]. */
   private[sdl] lazy val hitTestCallback: SdlHitTestCallback = SdlHitTestCallback.in(arena)
 
+  /** The libwayland-client SDL's Wayland driver loaded, for a borderless window to move itself; see [[SdlWayland]]. */
+  private[sdl] lazy val wayland: Either[SdlError, SdlWayland] = SdlWayland.open(arena)
+
+  /** What the seats of every borderless window on Wayland hear the compositor through; see [[SdlWaylandListeners]]. */
+  private[sdl] lazy val waylandListeners: SdlWaylandListeners = SdlWaylandListeners.in(arena)
+
   private val calls = SdlCalls(handles)
   import calls.{checked, errorText, failed, handle, scratch}
 
@@ -34,7 +40,14 @@ final class Sdl private (
   export dialogs.{showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog}
 
   private val chrome = SdlChromeCalls(calls)
-  export chrome.{clearWindowHitTest, setWindowBordered, setWindowHitTest, showWindowSystemMenu, windowFlags}
+  export chrome.{
+    clearWindowHitTest,
+    setWindowBordered,
+    setWindowHitTest,
+    showWindowSystemMenu,
+    waylandWindow,
+    windowFlags
+  }
 
   /** SDL's last error on the calling thread; SDL keeps one per thread, so any thread may ask. */
   private[sdl] def lastError: String = errorText
@@ -52,6 +65,12 @@ final class Sdl private (
   private[sdl] def setHint(name: String, value: String): Either[SdlError, Unit] =
     scratch(area =>
       checked(SetHint)(handle(SetHint).invokeExact(area.allocateFrom(name), area.allocateFrom(value)): Boolean)
+    )
+
+  /** A hint's value, as SDL holds it: set by the application or from the environment. */
+  private[sdl] def hint(name: String): Option[String] =
+    scratch(area =>
+      Option(SdlEvent.cString(handle(GetHint).invokeExact(area.allocateFrom(name)): MemorySegment)).filter(_.nonEmpty)
     )
 
   def quit(): Unit = handle(Quit).invokeExact(): Unit

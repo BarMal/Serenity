@@ -9,7 +9,16 @@ import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.models.AppState
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.SurfaceView
-import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlIcon, SdlWindowControl, SdlWindowHost, TitleBarChromeRegions}
+import com.serenity.ui.sdl.{
+  ChromeRegions,
+  Sdl,
+  SdlError,
+  SdlGlWindow,
+  SdlIcon,
+  SdlWindowControl,
+  SdlWindowHost,
+  TitleBarChromeRegions
+}
 import com.serenity.ui.skia.{RgbaImage, SkiaGlPresenter}
 
 object SdlGuiWindow:
@@ -31,6 +40,7 @@ object SdlGuiWindow:
         window    <- EitherT(SdlGlWindow.open(sdl, settings))
         control   <- EitherT(Resource.eval(SdlWindowControl.of(window, metrics, error => report(error.describe))))
         _         <- EitherT.liftF(Resource.eval(IO(control.installDesktopOpens(desktopOpens))))
+        _         <- EitherT.liftF(SdlWindowControl.movingItself(window, control, report))
         _         <- EitherT.liftF(showIcon(window, control, report).background)
         presenter <- EitherT(SkiaGlPresenter.open(window, timings = timings))
         host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
@@ -61,7 +71,8 @@ object SdlGuiWindow:
             view.geometry.logicalWidthPx,
             view.geometry.logicalHeightPx,
             control.windowUnits,
-            control.isFullScreen
+            control.isFullScreen,
+            if control.movesItself then ChromeRegions.MoveBy.Application else ChromeRegions.MoveBy.Sdl
           )
         )
 

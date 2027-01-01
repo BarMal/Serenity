@@ -12,6 +12,18 @@ class ChromeRegionsSpec extends AnyFlatSpec with Matchers:
   private val regions =
     ChromeRegions(width = 400, height = 300, draggable = IArray(titleBar), controls = IArray(close), resizeEdge = 5)
 
+  "Chrome regions the window moves itself from" should "answer the application's there, so SDL passes the press on" in {
+    val itself = regions.copy(moves = ChromeRegions.MoveBy.Application)
+    itself.hitTest(100, 15) shouldBe HitTest.Normal
+    itself.hitTest(0, 0) shouldBe HitTest.ResizeTopLeft
+    List(regions, itself).foreach { each =>
+      each.movesAt(100, 15) shouldBe true
+      each.movesAt(370, 15) shouldBe false
+      each.movesAt(100, 2) shouldBe false
+      each.movesAt(100, 100) shouldBe false
+    }
+  }
+
   "Chrome regions" should "resize from each edge and corner of the window" in {
     val cases = List(
       (0, 0)     -> HitTest.ResizeTopLeft,
