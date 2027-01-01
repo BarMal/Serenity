@@ -18,6 +18,8 @@ private[renderer] object CompletionGhost:
     surface: RenderSurface,
     x: Int,
     yPx: Int,
+    baselinePx: Int,
+    caretWidthPx: Int,
     row: OverlayRow,
     theme: Theme,
     foreground: RenderColor,
@@ -26,7 +28,14 @@ private[renderer] object CompletionGhost:
     advances: MeasuredTextAdvances,
     maxRightXPx: Int
   ): Unit =
-    val startPx = cellMetrics.toPixelX(x) + advances.advanceOf(row.plainText, font)
+    // A rest continues the word the caret is in; anything else starts clear of the caret, so the space before it
+    // matches the space after the arrow.
+    val clearOfCaret = row.ghost.exists {
+      case QueryGhost.Rest(_)      => false
+      case QueryGhost.Elsewhere(_) => true
+    }
+    val startPx = cellMetrics.toPixelX(x) + advances.advanceOf(row.plainText, font) +
+      (if clearOfCaret then caretWidthPx else 0)
     val shown   = fitted(row.ghost, maxRightXPx - startPx, advances.advanceOf(_, font).toDouble)
     val starts  = shown.scanLeft(startPx.toFloat)((atPx, part) => atPx + advances.advanceOf(part.text, font))
     shown.zip(starts).foreach { (part, atPx) =>
@@ -36,7 +45,7 @@ private[renderer] object CompletionGhost:
         yPx,
         advances.advanceOf(part.text, font),
         cellMetrics.lineHeight,
-        cellMetrics.ascent,
+        baselinePx,
         part.text
       )
     }
@@ -64,7 +73,6 @@ private[renderer] object CompletionGhost:
     ghost match
       case QueryGhost.Rest(text)       => List(Part(text, muted = true))
       case QueryGhost.Elsewhere(label) => List(Part(Arrow, muted = true), Part(label, muted = false))
-      case QueryGhost.Notice(text)     => List(Part(s" $text", muted = true))
 
   /** The ghost's parts fitted to `room` as one run, cut with a single ellipsis, empty parts dropped. */
   private def fitted(ghost: Option[QueryGhost], room: Double, measure: String => Double): List[Part] =

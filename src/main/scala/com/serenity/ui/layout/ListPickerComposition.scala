@@ -131,7 +131,8 @@ object ListPickerComposition:
 
   /** The query field, then -- while a counting picker's query matched something -- a muted count at the row's right
     * end, the field stopping a cell short of it. The count is a list row's trailing part, so it keeps the same right
-    * margin as the choices' key hints below it.
+    * margin as the choices' key hints below it. In the bar, where the label is all that says what Enter runs, the count
+    * gives way to a label it would cut, the field then stopping a cell short of the row's end.
     */
   private def queryRowBoxes(
     picker: ListPicker,
@@ -141,13 +142,19 @@ object ListPickerComposition:
     row: Int
   ): List[SurfacePaintBox] =
     val rowRect = ModalSurfaceComposition.rowRect(bounds, row)
-    resultCount(picker).fold(List(queryBox(picker, field, rowRect))) { text =>
+    val ghost   = ghostOf(picker, field)
+    val count   = resultCount(picker).orElse(noMatches(picker))
+    val kept    = count.filterNot(text => picker.bar && crowds(field, ghost, text, rowRect, measure))
+    kept.fold {
+      val width = if count.isDefined then math.max(0.0, rowRect.width - 1) else rowRect.width
+      List(queryBox(field, rowRect.copy(width = width), ghost))
+    } { text =>
       val cells     = cellsOf(text, measure)
       val count     = rowRect.copy(x = rowRect.right - cells, width = cells.toDouble)
       val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
       val fieldRect = rowRect.copy(width = math.max(0.0, rowRect.width - cells - 1))
       List(
-        queryBox(picker, field, fieldRect),
+        queryBox(field, fieldRect, ghost),
         ModalSurfaceComposition.textBox(
           text,
           count,
@@ -160,6 +167,26 @@ object ListPickerComposition:
         )
       )
     }
+
+  /** Whether the query and what follows it would not fit whole in the field beside `countText`. */
+  private def crowds(
+    field: TextField,
+    ghost: Option[QueryGhost],
+    countText: String,
+    rowRect: LogicalPixelRect,
+    measure: TextMeasure
+  ): Boolean =
+    val shown = ghost.fold("") {
+      case QueryGhost.Rest(text)       => text
+      case QueryGhost.Elsewhere(label) => s" → $label"
+    }
+    cellsOf(field.text + shown, measure) > rowRect.width - cellsOf(countText, measure) - 1
+
+  /** The bar's count at zero: that the query matched nothing, in the same words whatever the source calls it. */
+  private def noMatches(picker: ListPicker): Option[String] =
+    picker.items match
+      case Loadable.Empty(_) if picker.bar && picker.queryText.nonEmpty => Some(ListPicker.NoMatches)
+      case _                                                            => None
 
   private def resultCount(picker: ListPicker): Option[String] =
     picker.items.toOption
@@ -207,18 +234,18 @@ object ListPickerComposition:
     picker.footer.filter(_ => picker.items.toOption.exists(_.items.nonEmpty))
 
   /** Label-less, and outside the hit regions: a click anywhere in the picker already leaves typing going here. */
-  private def queryBox(picker: ListPicker, field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
+  private def queryBox(field: TextField, rect: LogicalPixelRect, ghost: Option[QueryGhost]): SurfacePaintBox =
     SurfacePaintBox(
       SurfacePaintKind.TextInput,
       rect,
       text = Some(field.text),
       semanticLabel = Some(field.text),
       cursorOffset = Some(field.caret),
-      ghost = ghostOf(picker, field)
+      ghost = ghost
     )
 
-  /** The rest of a label the query starts; or, in the bar, what Enter would run when the query did not start its label,
-    * or that nothing matched -- never while the caret is inside the query, nor after a query that already is the label.
+  /** The rest of a label the query starts; or, in the bar, what Enter would run when the query did not start its label
+    * -- never while the caret is inside the query, nor after a query that already is the label.
     */
   private def ghostOf(picker: ListPicker, field: TextField): Option[QueryGhost] =
     picker.completion
@@ -235,8 +262,7 @@ object ListPickerComposition:
         choices.selectedItem
           .filter(choice => choice.disabledReason.isEmpty && !choice.label.equalsIgnoreCase(typed.trim))
           .map(choice => QueryGhost.Elsewhere(choice.label))
-      case Loadable.Empty(_) if typed.nonEmpty => Some(QueryGhost.Notice(ListPicker.NoMatches))
-      case _                                   => None
+      case _ => None
 
   /** The rows under the choices: a refusal reason, then the key hints. */
   private def trailingRows(picker: ListPicker): Int = picker.message.size + shownFooter(picker).size

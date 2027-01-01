@@ -18,6 +18,9 @@ object KeyHintVocabulary:
     (List(Move, s"Enter $enterAction", s"Esc $escapeAction") ++ Option.when(changesOptions)(Change))
       .mkString(Separator)
 
+  /** [[browse]] on a row that Enter and Left/Right cannot act on. */
+  def browseOnly(escapeAction: String): String = List(Move, s"Esc $escapeAction").mkString(Separator)
+
   val editing: String   = List("Type to edit", "Enter save", "Esc cancel").mkString(Separator)
   val recording: String = "Esc cancel"
 

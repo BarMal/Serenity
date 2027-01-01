@@ -299,8 +299,17 @@ private[layout] object CommandPaletteContentResolver:
         KeyHintVocabulary.recording
       case Some(_: SettingsPage.Editing) =>
         KeyHintVocabulary.editing
+      case _ if selectedRowIsFixed(runner) =>
+        KeyHintVocabulary.browseOnly("back")
       case _ =>
         KeyHintVocabulary.browse("open", "back", changesOptions = true)
+
+  /** Whether the selected row is an option that cannot be changed now, so Enter and Left/Right do nothing on it. */
+  private def selectedRowIsFixed(runner: com.serenity.command.CommandRunner): Boolean =
+    runner.focusedSubmenuItems.lift(runner.settingsSurfaceSelectedIndex).exists {
+      case option: CommandSurfaceItem.OptionItem => option.disabledReason.isDefined
+      case _                                     => false
+    }
 
   /** Renders `SettingsSurfaceState.previewRows`' capped child labels as indented, de-emphasized rows, with a trailing
     * "+N more" row when there are more children than fit. `leadingPadding` indents the row at render time

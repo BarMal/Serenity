@@ -213,6 +213,8 @@ private[renderer] object OverlayRowPainter:
                 surface,
                 indentedX,
                 yPx,
+                baselinePx,
+                caretWidthPx(cellMetrics),
                 glyphs,
                 theme,
                 rowForeground,
@@ -464,11 +466,12 @@ private[renderer] object OverlayRowPainter:
     offsetPx: Double
   ): PixelRect =
     val advancePx    = offsetPx + advances.advanceOf(textBeforeCursor, font)
-    val rawWidthPx   = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
-    val caretWidthPx = math.min(rawWidthPx, math.max(1, maxRightXPx - minXPx))
+    val caretPx      = math.min(caretWidthPx(cellMetrics), math.max(1, maxRightXPx - minXPx))
     val unclampedXPx = cellMetrics.toPixelX(x) + math.round(advancePx).toInt
-    val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretWidthPx))
-    PixelRect(xPx, yPx, caretWidthPx, cellMetrics.lineHeight)
+    val xPx          = math.max(minXPx, math.min(unclampedXPx, maxRightXPx - caretPx))
+    PixelRect(xPx, yPx, caretPx, cellMetrics.lineHeight)
+
+  private def caretWidthPx(cellMetrics: CellMetrics): Int = math.max(2, math.round(cellMetrics.charWidth * 0.12f))
 
   /** Where [[renderRow]] puts the row's caret, before any pixel translation: the cell it is in on a surface that does
     * not measure text.

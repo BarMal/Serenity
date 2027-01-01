@@ -10,6 +10,3 @@ enum QueryGhost:
 
   /** A label the query matched other than at its start: a muted arrow, then the label in the row's own colour. */
   case Elsewhere(label: String)
-
-  /** A muted note in place of a label, such as that nothing matched. */
-  case Notice(text: String)
