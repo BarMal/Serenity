@@ -4,6 +4,8 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.SpellingStateFixture.*
 import com.serenity.command.SpellingIntent
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.ContextMenuContents
 import com.serenity.keystroke.events.Event
 import com.serenity.spellcheck.SpellSuggester
 import com.serenity.state.effects.Lane
@@ -45,7 +47,9 @@ class StateManagerSpellingEffectsSpec extends AnyFlatSpec with Matchers:
       state.get.unsafeRunSync()
 
   "ShowSuggestions" should "open a menu of corrections at the misspelling under the cursor" in {
-    val fixture = new Fixture(editor("a wrold here", CursorPosition(0, 4)))
+    val state   = editor("a wrold here", CursorPosition(0, 4))
+    val full    = state.persisted.config.withContextMenuContents(ContextMenuContents.Full)
+    val fixture = new Fixture(state.copy(persisted = state.persisted.copy(config = full)))
 
     val opened = fixture.run(SpellingIntent.ShowSuggestions)
 

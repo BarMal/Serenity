@@ -359,7 +359,8 @@ object FloatingSurfaceLayout:
         case SurfacePlacement.AboveCursor =>
           if fitsAbove then preferredAboveY else if fitsBelow then preferredBelowY else clamped
         case SurfacePlacement.Corner(_) | SurfacePlacement.Strip | SurfacePlacement.TopEdge |
-            SurfacePlacement.Pinned(_, _) | SurfacePlacement.UnderTitle(_) | SurfacePlacement.BesideRow(_) =>
+            SurfacePlacement.Pinned(_, _) | SurfacePlacement.UnderTitle(_) | SurfacePlacement.AtPointer(_, _) |
+            SurfacePlacement.BesideRow(_) =>
           // Never actually reached: `resolveFrozenCursorPeekStack` is only ever called with the cursor-peek
           // prototype's own AboveCursor/BelowCursor placement (`surfaceConfig.commandRunnerCursorPeekPlacement`).
           // Kept exhaustive, with the same fallback as BelowCursor, rather than partial.
