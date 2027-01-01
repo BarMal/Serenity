@@ -264,7 +264,7 @@ object StateManager:
     // Off unless asked for: a frontend that draws frames turns it on (`ScenePrefetch.into`).
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop,
     fullScreen: WindowFullScreen = WindowFullScreen.none,
     // When debounced work (idle session save, analysis, search, autosave delay) falls due; a spec can drive it by hand.
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,

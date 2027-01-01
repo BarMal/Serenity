@@ -167,7 +167,7 @@ final private[manager] case class StateManagerRuntime(
     dictionaryCache: DictionaryCache = DictionaryCache(),
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
     keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
@@ -201,7 +201,7 @@ private[manager] object StateManagerRuntime:
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     configOnDisk: Option[AppConfig] = None,
     sessionDecodes: SessionDecodes = SessionDecodes(),
-    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
+    urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.desktop,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
     versionKeeper: VersionKeeper = VersionKeeper.disabled,
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
