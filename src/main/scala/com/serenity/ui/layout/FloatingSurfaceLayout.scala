@@ -20,23 +20,57 @@ object FloatingSurfaceLayout:
     topYOverride: Option[Int] = None,
     forcedHeight: Option[Int] = None
   ): Option[LayoutRect] =
-    for
-      paneId     <- state.persisted.layout.activeEditorPaneId
-      pane       <- state.persisted.layout.editorPanes.get(paneId)
-      paneLayout <- panes.layouts.get(paneId)
-      bufferId   <- pane.bufferId
-      buffer     <- state.persisted.buffers.get(bufferId)
-      rect <- calculateFloatingSurfaceRect(
-        surface,
-        buffer,
-        paneId,
-        paneLayout.contentRect,
-        panes,
-        state,
-        topYOverride,
-        forcedHeight
-      )
-    yield rect
+    state.persisted.layout.activeEditorPaneId match
+      case None if placedWithoutCaret(surface.content) =>
+        state.runtime.viewportSize.map(caretlessRect(surface.content, _, state, topYOverride, forcedHeight))
+      case _ =>
+        for
+          paneId     <- state.persisted.layout.activeEditorPaneId
+          pane       <- state.persisted.layout.editorPanes.get(paneId)
+          paneLayout <- panes.layouts.get(paneId)
+          bufferId   <- pane.bufferId
+          buffer     <- state.persisted.buffers.get(bufferId)
+          rect <- calculateFloatingSurfaceRect(
+            surface,
+            buffer,
+            paneId,
+            paneLayout.contentRect,
+            panes,
+            state,
+            topYOverride,
+            forcedHeight
+          )
+        yield rect
+
+  /** Surfaces that hold the keyboard the moment they open, so with no editor pane (the start page) they still need a
+    * place: left without one, they took every key while drawn nowhere.
+    */
+  private def placedWithoutCaret(content: SurfaceContent): Boolean =
+    content match
+      case SurfaceContent.CommandPalette(_)                     => true
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) => list.isCommandPicker
+      case _                                                    => false
+
+  /** Centred across the window with its top a fifth of the way down. */
+  private def caretlessRect(
+    content: SurfaceContent,
+    viewport: ViewportSize,
+    state: AppState,
+    topYOverride: Option[Int],
+    forcedHeight: Option[Int]
+  ): LayoutRect =
+    val window   = LayoutRect(0, 0, viewport.width, viewport.height)
+    val width    = FloatingSurfaceSizing.width(content, state, window)
+    val top      = topYOverride.getOrElse(viewport.height / 5)
+    val height = forcedHeight.getOrElse(
+      calculateFloatingSurfaceHeight(content, width, viewport.height, state, viewport.height - top)
+    )
+    LayoutRect(
+      x = math.max(0, (viewport.width - width) / 2),
+      y = math.max(0, math.min(top, viewport.height - height)),
+      width = width,
+      height = height
+    )
 
   private def calculateFloatingSurfaceRect(
     surface: UiSurface,
