@@ -1,13 +1,16 @@
 package com.serenity.ui.skia
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import scala.concurrent.duration.*
+
+import cats.effect.IO
 import com.serenity.state.models.CaretStyle
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
-import com.serenity.ui.sdl.{Sdl, SdlWindow, WindowBuffers}
+import com.serenity.ui.sdl.{Sdl, SdlGlWindow, SdlWindow, WindowBuffers}
 import org.jetbrains.skia.{Image, Rect, Surface}
 import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
@@ -97,15 +100,32 @@ class SkiaGlPartialPresentNativeSpec extends AnyFlatSpec with Matchers with Show
           known.foreach(_ => told.incrementAndGet())
           known
         export buffers.swap
+    val tiled = new AtomicReference((Width, Height))
     def shown(buffers: (Sdl, SdlWindow) => WindowBuffers) =
-      shownOn("wayland", buffers, () => (), Width, Height)(writeAndScroll(_, newSettings()))
-    val full    = shown(WindowBuffers.unknown)
-    val partial = shown(watched)
+      shownOn("wayland", buffers, () => (), Width, Height, tiledSize) { window =>
+        tiled.set(window.pixels)
+        val (width, height) = window.pixels
+        writeAndScroll(window, newSettings().copy(logicalWidthPx = width, logicalHeightPx = height))
+      }
+    val full            = shown(WindowBuffers.unknown)
+    val partial         = shown(watched)
+    val (width, height) = tiled.get
 
     told.get should be > 0
     partial should have size full.size.toLong
-    differences(full, partial, Width, Height) shouldBe empty
+    withClue(s"on a $width by $height window: ")(differences(full, partial, width, height) shouldBe empty)
   }
+
+  /** The size the compositor gave the window: a tiling one resizes it once it is shown, and a frame smaller than its
+    * window is always copied whole, which would leave nothing for the buffers' ages to save.
+    */
+  private def tiledSize(window: SdlGlWindow): IO[(Int, Int)] =
+    def resized(left: Int): IO[Option[(Int, Int)]] =
+      window.takeResize.flatMap {
+        case None if left > 0 => IO.sleep(20.millis) *> resized(left - 1)
+        case other            => IO.pure(other)
+      }
+    resized(100).map(_.getOrElse(window.pixelSizeNow))
 
   it should "take carets and thumbs off where they were, and put them where they are" taggedAs SdlNativeTest in
     shows { (window, settings) =>
