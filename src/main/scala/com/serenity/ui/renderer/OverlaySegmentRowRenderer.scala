@@ -224,11 +224,35 @@ object OverlaySegmentRowRenderer:
             )
             cursorX + text.length + 1
           }: Unit
-          measure.filter(_.insetPx > 0) match
-            case Some(m) => surface.pixels.withPixelTranslation(-2 * m.insetPx, 0.0)(rightGroup())
-            case None    => rightGroup()
+          measure match
+            case Some(m) if row.endsByPixel && rightSegments.forall(isPlainText) =>
+              renderMeasuredTail(surface, x + width, rightSegments, theme, defaultForeground, defaultBackground, m)
+            case Some(m) if m.insetPx > 0 =>
+              surface.pixels.withPixelTranslation(-2 * m.insetPx, 0.0)(rightGroup())
+            case _ => rightGroup()
       case _ =>
         CharacterRenderer.renderStringPlain(surface, x, y, row.plainText.take(width))
+
+  private def isPlainText(segment: OverlaySegment): Boolean =
+    segment.inlineIcon.isEmpty && segment.fontFamily.isEmpty && !segment.italic && segment.mnemonic.isEmpty
+
+  /** The segments from the right edge leftwards, each as wide as it is, so that the last ends at the edge. */
+  private def renderMeasuredTail(
+    surface: RenderSurface,
+    right: Int,
+    segments: List[OverlaySegment],
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor,
+    m: RowMeasure
+  ): Unit =
+    val _ = segments.foldRight(m.cells.toPixelX(right) - 2 * m.insetPx) { (segment, rightPx) =>
+      val widthPx = m.advances.advanceOf(segment.text, m.font)
+      val leftPx  = rightPx - widthPx
+      setSegmentColours(surface, segment, theme, defaultForeground, defaultBackground)
+      surface.text.drawRunPx(leftPx.toFloat, m.topPx, widthPx, m.cells.lineHeight, m.baselinePx, segment.text)
+      leftPx - m.cells.charWidth
+    }
 
   def renderEditableSplitRow(
     surface: RenderSurface,
@@ -493,16 +517,7 @@ object OverlaySegmentRowRenderer:
     measure: Option[RowMeasure] = None
   ): Unit =
     if width > 0 then
-      val background = segmentBackground(segment, theme, defaultBackground)
-      val segmentForeground =
-        segment.foregroundColor
-          .map(_.withAlpha(defaultForeground.alpha))
-          .getOrElse(
-            if segment.selected then theme.selection.foreground.withAlpha(defaultForeground.alpha)
-            else toneForeground(segment.tone, theme).fold(defaultForeground)(_.withAlpha(defaultForeground.alpha))
-          )
-      surface.setForegroundColor(segmentForeground)
-      surface.setBackgroundColor(background)
+      setSegmentColours(surface, segment, theme, defaultForeground, defaultBackground)
       val inlineIcon = segment.inlineIcon.filter(_ => width > 0)
       inlineIcon.foreach { icon =>
         segment.inlineIconFontFamily.foreach(family => surface.text.setFont(font.inFamily(family)))
@@ -521,6 +536,23 @@ object OverlaySegmentRowRenderer:
         renderMnemonic(surface, x + iconWidth + iconGap, y, shownText, at, measure)
       }
       if textFont ne font then surface.text.setFont(font)
+
+  private def setSegmentColours(
+    surface: RenderSurface,
+    segment: OverlaySegment,
+    theme: Theme,
+    defaultForeground: RenderColor,
+    defaultBackground: RenderColor
+  ): Unit =
+    surface.setForegroundColor(
+      segment.foregroundColor
+        .map(_.withAlpha(defaultForeground.alpha))
+        .getOrElse(
+          if segment.selected then theme.selection.foreground.withAlpha(defaultForeground.alpha)
+          else toneForeground(segment.tone, theme).fold(defaultForeground)(_.withAlpha(defaultForeground.alpha))
+        )
+    )
+    surface.setBackgroundColor(segmentBackground(segment, theme, defaultBackground))
 
   /** The letter again, underlined, over itself. A grid has it `at` cells in; measured text has it where the letters
     * before it end, and as wide as it is, so the row's background does not cover its neighbours.
