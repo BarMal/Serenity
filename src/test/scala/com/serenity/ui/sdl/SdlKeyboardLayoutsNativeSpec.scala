@@ -12,15 +12,20 @@ import org.scalatest.DoNotDiscover
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Real keyboard layouts typed into the SDL window on a Wayland compositor (#2380): what each key gives the
-  * application, through SDL's text input and [[SdlKeyTranslation]]. Keys are typed by ci/sdl3/vkbd, which sends the
-  * layout's own keymap and evdev codes, as a physical keyboard would; `ci/sdl3/with-sway.sh` builds it. Run with `sbt
-  * sdlNativeTest`; see [[SdlGlWindowSpec]].
+/** Real keyboard layouts typed into the SDL window on a Wayland compositor (#2380), and into an X11 window under the
+  * compositor's Xwayland (#3035): what each key gives the application, through SDL's text input and
+  * [[SdlKeyTranslation]]. Keys are typed by ci/sdl3/vkbd, which sends the layout's own keymap and evdev codes, as a
+  * physical keyboard would; under Xwayland the X server takes the same keymap from the compositor, so SDL's X11 backend
+  * reads them through XKB as it would on any X server. `ci/sdl3/with-sway.sh` builds vkbd, and starts Xwayland with
+  * `SERENITY_XWAYLAND=1`. Run with `sbt sdlNativeTest`; see [[SdlGlWindowSpec]].
   */
 @DoNotDiscover
 class SdlKeyboardLayoutsNativeSpec extends AnyFlatSpec with Matchers:
 
   private val onWayland = sys.env.contains("WAYLAND_DISPLAY")
+
+  private lazy val onXwayland =
+    onWayland && sys.env.contains("DISPLAY") && sdl.videoDrivers.contains("x11")
 
   private lazy val sdl: Sdl = Sdl.load(sys.props.toMap, java.nio.file.Files.exists(_)) match
     case Right(loaded) => loaded
@@ -60,8 +65,14 @@ class SdlKeyboardLayoutsNativeSpec extends AnyFlatSpec with Matchers:
       )
 
   private def typed(layout: String, variant: String, options: String)(keys: List[String]): Typed =
+    typedOn("wayland")(layout, variant, options)(keys)
+
+  private def typedOnX11(layout: String, variant: String, options: String)(keys: List[String]): Typed =
+    typedOn("x11")(layout, variant, options)(keys)
+
+  private def typedOn(driver: String)(layout: String, variant: String, options: String)(keys: List[String]): Typed =
     SdlGlWindow
-      .open(sdl, SdlGlWindow.Settings("serenity", 320, 240, Some("wayland")))
+      .open(sdl, SdlGlWindow.Settings("serenity", 320, 240, Some(driver)))
       .evalMap(opened => IO.fromEither(opened.leftMap(error => new AssertionError(error.describe))))
       .use(window =>
         window.clearAndSwap(0f, 0f, 0f) *> IO.sleep(300.millis) *> typing(window, layout, variant, options, keys)
@@ -107,4 +118,39 @@ class SdlKeyboardLayoutsNativeSpec extends AnyFlatSpec with Matchers:
   "The compose key" should "compose the keys after it" taggedAs SdlNativeTest in {
     assume(onWayland, "no Wayland compositor to type into")
     typed("us", "", "compose:ralt")(tap(rightAlt) ++ tap(apostrophe) ++ tap(keyE)) shouldBe text("é")
+  }
+
+  "AltGr on a European layout in an X11 window" should "type its character and nothing else" taggedAs SdlNativeTest in {
+    assume(onXwayland, "no Xwayland, or this libSDL3 has no X11")
+    typedOnX11("de", "", "")(held(rightAlt, keyQ)) shouldBe text("@")
+    typedOnX11("de", "", "")(held(rightAlt, keyE)) shouldBe text("€")
+    typedOnX11("de", "", "")(held(rightAlt, key7)) shouldBe text("{")
+    typedOnX11("fr", "", "")(held(rightAlt, key0)) shouldBe text("@")
+    typedOnX11("us", "intl", "")(held(rightAlt, keyE)) shouldBe text("é")
+  }
+
+  it should "be a plain Alt where the layout's options make it one" taggedAs SdlNativeTest in {
+    assume(onXwayland, "no Xwayland, or this libSDL3 has no X11")
+    typedOnX11("de", "", "lv3:ralt_alt")(held(rightAlt, keyQ)) shouldBe Typed("", List(character('q', Modifier.Alt)))
+  }
+
+  "A hotkey in an X11 window" should "follow the letter the layout puts on the key" taggedAs SdlNativeTest in {
+    assume(onXwayland, "no Xwayland, or this libSDL3 has no X11")
+    typedOnX11("de", "", "")(held(leftCtrl, keyY)) shouldBe Typed("", List(character('z', Modifier.Ctrl)))
+    typedOnX11("fr", "", "")(held(leftCtrl, keyA)) shouldBe Typed("", List(character('q', Modifier.Ctrl)))
+    typedOnX11("us", "", "")(held(leftAlt, keyF)) shouldBe Typed("", List(character('f', Modifier.Alt)))
+  }
+
+  "A dead key in an X11 window" should "compose with the next key, sending only what it composes" taggedAs SdlNativeTest in {
+    assume(onXwayland, "no Xwayland, or this libSDL3 has no X11")
+    typedOnX11("de", "", "")(tap(grave) ++ tap(keyE)) shouldBe text("ê")
+    typedOnX11("de", "", "")(tap(equal) ++ tap(keyE)) shouldBe text("é")
+    typedOnX11("de", "", "")(tap(grave) ++ tap(space)) shouldBe text("^")
+    typedOnX11("fr", "", "")(tap(leftBrace) ++ tap(keyE)) shouldBe text("ê")
+    typedOnX11("us", "intl", "")(tap(apostrophe) ++ tap(keyE)) shouldBe text("é")
+  }
+
+  "The compose key in an X11 window" should "compose the keys after it" taggedAs SdlNativeTest in {
+    assume(onXwayland, "no Xwayland, or this libSDL3 has no X11")
+    typedOnX11("us", "", "compose:ralt")(tap(rightAlt) ++ tap(apostrophe) ++ tap(keyE)) shouldBe text("é")
   }
