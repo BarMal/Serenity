@@ -32,6 +32,6 @@ object SdlGuiWindow:
         host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
       yield GuiWindow(
         host,
-        SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt)
+        SdlFramePainter(presenter, () => control.surface, report, timings, control.textInputAt, control.caretPainted)
       )
     opened.value

@@ -32,6 +32,8 @@ final class SdlTrialHost(window: SdlGlWindow, control: SdlWindowControl, host: S
       grown.set(growing)
     }
 
+    override def caretLine: IO[Option[Int]] = IO(control.paintedCaretLine)
+
     /** The whole window: only a pixel clock reads a region, and this window has none. */
     def watchedFor(step: Step): IO[Region] = IO {
       val geometry = control.surface.geometry

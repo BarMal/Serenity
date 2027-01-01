@@ -33,7 +33,11 @@ final case class FrameGeometry(
 object FrameGeometry:
 
   def of(state: AppState, scene: UiSceneSnapshot, cellMetrics: CellMetrics, measuresText: Boolean): FrameGeometry =
-    val focusedCaret = state.persisted.focus match
+    FrameGeometry(scene, cellMetrics, measuresText, focusedCaret(state))
+
+  /** The focused pane and its primary caret, or `None` while the keyboard is outside the document. */
+  def focusedCaret(state: AppState): Option[(PaneId, CursorPosition)] =
+    state.persisted.focus match
       case Focus.EditorPane(paneId) =>
         state.persisted.layout.editorPanes
           .get(paneId)
@@ -41,4 +45,3 @@ object FrameGeometry:
           .flatMap(state.persisted.buffers.get)
           .map(buffer => paneId -> buffer.editing.cursors.head.position)
       case _ => None
-    FrameGeometry(scene, cellMetrics, measuresText, focusedCaret)
