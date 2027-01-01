@@ -188,15 +188,29 @@ How to report a vulnerability is in [SECURITY.md](SECURITY.md).
 ### DNG-free Skiko natives
 
 The stock Skiko natives link the Adobe DNG SDK, whose licence terms conflict with GPLv3 (#2028). `.github/workflows/skiko-natives.yml`
-rebuilds them from the upstream Skia and Skiko tags in `ci/skiko/pins.env` with the reviewed patches beside it, scans every
-jar with `scripts/check_no_dng.py` (after proving the scanner on the stock library), and on a manual run publishes the six
-native jars and the patched Kotlin API jar (`skiko-awt`), attested, to the `skiko-maven` branch that GitHub Pages serves.
+rebuilds them from the upstream Skia and Skiko tags in `ci/skiko/pins.env` with the reviewed changes in `ci/skiko`, scans every
+jar with `scripts/check_no_dng.py` (after proving the scanner on the stock library), and on a manual run publishes the native
+jars and the patched Kotlin API jar (`skiko-awt`), attested, to the `skiko-maven` branch that GitHub Pages serves.
+
+Since Skiko 0.158.0 the natives come in three runtime families: `skiko-awt-runtime` (Skia itself), and
+`skiko-ganesh-awt-runtime` (the GPU backend) and `skiko-platform-awt-runtime` (`SkiaLayer`), which link against the first's C++
+symbols. Each runner group builds all three for its targets in one Gradle run from one Skia build, so 18 runtime jars in all;
+Windows' separate ANGLE runtime is not built. The build takes JetBrains' three API jars (`skiko-awt`, `skiko-ganesh-awt`,
+`skiko-platform-awt`) with their transitive Skiko modules excluded, and the project's three runtimes for its target.
+
+Two Skiko changes are checked line edits in `ci/skiko/build-natives.sh` rather than patches, so they do not depend on the
+lines around them: dropping `staticSkiaLibs("piex", "dng_sdk")` from the JVM macOS link, and setting
+`SkikoArtifacts.DEFAULT_GROUP_ID` to `io.github.barmal`, which gives every publication, and the dependencies between them in
+their POMs, the project's group. Each fails the build unless its line occurs exactly once.
 
 The patch `ci/skiko/skiko-read-pixels-into.patch` adds `Bitmap.readPixelsInto` (and `readPixelsArraySize`) to Skiko's Kotlin
 classes, which let the Skia raster path read a frame into an array it reuses instead of allocating one per chunk. Those classes
 are the same on every platform, so the linux-x64 group builds the `skiko-awt` jar once.
 
-A pull request builds all four runner groups and merges and scans the six native jars and the API jar; nothing is published. Skia is cached by pin and
+The patch `ci/skiko/skiko-free-shaping-fonts.patch` frees the copy of the run's font that Skiko makes for each shaping callback.
+Upstream never frees it, which leaks three native fonts for every run of text shaped.
+
+A pull request builds all four runner groups and merges and scans the 18 native jars and the API jar; nothing is published. Skia is cached by pin and
 patch, so a warm run takes about ten minutes. A cold run builds Skia for every target: roughly 20 minutes on Linux, 50 on macOS
 and Windows.
 
@@ -205,9 +219,12 @@ To change a pin or a patch:
 1. Edit `ci/skiko/pins.env` or a patch, and bump `NATIVES_VERSION` in `ci/skiko/natives-version.env`
    (`<skiko version>-dngfree.<n>`): the Maven coordinates follow from it. The Skia cache key follows `pins.env` and the Skia
    patch only, so a new version with the same Skia sources does not rebuild Skia.
-2. Check `git apply --check` for each patch against the new tag, and run the unit tests in `scripts/`.
+2. Check `git apply --check` for each patch against the new tag, check that each line `build-natives.sh` edits is still in
+   Skiko exactly once, and run the unit tests in `scripts/`.
 3. Open the pull request and wait for the four groups and the merge job to pass.
-4. Run the workflow manually with `groups` = `all` and `publish` = `true`, then point the build at the new `NATIVES_VERSION`.
+4. Run the workflow manually on the branch with `groups` = `all` and `publish` = `true` (publishing only adds a version), then
+   point the build at the new `NATIVES_VERSION` and `skikoVersion` in the same pull request: `DngFreeNativesSpec` holds the
+   build to the version the workflow publishes.
 
 ### Changelog
 
@@ -450,9 +467,10 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   draw only what changed; a present draws that whole surface onto the window's framebuffer (a swap leaves the back
   buffer undefined), fills the carets over it, and swaps. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
-  is one present. A resize or a scale change makes new surfaces, which is the renderer's cue for a cold frame. A GPU
-  surface has no CPU pixels to move in place, so the scroll move (`copyPixels`) draws a snapshot of the rows at their
-  new offset instead (`SkiaPixelMover`).
+  is one present. A panel in motion (`showPanel`) is a picture drawn over the page at each present, and only the
+  presents it asks for wait for the GPU, so that typing during a fade is not held up. A resize or a scale change makes
+  new surfaces, which is the renderer's cue for a cold frame. A GPU surface has no CPU pixels to move in place, so the
+  scroll move (`copyPixels`) draws a snapshot of the rows at their new offset instead (`SkiaPixelMover`).
 - `GuiWindowSelection` opens the chosen window with its painter (`GuiWindow`). `SdlGuiWindow` puts the SDL one together:
   `SdlWindowHost` (input, and no menu bar or file dialogs, so the application shows its own forms), `SdlWindowControl`
   and `SdlFramePainter`. Not there yet: the renderer trial.

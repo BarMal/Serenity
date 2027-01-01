@@ -35,7 +35,7 @@ object ListPickerComposition:
       ModalSurfaceComposition.rowRect(bounds, 0)
     )
     val queryRow       = picker.query.toList.flatMap(field => queryRowBoxes(picker, field, bounds, measure))
-    val firstChoiceRow = 1 + queryRow.size
+    val firstChoiceRow = 1 + picker.query.size
     val wrap           = ModalWrap.ofContent(content.width, measure)
     def messageRows(text: String, tone: OverlayTone) =
       wrap.lines(text).zipWithIndex.map { (line, offset) =>
@@ -56,14 +56,22 @@ object ListPickerComposition:
         val listTop = firstChoiceRow + gapRows
         val room    = content.height - listTop - (if picker.hasMore then 1 else 0) - trailingRows(picker)
         val visible = fitted(choices.visible(VisibleRows).toList, choices.selected, room, listRowShape, cellGrid)
-        val tops =
-          visible.scanLeft(listTop)((top, shown) => top + choiceHeight(shown._1, listRowShape, cellGrid))
-        val choiceRows = visible.zip(tops).map {
-          case ((choice, index), top) =>
-            val slot      = ModalSurfaceComposition.rowRect(bounds, top, choiceHeight(choice, listRowShape, cellGrid))
-            val rect      = slot.copy(y = slot.y - lift)
+        val headed  = visible.zip(rowsAbove(visible, cellGrid))
+        val tops = headed.scanLeft(listTop.toDouble) {
+          case (top, ((choice, _), above)) => top + above + choiceHeight(choice, listRowShape, cellGrid)
+        }
+        val choiceRows = headed.zip(tops).flatMap {
+          case (((choice, index), above), top) =>
+            val choiceTop = top + above
+            val rect      = rowAt(bounds, choiceTop - lift, choiceHeight(choice, listRowShape, cellGrid))
             val listParts = Option.when(choice.columns)(partsOf(choice))
-            ModalSurfaceComposition.textBox(
+            // A heading sits on the row just above its choice; any further room above it is air.
+            val headingBox = choice.section.filter(_ => above > 0).map { section =>
+              ModalSurfaceComposition
+                .textBox(section, rowAt(bounds, choiceTop - 1 - lift), tone = OverlayTone.Muted)
+                .copy(kind = SurfacePaintKind.Heading, bold = true)
+            }
+            headingBox.toList :+ ModalSurfaceComposition.textBox(
               rowText(choice),
               rect,
               selected = choices.selected.contains(index),
@@ -78,7 +86,7 @@ object ListPickerComposition:
         val moreRow = Option.when(picker.hasMore)(
           ModalSurfaceComposition.textBox(
             s"${choices.items.size} loaded, more available",
-            ModalSurfaceComposition.rowRect(bounds, tops.lastOption.getOrElse(listTop)),
+            rowAt(bounds, tops.lastOption.getOrElse(listTop.toDouble)),
             tone = OverlayTone.Muted
           )
         )
@@ -94,7 +102,7 @@ object ListPickerComposition:
     )
     val footerRow = shownFooter(picker).map(text =>
       ModalSurfaceComposition.textBox(
-        text,
+        picker.completion.fold(text)(_ => KeyHintVocabulary.completing(text)),
         ModalSurfaceComposition.rowRect(bounds, afterRows + messageRow.size),
         tone = OverlayTone.Muted
       )
@@ -112,12 +120,13 @@ object ListPickerComposition:
     measure: TextMeasure
   ): List[SurfacePaintBox] =
     val row = ModalSurfaceComposition.rowRect(bounds, 1)
-    resultCount(picker).fold(List(queryBox(field, row))) { text =>
-      val cells   = cellsOf(text, measure)
-      val count   = row.copy(x = row.right - cells, width = cells.toDouble)
-      val counted = OverlaySegment(text, tone = OverlayTone.Muted)
+    resultCount(picker).fold(List(queryBox(picker, field, row))) { text =>
+      val cells     = cellsOf(text, measure)
+      val count     = row.copy(x = row.right - cells, width = cells.toDouble)
+      val counted   = OverlaySegment(text, tone = OverlayTone.Muted)
+      val fieldRect = row.copy(width = math.max(0.0, row.width - cells - 1))
       List(
-        queryBox(field, row.copy(width = math.max(0.0, row.width - cells - 1))),
+        queryBox(picker, field, fieldRect),
         ModalSurfaceComposition.textBox(
           text,
           count,
@@ -157,7 +166,7 @@ object ListPickerComposition:
     val rows = picker.items match
       case Loadable.Ready(choices) =>
         headerGapRows(choices.items.nonEmpty, cellGrid) +
-          choices.visible(VisibleRows).toList.map((choice, _) => choiceHeight(choice, listRowShape, cellGrid)).sum +
+          math.ceil(listedRows(choices.visible(VisibleRows).toList, listRowShape, cellGrid)).toInt +
           (if picker.hasMore then 1 else 0)
       case Loadable.Loading(_)   => 1
       case Loadable.Empty(text)  => wrap.lines(text).size
@@ -173,13 +182,14 @@ object ListPickerComposition:
     picker.footer.filter(_ => picker.items.toOption.exists(_.items.nonEmpty))
 
   /** Label-less, and outside the hit regions: a click anywhere in the picker already leaves typing going here. */
-  private def queryBox(field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
+  private def queryBox(picker: ListPicker, field: TextField, rect: LogicalPixelRect): SurfacePaintBox =
     SurfacePaintBox(
       SurfacePaintKind.TextInput,
       rect,
       text = Some(field.text),
       semanticLabel = Some(field.text),
-      cursorOffset = Some(field.caret)
+      cursorOffset = Some(field.caret),
+      completion = picker.completion.map(_.drop(field.text.length))
     )
 
   /** The rows under the choices: a refusal reason, then the key hints. */
@@ -195,12 +205,42 @@ object ListPickerComposition:
     shape: ListRowShape,
     cellGrid: Boolean
   ): List[(ListChoice, Int)] =
-    def height(shown: List[(ListChoice, Int)]) = shown.map((choice, _) => choiceHeight(choice, shape, cellGrid)).sum
+    def height(shown: List[(ListChoice, Int)]) = listedRows(shown, shape, cellGrid)
     def trim(shown: List[(ListChoice, Int)]): List[(ListChoice, Int)] =
-      if shown.size <= 1 || height(shown) <= room then shown
+      if shown.size <= 1 || height(shown) <= room.toDouble then shown
       else if selected.exists(index => shown.lastOption.exists(_._2 == index)) then trim(shown.drop(1))
       else trim(shown.dropRight(1))
     trim(window)
+
+  /** The rows `shown` choices take, the headings above them and their air included. */
+  private def listedRows(shown: List[(ListChoice, Int)], shape: ListRowShape, cellGrid: Boolean): Double =
+    shown.map((choice, _) => choiceHeight(choice, shape, cellGrid)).sum + rowsAbove(shown, cellGrid).sum
+
+  /** The rows above each of `shown` that are not another choice's: none, or its section's heading when it opens one --
+    * after the first heading, with half a row of air above it on a surface that draws in pixels, so it does not read as
+    * the line under the choice before it.
+    */
+  private def rowsAbove(shown: List[(ListChoice, Int)], cellGrid: Boolean): List[Double] =
+    val air = if SurfaceFrameLayout.headerGapFor(cellGrid) then HeadingAirRows else 0.0
+    shown
+      .scanLeft((Option.empty[String], false, 0.0)) {
+        case ((previous, headed, _), (choice, _)) =>
+          val opens = choice.section.isDefined && choice.section != previous
+          (choice.section, headed || opens, if !opens then 0.0 else if headed then 1.0 + air else 1.0)
+      }
+      .drop(1)
+      .map(_._3)
+
+  private val HeadingAirRows: Double = 0.5
+
+  /** A row `top` rows down `bounds` -- a fraction where the list carries half rows of air -- cut to the bounds. */
+  private def rowAt(bounds: LogicalPixelRect, top: Double, height: Int = 1): LogicalPixelRect =
+    LogicalPixelRect(
+      bounds.x,
+      bounds.y + top,
+      bounds.width,
+      math.min(height.toDouble, math.max(0.0, bounds.bottom - bounds.y - top))
+    )
 
   /** A command picker choice is a list row, as tall as a two-line row is on this surface when two-line; every other
     * choice keeps one row.
