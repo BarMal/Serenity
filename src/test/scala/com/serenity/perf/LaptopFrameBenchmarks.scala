@@ -202,7 +202,8 @@ private[perf] object LaptopFrameBenchmarks:
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     language: Option[LanguageId] = None,
-    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks")
+    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks"),
+    beforeDocumentAnalysisJob: IO[Unit] = IO.unit
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val stateManager = summon[StateManagerOwner].own(
@@ -212,7 +213,8 @@ private[perf] object LaptopFrameBenchmarks:
         dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
         wrapAhead = wrapAhead,
-        scenePrefetch = scenePrefetch
+        scenePrefetch = scenePrefetch,
+        beforeDocumentAnalysisJob = beforeDocumentAnalysisJob
       )
     )
     val proseBufferId = (for
