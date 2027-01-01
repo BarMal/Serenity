@@ -7,7 +7,9 @@ import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
   *
   * A printable key without Ctrl, Alt or Meta yields nothing here: SDL reports the character it types as a separate
   * `TextInput`, and translating both would type it twice. Chords follow the Swing handler's set (letters, digits and
-  * the slash), so a hotkey bound for Swing matches under SDL. AltGr, dead keys and Option glyphs are not handled.
+  * the slash), so a hotkey bound for Swing matches under SDL. What AltGr, a dead key or the compose key types arrives
+  * as that text too, composed by SDL with the keyboard layout and the locale's compose table, so those keys, like any
+  * key with no meaning here, yield nothing, as in the Swing window.
   */
 object SdlKeyTranslation:
 
@@ -61,9 +63,8 @@ object SdlKeyTranslation:
 
   private[sdl] def modifierOf(key: Int): Option[Modifier] = modifierKeys.get(key)
 
-  private val tab: Int          = code("SDLK_TAB")
-  private val space: Int        = code("SDLK_SPACE")
-  private val extendedKeys: Int = code("SDLK_SCANCODE_MASK")
+  private val tab: Int   = code("SDLK_TAB")
+  private val space: Int = code("SDLK_SPACE")
 
   /** What the key stands for in a summon chord. */
   private[sdl] def symbolOf(key: Int): Symbol =
@@ -80,10 +81,8 @@ object SdlKeyTranslation:
     if key == tab then List(tabStroke(modifiers))
     else
       namedKeys.get(key) match
-        case Some(inputKey)                     => List(KeyStrokeInfo(inputKey, None, modifiers))
-        case None if modifierKeys.contains(key) => Nil
-        case None if (key & extendedKeys) != 0  => List(KeyStrokeInfo(InputKey.Unknown, None, modifiers))
-        case None                               => chord(key, modifiers).toList
+        case Some(inputKey) => List(KeyStrokeInfo(inputKey, None, modifiers))
+        case None           => chord(key, modifiers).toList
 
   /** Shift is carried by the key type, not the modifiers, so a translator only sees the Ctrl and Alt it acts on. */
   private def tabStroke(modifiers: Set[Modifier]): KeyStrokeInfo =
