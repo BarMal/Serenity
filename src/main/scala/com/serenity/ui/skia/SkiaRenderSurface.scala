@@ -428,17 +428,25 @@ final class SkiaRenderSurface(
     alphaRef.set(math.round(clamped * OpaqueAlpha))
 
   override def strokeRect(x: Int, y: Int, width: Int, height: Int, color: RenderColor, strokeWidth: Float): Unit =
-    val px    = metrics.toPixelX(x)
-    val py    = metrics.toPixelY(y)
-    val pw    = width * metrics.charWidth
-    val ph    = height * metrics.lineHeight
+    strokePixelRect(
+      PixelRect(metrics.toPixelX(x), metrics.toPixelY(y), width * metrics.charWidth, height * metrics.lineHeight),
+      color,
+      strokeWidth
+    )
+
+  def strokePixelRect(area: PixelRect, color: RenderColor, strokeWidth: Float): Unit =
     val inset = math.ceil(strokeWidth / 2).toInt
-    painted.touched(px, py, pw, ph)
+    painted.touched(area.xPx, area.yPx, area.widthPx, area.heightPx)
     stroke.setBlendMode(BlendMode.SRC_OVER)
     stroke.setColor(argbOf(color))
     stroke.setStrokeWidth(strokeWidth)
     paintRect(
-      rect((px + inset).toFloat, (py + inset).toFloat, (pw - 2 * inset).toFloat, (ph - 2 * inset).toFloat),
+      rect(
+        (area.xPx + inset).toFloat,
+        (area.yPx + inset).toFloat,
+        (area.widthPx - 2 * inset).toFloat,
+        (area.heightPx - 2 * inset).toFloat
+      ),
       stroke
     )
 

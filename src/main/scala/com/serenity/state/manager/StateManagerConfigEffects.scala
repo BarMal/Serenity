@@ -265,6 +265,8 @@ final private[manager] class StateManagerConfigEffects(
         updateAppearanceConfig(_.withPaletteSectionHeadings(enabled)).void
       case Chrome.SetPaletteRecentCount(count) =>
         updateAppearanceConfig(_.withPaletteRecentCount(count)).void
+      case Chrome.SetPaletteInlineCompletion(enabled) =>
+        updateAppearanceConfig(_.withPaletteInlineCompletion(enabled)).void
       case Chrome.SetUiElementGap(gap) => updateAppearanceConfig(_.withUiElementGap(Some(gap))).void
       case Chrome.SetUiOutlineThicknessPx(thickness) =>
         updateAppearanceConfig(_.withUiOutlineThicknessPx(thickness)).void

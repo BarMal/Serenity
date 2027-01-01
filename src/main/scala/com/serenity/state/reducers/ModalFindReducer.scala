@@ -118,22 +118,29 @@ private[reducers] object ModalFindReducer:
         case None => selected(state, id, find, Vector.empty, 0)
     }
 
+  /** Whether find still asks what `request` asked, of the same text in the active buffer. */
+  def requestStillCurrent(state: AppState, request: FindSearchRequest): Boolean =
+    askingFind(state, request).isDefined && askedBuffer(state, request).isDefined
+
+  private def askingFind(state: AppState, request: FindSearchRequest): Option[Modal.Find] =
+    state.runtime.uiSurfaces.collectFirst {
+      case UiSurface(id, SurfaceContent.ModalWorkflow(find: Modal.Find), _, _)
+          if id == request.surfaceId && find.query.text == request.query && find.options == request.options =>
+        find
+    }
+
+  private def askedBuffer(state: AppState, request: FindSearchRequest): Option[Buffer] =
+    state.persisted.buffers
+      .get(request.bufferId)
+      .filter(buffer => buffer.document.content.eq(request.content) && activeBufferId(state).contains(request.bufferId))
+
   def applyFindSearchResults(
     state: AppState,
     request: FindSearchRequest,
     results: Vector[FindResult],
     capped: Boolean
   ): AppState =
-    val currentFind = state.runtime.uiSurfaces.collectFirst {
-      case UiSurface(id, SurfaceContent.ModalWorkflow(find: Modal.Find), _, _)
-          if id == request.surfaceId && find.query.text == request.query && find.options == request.options =>
-        find
-    }
-    val currentBuffer = state.persisted.buffers
-      .get(request.bufferId)
-      .filter(buffer => buffer.document.content.eq(request.content) && activeBufferId(state).contains(request.bufferId))
-
-    (currentFind, currentBuffer) match
+    (askingFind(state, request), askedBuffer(state, request)) match
       case (Some(find), Some(buffer)) =>
         val firstAtOrAfterCaret = FindResultSet.indexAtOrAfter(results, buffer.editing.cursors.head.position)
         val landed              = withCapped(find, capped)

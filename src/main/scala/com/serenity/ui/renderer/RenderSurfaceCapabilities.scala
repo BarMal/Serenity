@@ -262,6 +262,22 @@ trait PanelOutlineDrawing:
     @unused heightPx: Int
   )(render: => Unit): Unit = render
 
+  /** [[strokeRoundRect]] along the inside of `area`, which need not be whole cells. Like [[withPixelClip]], only asked
+    * for where [[RenderSurface.addressesPixels]].
+    */
+  def strokeRoundPixelRect(
+    @unused area: PixelRect,
+    @unused corners: RoundedCorners,
+    @unused radiusPx: Int,
+    @unused color: RenderColor,
+    @unused strokeWidth: Float
+  ): Unit = ()
+
+  /** [[withRoundRectClip]] to `area`, which need not be whole cells; with nothing to round, to the plain rectangle. */
+  def withRoundPixelClip(area: PixelRect, @unused corners: RoundedCorners, @unused radiusPx: Int)(
+    render: => Unit
+  ): Unit = withPixelClip(area.xPx, area.yPx, area.widthPx, area.heightPx)(render)
+
   /** Keep drawing performed by `render` off `kept`, rects in logical pixels whose pixels the frame holds correct. A
     * redrawn row's antialiased ink reaches a little past its band, and where the neighbouring row is kept, that ink
     * would be composited onto pixels that already carry it (#2481). A surface that does not address pixels draws whole

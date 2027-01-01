@@ -215,6 +215,15 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       "palette_section_headings"
     )(boolean)(_.surfaceConfig.paletteSectionHeadings, (config, value) => config.withPaletteSectionHeadings(value)),
     field(
+      "ui.palette.inline_completion",
+      "palette.inline_completion",
+      "palette.inline.completion",
+      "palette_inline_completion"
+    )(boolean)(
+      _.surfaceConfig.paletteInlineCompletion,
+      (config, value) => config.withPaletteInlineCompletion(value)
+    ),
+    field(
       "ui.palette.recent_count",
       "palette.recent_count",
       "palette.recent.count",

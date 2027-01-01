@@ -60,7 +60,11 @@ object CommandPicker:
     val found = runner.updateSearchTerm(term)(using registry)
     picker
       .withChoices(choicesFrom(found, term), NoMatches)
-      .copy(countResults = runner.resultCount, countIsLowerBound = term.nonEmpty && reachedCap(found))
+      .copy(
+        countResults = runner.resultCount,
+        countIsLowerBound = term.nonEmpty && reachedCap(found),
+        inlineCompletion = runner.inlineCompletion
+      )
 
   def choices(runner: CommandRunner, registry: CommandRegistry, term: String): Vector[ListChoice] =
     choicesFrom(runner.updateSearchTerm(term)(using registry), term)
@@ -190,4 +194,4 @@ object CommandPicker:
       category = CommandCategory.Settings,
       label = label
     )
-    ListChoice(label, Some(detail), open, hint = value, columns = true)
+    ListChoice(label, Some(detail), open, hint = value, columns = true, completable = false)
