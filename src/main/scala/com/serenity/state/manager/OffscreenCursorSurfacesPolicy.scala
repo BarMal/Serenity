@@ -41,10 +41,8 @@ private[manager] object OffscreenCursorSurfacesPolicy:
       case _                                                                                            => false
 
   private def revealed(state: AppState, buffer: Buffer, cursor: CursorPosition, wrapCache: WrappedLineCache): AppState =
-    val surfaceConfig = state.persisted.config.surfaceConfig
     val viewport =
-      if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then
-        CursorViewport.adjustForCursorColumnMode(buffer, state, cursor, wrapCache)
+      if ColumnMode.shows(state, buffer) then CursorViewport.adjustForCursorColumnMode(buffer, state, cursor, wrapCache)
       else CursorViewport.adjustForCursor(buffer, state, cursor, wrapCache)
     withBuffer(state, buffer.copy(viewport = viewport))
 

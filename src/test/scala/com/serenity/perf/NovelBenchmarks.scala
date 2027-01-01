@@ -61,7 +61,7 @@ private[perf] object NovelBenchmarks:
       session(NovelManuscript.midChapterLine(TypingChapter))._1
     ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
       heldPageDownFrame() :: firstWheelStepAsDrawn() :: jumpAfterAPause() ::
-      otherJumpsAfterAPause()
+      otherJumpsAfterAPause() ::: NovelFindBenchmarks(TypingChapter, FarChapter, session(_))
 
   private def session(
     caretLine: Int,
@@ -419,10 +419,11 @@ private[perf] object NovelBenchmarks:
       preparedJump("go_to_heading_after_a_pause", ModalSubmit, farChapterLine) { drawn =>
         drawn.apply(RunCommand("go-to-heading") :: s"Chapter $FarChapter:".toList.map(ModalInsertChar(_)))
       },
-      // The search itself goes to the first match after the caret, the next chapter's heading; the key goes to the one after.
+      // Typing shows the next chapter's heading and the first key takes it; the timed key goes to the one after, unseen.
       preparedJump("find_after_a_pause", ModalFindNext, NovelManuscript.headingLine(TypingChapter + 2)) { drawn =>
         drawn.apply(OpenFind :: "Chapter".toList.map(ModalInsertChar(_)))
         drawn.settle()
+        drawn.apply(List(ModalFindNext))
       }
     )
 
