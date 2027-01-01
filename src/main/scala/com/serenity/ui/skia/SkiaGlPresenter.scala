@@ -84,6 +84,31 @@ final class SkiaGlPresenter private (
   def pictureOf(area: IRect): Future[Option[Image]] =
     onSdlThread(_ => drawn.get.flatMap((_, made) => Option(made.offscreen.makeImageSnapshot(area))))
 
+  /** What `render` paints in `area` (device pixels), on a surface of its own: the page is not touched. */
+  def pictureDrawn(settings: GlFrameSettings, area: IRect)(render: RenderSurface => Unit): Future[Option[Image]] =
+    onSdlThread { _ =>
+      drawn.get.map { (_, made) =>
+        val own = made.offscreen.makeSurface(area.getWidth, area.getHeight)
+        val _   = own.getCanvas.translate(-area.getLeft.toFloat, -area.getTop.toFloat)
+        val surface = SkiaRenderSurface.retaining(
+          own,
+          settings.metrics,
+          settings.font,
+          settings.logicalWidthPx,
+          settings.logicalHeightPx,
+          settings.deviceScale,
+          SkiaTextCaches.of(settings.backendCaches),
+          settings.textCaches.styledFonts,
+          keepsContent = false
+        )
+        render(surface)
+        surface.flush()
+        val image = own.makeImageSnapshot()
+        own.close()
+        image
+      }
+    }
+
   /** `callback` runs on the SDL thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
@@ -132,7 +157,7 @@ final class SkiaGlPresenter private (
         )
       }
       ink.close()
-      context.direct.flushAndSubmit(made.window, false)
+      context.direct.flushAndSubmit(made.window, SkiaGlPresenter.finishEachPresent.get)
       beforeSwap(sdl)
       val _ = sdl.glSwapWindow(window.handle)
       val _ = presented.incrementAndGet()
@@ -148,6 +173,9 @@ final class SkiaGlPresenter private (
 object SkiaGlPresenter:
 
   private val Closed = "the presenter is closed"
+
+  /** Spike only: whether a present waits for the GPU, so that no more than one is ever queued on it. */
+  val finishEachPresent = new AtomicBoolean(false)
 
   /** A presenter for `window`, or why Skia would not make a GL context for it (the cue for the raster fallback).
     * Releasing it closes its surfaces and context on the SDL thread. `beforeSwap` runs on the SDL thread just before

@@ -3,19 +3,19 @@ package com.serenity.perf
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
-import scala.concurrent.{Await, Future}
+import scala.concurrent.{Await, Future, Promise}
 
 import cats.effect.IO
 import com.serenity.keystroke.events.{Event, ModalInsertChar, ToggleCommandRunner}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
-import com.serenity.state.models.Damage
+import com.serenity.state.models.{Damage, UiSurface}
 import com.serenity.testkit.{StateManagerOwner, TestMeasure}
 import com.serenity.ui.layout.{PixelRect, ViewportSize}
-import com.serenity.ui.renderer.ScreenIdentity
+import com.serenity.ui.renderer.{OverlayViewModel, ScreenIdentity, TextOverlayRenderer}
 import com.serenity.ui.sdl.{GlProbe, Sdl, SdlGlWindow}
 import com.serenity.ui.skia.{GlFrameSettings, MovingPanel, SkiaGlPresenter}
-import org.jetbrains.skia.{IRect, Rect}
+import org.jetbrains.skia.{IRect, Image, Rect}
 
 /** Animation spike (unmerged): the real palette, moved as a picture through the GL window's own presenter. Each frame
   * is timed from asking for it to the end of its swap, whole round trip to the SDL thread included.
@@ -117,13 +117,150 @@ object AnimSpikePresenter:
         case ((x, y), (now, drawn)) =>
           println(s"  differs at ${x / scale},${y / scale}: $now, drawn $drawn")
       }
-      AnimSpikeMotion.play(s"gl_presenter.${scale}x")(pose)
       presenter.showPanel(None)
       await(presenter.drained())
-      AnimSpikeMotion.play(s"gl_presenter_page_alone.${scale}x") { _ =>
+
+      // --- what starting costs: today's opening frame, then the same with the panel on a surface of its own
+      val closing = DamageProducer.forTransition(open, page)
+      val scene =
+        caches.authoritativeScene.forState(open, grid, LaptopFrameBenchmarks.codeFont, LaptopFrameBenchmarks.textFont)
+      val palette = OverlayViewModel
+        .fromState(open, scene)
+        .all
+        .filterNot(_.surfaceId.exists(id => id == UiSurface.TabBarSurfaceId || id == UiSurface.StatusLineSurfaceId))
+        .maxBy(view => view.rect.width * view.rect.height)
+      val uiFont = com.serenity.testkit.TestFontSpecs.logical("SansSerif", 12f)
+      def ownPicture(): Image = await(
+        presenter.pictureDrawn(settings, device(at)) { surface =>
+          surface.text.setFont(uiFont)
+          TextOverlayRenderer.render(
+            surface,
+            palette,
+            open.persisted.theme,
+            open.persisted.config,
+            cursorVisible = false,
+            uiFont,
+            metrics,
+            caches.measuredAdvances,
+            grid
+          )
+        }
+      ).getOrElse(sys.error("no picture"))
+      def samples(count: Int)(work: => Unit)(undo: => Unit): Vector[Double] =
+        (0 until count).toVector.map { _ =>
+          val t0 = System.nanoTime()
+          work
+          val ms = (System.nanoTime() - t0) / 1e6
+          undo
+          ms
+        }
+      def report(label: String, all: Vector[Double]): Unit =
+        val ms = all.drop(all.size / 3).sorted
+        println(
+          f"$label.${scale}x  n=${ms.size} p50=${ms(ms.size / 2)}%.2f ms p95=${ms(ms.size * 95 / 100)}%.2f ms max=${ms.last}%.2f ms"
+        )
+      def shownNow(): Unit =
         presenter.requestPresent()
         await(presenter.drained())
+      val first = AnimSpikeMotion.poses(AnimSpikeMotion.motions.head, 144).head
+      def startMoving(): Unit =
+        val image = ownPicture()
+        val whole = device(at)
+        presenter.showPanel(
+          Some(
+            MovingPanel(
+              image,
+              Rect.Companion
+                .makeLTRB(whole.getLeft.toFloat, whole.getTop.toFloat, whole.getRight.toFloat, whole.getBottom.toFloat),
+              first.alpha
+            )
+          )
+        )
+        await(presenter.drained())
+      (1 to 1).foreach { round =>
+        report(
+          s"open.as_today.$round",
+          samples(90) { frames.render(open, opening); shownNow() } { frames.render(page, closing); shownNow() }
+        )
+        report(
+          s"open.first_motion_frame.$round",
+          samples(90)(startMoving()) { presenter.showPanel(None); await(presenter.drained()) }
+        )
       }
+
+      // --- a key typed in the document while the palette fades away, against the same key with nothing moving
+      presenter.showPanel(None)
+      val _        = after(com.serenity.keystroke.events.ModalDismiss)
+      val picture2 = ownPicture()
+      frames.render(state, Damage.Everything)
+      shownNow()
+      val waiting = AtomicReference(Option.empty[Promise[Long]])
+      presenter.onRendered(() => waiting.getAndSet(None).foreach(_.success(System.nanoTime())))
+      def leaving(hz: Int) = AnimSpikeMotion.poses(AnimSpikeMotion.motions(2), hz)
+      val random           = scala.util.Random(5)
+      val typing = SkiaGlFrameBenchmarks.Renderer(
+        metrics,
+        grid,
+        render =>
+          val shown = Promise[Long]()
+          await(presenter.draw(settings) { surface =>
+            render(surface); surface.flush(); waiting.set(Some(shown))
+          })
+            .fold(reason => sys.error(reason), identity)
+          presenter.requestPresent()
+          val _ = await(shown.future)
+        ,
+        caches
+      )
+      typing.render(state, Damage.Everything)
+      def key(moving: Boolean, hz: Int = 144, panel: Boolean = true): Double =
+        val animator = new Thread(() =>
+          val start = System.nanoTime()
+          leaving(hz).zipWithIndex.foreach { (next, n) =>
+            val due = start + ((n + 1) * 1e9 / hz).toLong
+            java.util.concurrent.locks.LockSupport.parkNanos(due - System.nanoTime())
+            val whole = device(at)
+            if !panel then presenter.requestPresent()
+            else
+              presenter.showPanel(
+                Some(
+                  MovingPanel(
+                    picture2,
+                    Rect.Companion.makeXYWH(
+                      whole.getLeft.toFloat,
+                      (whole.getTop + next.dy * scale).toFloat,
+                      whole.getWidth.toFloat,
+                      whole.getHeight.toFloat
+                    ),
+                    next.alpha
+                  )
+                )
+              )
+          }
+          presenter.showPanel(None)
+        )
+        if moving then animator.start()
+        Thread.sleep(15L + random.nextInt(140))
+        val before = state
+        val typed  = after(com.serenity.keystroke.events.InsertChar(('a' + random.nextInt(26)).toChar))
+        val damage = DamageProducer.forTransition(before, typed)
+        val t0     = System.nanoTime()
+        typing.render(typed, damage)
+        val ms = (System.nanoTime() - t0) / 1e6
+        if moving then animator.join()
+        Thread.sleep(20)
+        ms
+      def compare(label: String, hz: Int, panel: Boolean, finish: Boolean): Unit =
+        SkiaGlPresenter.finishEachPresent.set(finish)
+        val pairs = (0 until 90).toVector.map(_ => (key(moving = false), key(moving = true, hz, panel)))
+        report(s"typing.$label.still", pairs.map(_._1))
+        report(s"typing.$label.moving", pairs.map(_._2))
+      compare("fade_144", 144, panel = true, finish = false)
+      compare("fade_60", 60, panel = true, finish = false)
+      compare("presents_only_144", 144, panel = false, finish = false)
+      compare("fade_144_finished", 144, panel = true, finish = true)
+      compare("fade_60_finished", 60, panel = true, finish = true)
+      SkiaGlPresenter.finishEachPresent.set(false)
 
   def main(args: Array[String]): Unit =
     import cats.effect.unsafe.implicits.global
