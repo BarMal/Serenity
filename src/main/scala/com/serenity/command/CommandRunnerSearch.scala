@@ -76,12 +76,14 @@ private[command] object CommandRunnerSearch:
     // two or more words, and only once one of them is in the name: "look corner" narrows to UI Corner Radius, while
     // "look" alone does not list every setting under Look.
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
-    def narrowedByPath         = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
+    def narrowedByPath = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
+    // Whole words only: an id's namespace ("keymap-...") would otherwise answer for "key".
+    def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.id.split(' ').contains)
     if haystack.label == term then Some(0)
     else if haystack.id == term then Some(1)
     else if haystack.label.startsWith(term) then Some(2)
     else if allMatch(haystack.label) then Some(if haystack.isGenerated then 4 else 3)
-    else if haystack.id.startsWith(term) || allMatch(haystack.id) then Some(5)
+    else if idHasEveryWord then Some(5)
     else if haystack.isGenerated then Option.when(allMatch(haystack.labelAndHint) || narrowedByPath)(LastResortRank)
     else if narrowedByPath then Some(6)
     else if allMatch(haystack.labelAndHint) then Some(7)

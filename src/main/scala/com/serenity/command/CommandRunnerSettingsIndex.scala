@@ -42,7 +42,8 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
     if lowerTerm.length < 3 then Nil
     else
       val exactGroup = exactSettingsGroup(lowerTerm).toList
-      exactGroup ++ matchingSettingLeaves(lowerTerm) ++ matchingSettingsGroups(lowerTerm).filterNot(exactGroup.contains)
+      val groups     = matchingSettingsGroups(lowerTerm).filterNot(exactGroup.contains)
+      exactGroup ++ matchingSettingLeaves(lowerTerm, anyGroupMatches = exactGroup.nonEmpty || groups.nonEmpty) ++ groups
 
   private def exactSettingsGroup(term: String): Option[CommandSurfaceItem.GroupItem] =
     def matches(group: SearchableGroup): Boolean = group.label == term || group.id == term
@@ -53,15 +54,16 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
       .orElse(searchableGroups.find(matches))
       .map(_.group)
 
-  // A group answers for its own name and hint only: its settings are listed themselves, above it. The global copy of a
-  // group comes before a preset page's copy of the same group.
+  // A group answers for its own name and hint only: its settings are listed themselves, above it. Its hint must hold
+  // the query as written, since a hint is a sentence that holds many words. The global copy of a group comes before a
+  // preset page's copy of the same group.
   private def matchingSettingsGroups(lowerTerm: String): List[CommandSurfaceItem.GroupItem] =
-    val terms = lowerTerm.split(" ").filter(_.nonEmpty).toList
+    val terms                  = lowerTerm.split(" ").filter(_.nonEmpty).toList
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
     def rank(searchable: SearchableGroup): Option[Int] =
       if searchable.label.startsWith(lowerTerm) then Some(0)
       else if allMatch(searchable.label) then Some(1)
-      else Option.when(allMatch(searchable.searchText))(2)
+      else Option.when(searchable.searchText.contains(lowerTerm))(2)
     searchableGroups.zipWithIndex
       .flatMap((searchable, index) =>
         rank(searchable).map(searchable.group -> (searchable.group.id.startsWith("settings-preset-"), _, index))
@@ -69,12 +71,13 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
       .sortBy(_._2)
       .map(_._1)
 
-  private def matchingSettingLeaves(term: String): List[CommandSurfaceItem.SettingSearchItem] =
+  // A setting found only in a generated explanation is listed only when nothing else is, a group included.
+  private def matchingSettingLeaves(term: String, anyGroupMatches: Boolean): List[CommandSurfaceItem.SettingSearchItem] =
     val terms = term.split(" ").filter(_.nonEmpty).toList
     val ranked = searchableLeaves
-      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> _))
+      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> choiceRank(leaf, _)))
     val better = ranked.filter(_._2 < CommandRunnerSearch.LastResortRank)
-    (if better.nonEmpty then better else ranked)
+    (if better.nonEmpty || anyGroupMatches then better else ranked)
       .sortBy { case (item, rank) => (rank, item.breadcrumb, item.targetItemId) }
       .map(_._1)
       .distinctBy(_.targetItemId)
@@ -114,6 +117,7 @@ object CommandRunnerSettingsIndex:
   final private case class SettingLeaf(
       item: CommandSurfaceItem,
       isPresetScoped: Boolean,
+      isPickerChoice: Boolean,
       haystack: CommandRunnerSearch.SettingHaystack,
       searchItem: CommandSurfaceItem.SettingSearchItem
   )
@@ -133,6 +137,7 @@ object CommandRunnerSettingsIndex:
           SettingLeaf(
             item = child,
             isPresetScoped = isPresetScoped,
+            isPickerChoice = isValuePickerGroup(group),
             haystack = CommandRunnerSearch.SettingHaystack.of(child, breadcrumb),
             searchItem = CommandSurfaceItem.SettingSearchItem(
               id = s"settings-search:${child.id}",
@@ -148,6 +153,12 @@ object CommandRunnerSettingsIndex:
           )
         )
     }
+
+  // A picker's choice (a font family, a buffer language) is one of its row's values: found by its exact name, as
+  // "markdown" finds Buffer Language > Markdown, and otherwise only when nothing else is, so "Unifont" never crowds the
+  // font settings out of a search for "font".
+  private def choiceRank(leaf: SettingLeaf, rank: Int): Int =
+    if leaf.isPickerChoice && rank > 1 then CommandRunnerSearch.LastResortRank else rank
 
   // issue #1060: a family-of-CommandItems picker (e.g. `code-font`, `rich-text-font-family`) is an inline value
   // editor embedded in its parent settings row, not an independent navigable settings section -- it has no children
