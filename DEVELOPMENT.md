@@ -470,9 +470,10 @@ does) and travels in the Linux packages as `app/natives/libSDL3.so.0`; the launc
   the whole surface is copied. On Wayland without vsync the swap also tells the compositor what changed. Everything runs on the window's SDL thread in the order the
   calls were made (`SdlGlWindow.post`); drawing is never skipped, and a run of present requests that has not started
   is one present. A panel in motion (`showPanel`) is a picture drawn over the page at each present, and only the
-  presents it asks for wait for the GPU, so that typing during a fade is not held up. A resize or a scale change makes
-  new surfaces, which is the renderer's cue for a cold frame. A GPU surface has no CPU pixels to move in place, so the
-  scroll move (`copyPixels`) draws a snapshot of the rows at their new offset instead (`SkiaPixelMover`).
+  presents it asks for wait for the GPU, so that typing during a fade is not held up. The picture is drawn once
+  (`pictured`), on a surface of its own, and closed by `release`. A resize or a scale change makes new surfaces, which
+  is the renderer's cue for a cold frame. A GPU surface has no CPU pixels to move in place, so the scroll move
+  (`copyPixels`) draws a snapshot of the rows at their new offset instead (`SkiaPixelMover`).
 - `GuiWindowSelection` opens the chosen window with its painter (`GuiWindow`). `SdlGuiWindow` puts the SDL one together:
   `SdlWindowHost` (input, and no menu bar or file dialogs, so the application shows its own forms), `SdlWindowControl`
   and `SdlFramePainter`. Not there yet: the renderer trial.

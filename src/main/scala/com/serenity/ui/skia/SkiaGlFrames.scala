@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import scala.util.Try
 
-import com.serenity.ui.layout.CellMetrics
+import com.serenity.ui.layout.{CellMetrics, PixelRect}
 import com.serenity.ui.renderer.{
   BackendCaches,
   DeviceArea,
@@ -12,6 +12,7 @@ import com.serenity.ui.renderer.{
   ScreenIdentity,
   SurfaceTextCaches
 }
+import org.jetbrains.skia.{IRect, Surface}
 
 /** What the renderer needs to draw one frame of a GL window: the geometry it lays out for and the caches it draws with.
   * The frame's pixel size follows from the logical size and the scale; `window` is the window's own, where it differs.
@@ -53,7 +54,7 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
   private[skia] def drawNoting(settings: GlFrameSettings)(
     render: RenderSurface => Unit
   ): Either[String, WindowChange] =
-    targets.ensure(settings).flatMap { made =>
+    page(settings).flatMap { made =>
       val changes = ChangeRecorder(
         settings.deviceScale,
         settings.deviceScale,
@@ -61,33 +62,79 @@ final class SkiaGlFrames private (context: SkiaGlContext, targets: SkiaGlTargets
         made.offscreen.getHeight,
         new PresentPhases
       )
-      val surface = SkiaRenderSurface.retaining(
-        made.offscreen,
-        settings.metrics,
-        settings.font,
-        settings.logicalWidthPx,
-        settings.logicalHeightPx,
-        settings.deviceScale,
-        SkiaTextCaches.of(settings.backendCaches),
-        settings.textCaches.styledFonts,
-        screen = Some(settings.screen),
-        changes = Some(changes)
-      )
-      Try {
-        render(surface)
-        surface.flush()
-      }.toEither.left
-        .map(failure => Option(failure.getMessage).getOrElse(failure.getClass.getName))
-        .map { _ =>
-          context.direct.flushAndSubmit(made.offscreen, false)
-          WindowChange.Areas(changes.moves.map(movedOver) ++ changes.paintRecords)
-        }
+      val surface = surfaceOver(made.offscreen, settings, screen = Some(settings.screen), changes = Some(changes))
+      rendered(surface)(render).map { _ =>
+        context.direct.flushAndSubmit(made.offscreen, false)
+        WindowChange.Areas(changes.moves.map(movedOver) ++ changes.paintRecords)
+      }
     }
 
   /** Where rows were moved to; where they came from, a frame paints whatever it leaves there. */
   private def movedOver(move: RasterCopyPlan.Move): DeviceArea =
     move.area.copy(top = move.area.top + move.dyPx)
 
+  /** What `render` paints in `area` (logical pixels) of a frame, on a surface of its own that starts out clear. */
+  def picture(settings: GlFrameSettings, area: PixelRect)(render: RenderSurface => Unit): Either[String, MovingPanel] =
+    val covered = SkiaGlFrames.deviceArea(area, settings.deviceScale)
+    page(settings)
+      .flatMap(made =>
+        Try(Option(made.offscreen.makeSurface(covered.getWidth, covered.getHeight))).toEither.left
+          .map(reasonOf)
+          .flatMap(_.toRight(s"Skia could not make a ${covered.getWidth}x${covered.getHeight} GL surface"))
+      )
+      .flatMap { own =>
+        val _       = own.getCanvas.translate(-covered.getLeft.toFloat, -covered.getTop.toFloat)
+        val surface = surfaceOver(own, settings, screen = None, keepsContent = false)
+        val panel = rendered(surface)(render).map { _ =>
+          context.direct.flushAndSubmit(own, false)
+          MovingPanel(own.makeImageSnapshot(), covered.toRect(), opacity = 1f)
+        }
+        own.close()
+        panel
+      }
+
+  private def page(settings: GlFrameSettings): Either[String, SkiaGlTargets.Made] =
+    targets.ensure(settings)
+
+  private def surfaceOver(
+    target: Surface,
+    settings: GlFrameSettings,
+    screen: Option[ScreenIdentity],
+    changes: Option[ChangeRecorder] = None,
+    keepsContent: Boolean = true
+  ): SkiaRenderSurface =
+    SkiaRenderSurface.retaining(
+      target,
+      settings.metrics,
+      settings.font,
+      settings.logicalWidthPx,
+      settings.logicalHeightPx,
+      settings.deviceScale,
+      SkiaTextCaches.of(settings.backendCaches),
+      settings.textCaches.styledFonts,
+      screen = screen,
+      changes = changes,
+      keepsContent = keepsContent
+    )
+
+  private def rendered(surface: SkiaRenderSurface)(render: RenderSurface => Unit): Either[String, Unit] =
+    Try {
+      render(surface)
+      surface.flush()
+    }.toEither.left.map(reasonOf)
+
+  private def reasonOf(failure: Throwable): String =
+    Option(failure.getMessage).getOrElse(failure.getClass.getName)
+
 object SkiaGlFrames:
 
   def apply(context: SkiaGlContext, targets: SkiaGlTargets): SkiaGlFrames = new SkiaGlFrames(context, targets)
+
+  /** The device pixels `area` touches, whole. */
+  private def deviceArea(area: PixelRect, scale: Double): IRect =
+    IRect.Companion.makeLTRB(
+      math.floor(area.xPx * scale).toInt,
+      math.floor(area.yPx * scale).toInt,
+      math.ceil((area.xPx + area.widthPx) * scale).toInt,
+      math.ceil((area.yPx + area.heightPx) * scale).toInt
+    )

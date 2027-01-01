@@ -102,7 +102,7 @@ private[perf] object ScalingBenchmarks:
   /** A damaged frame must match a cold one pixel for pixel, at an edge two panes share as everywhere else (#2481). */
   private def verifySplitFrames(
     name: String,
-    transition: LaptopFrameBenchmarks.AlternatingTransition
+    transition: AlternatingTransition
   ): Unit =
     List.fill(2)(()).foreach { _ =>
       val (expected, drawn) = transition.drawNext()
