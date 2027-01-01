@@ -224,6 +224,7 @@ final class RendererFrameState(initialCapacity: Int):
     surface.persistentContentKey.foreach(key => previousSnapshots.put(key, snapshots))
 
   private[renderer] val screenSnapshots = new ScreenSnapshots(cacheCapacity)
+  private[renderer] val screenPanels    = new ScreenPanels(cacheCapacity)
 
   /** Each pane's [[PaneFrameRecord.rowOverlays]] as of the previous frame planned for a surface, to find the rows whose
     * ghost or readout changed without any buffer damage saying so.
@@ -348,6 +349,7 @@ final class RendererFrameState(initialCapacity: Int):
     screenScrollbars.remove(screenToken)
     screenRowSpills.remove(screenToken)
     screenSnapshots.forget(screenToken)
+    screenPanels.forget(screenToken)
 
   /** Folds `damage` into every buffer identity already being tracked for `output`'s screen (every identity, if there is
     * no output to scope by), via [[DamageAccumulator.accumulateBuffers]] -- called unconditionally on every frame,
