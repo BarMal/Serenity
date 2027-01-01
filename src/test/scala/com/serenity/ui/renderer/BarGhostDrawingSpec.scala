@@ -81,7 +81,10 @@ class BarGhostDrawingSpec extends AnyFlatSpec with Matchers:
   }
 
   private def typedEndPx(runs: List[MockRenderSurface#DrawRunPxCall], typed: String): Double =
-    runs.find(_.s == typed).map(run => run.xPx + advances.advanceOf(typed, font).toDouble).getOrElse(fail("no typed run"))
+    runs
+      .find(_.s == typed)
+      .map(run => run.xPx + advances.advanceOf(typed, font).toDouble)
+      .getOrElse(fail("no typed run"))
 
   "What follows the caret" should "sit on the typed text's baseline" in {
     for ghost <- List(QueryGhost.Rest(" Numbers"), elsewhere) do

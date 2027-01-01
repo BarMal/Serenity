@@ -205,9 +205,9 @@ object ListPickerComposition:
       case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
         math.ceil((advances.advanceOf(text, font) + 2 * insetPx) / cellPx).toInt
 
-  /** Cells for the count's box. "No matches", unlike a count of mostly digits, is wider in the interface font than
-    * its characters are in cells once the row's insets are taken, so laid out in cells it gets a cell more; its text
-    * stays right-aligned.
+  /** Cells for the count's box. "No matches", unlike a count of mostly digits, is wider in the interface font than its
+    * characters are in cells once the row's insets are taken, so laid out in cells it gets a cell more; its text stays
+    * right-aligned.
     */
   private def countCellsOf(text: String, measure: TextMeasure): Int =
     measure match

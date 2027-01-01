@@ -251,7 +251,12 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
       .activate(registry, AppConfig.conventional.withPaletteStyle(PaletteStyle.Bar))
       .openSettingsAt("settings-interface-layout", Some("palette-inline-completion"), "palette inline completion")
     val hints = SurfaceContentResolver
-      .resolve(SurfaceContent.CommandPalette(runner), LayoutRect(0, 0, 90, 12), SurfaceRenderMode.Floating, showKeyHints = true)
+      .resolve(
+        SurfaceContent.CommandPalette(runner),
+        LayoutRect(0, 0, 90, 12),
+        SurfaceRenderMode.Floating,
+        showKeyHints = true
+      )
       .keyHintRow
       .map(_.plainText)
 

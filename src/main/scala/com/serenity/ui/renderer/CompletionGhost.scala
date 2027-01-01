@@ -36,8 +36,8 @@ private[renderer] object CompletionGhost:
     }
     val startPx = cellMetrics.toPixelX(x) + advances.advanceOf(row.plainText, font) +
       (if clearOfCaret then caretWidthPx else 0)
-    val shown   = fitted(row.ghost, maxRightXPx - startPx, advances.advanceOf(_, font).toDouble)
-    val starts  = shown.scanLeft(startPx.toFloat)((atPx, part) => atPx + advances.advanceOf(part.text, font))
+    val shown  = fitted(row.ghost, maxRightXPx - startPx, advances.advanceOf(_, font).toDouble)
+    val starts = shown.scanLeft(startPx.toFloat)((atPx, part) => atPx + advances.advanceOf(part.text, font))
     shown.zip(starts).foreach { (part, atPx) =>
       surface.setForegroundColor(if part.muted then theme.muted else foreground)
       surface.text.drawRunPx(
