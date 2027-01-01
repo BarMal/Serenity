@@ -16,6 +16,7 @@ import fs2.Stream
   */
 final private[sdl] class SdlEventHub private (
     current: Ref[IO, GlWindowState],
+    latest: AtomicReference[GlWindowState],
     closed: Deferred[IO, Unit],
     backlog: SdlEventBacklog
 ):
@@ -29,6 +30,9 @@ final private[sdl] class SdlEventHub private (
 
   def state: IO[GlWindowState] = current.get
 
+  /** [[state]], read without waiting, for a thread that does not run `IO`. */
+  def stateNow: GlWindowState = latest.get()
+
   /** The pixel size to lay out for after a resize or a scale change, once, until the next one. */
   def takeResize: IO[Option[(Int, Int)]] = current.modify(_.takeResize)
 
@@ -41,6 +45,7 @@ final private[sdl] class SdlEventHub private (
   def publish(stamped: SdlEvent.Stamped, scale: Double): IO[Unit] =
     current
       .updateAndGet(_.after(stamped.event, scale))
+      .flatTap(now => IO(latest.set(now)))
       .flatTap(now => closed.complete(()).void.whenA(now.closeRequested))
       .productR(IO.defer(watcher.get()(stamped.event, scale)).handleErrorWith(reported))
       .productR(backlog.offer(stamped))
@@ -52,8 +57,13 @@ private[sdl] object SdlEventHub:
   val Backlog: Int = 1024
 
   def create(start: GlWindowState): IO[SdlEventHub] =
-    (Ref.of[IO, GlWindowState](start), Deferred[IO, Unit], SdlEventBacklog.create(Backlog))
-      .mapN(new SdlEventHub(_, _, _))
+    (
+      Ref.of[IO, GlWindowState](start),
+      IO(new AtomicReference(start)),
+      Deferred[IO, Unit],
+      SdlEventBacklog.create(Backlog)
+    )
+      .mapN(new SdlEventHub(_, _, _, _))
 
   /** Publishes each batch `next` gives, which waits until there is one, until it is cancelled. */
   def pump(next: IO[SdlEventLoop.Batch], hub: SdlEventHub): IO[Nothing] =
