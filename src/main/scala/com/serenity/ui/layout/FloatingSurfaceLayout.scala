@@ -20,30 +20,34 @@ object FloatingSurfaceLayout:
     topYOverride: Option[Int] = None,
     forcedHeight: Option[Int] = None
   ): Option[LayoutRect] =
-    state.persisted.layout.activeEditorPaneId match
+    val caretPane = for
+      paneId   <- state.persisted.layout.activeEditorPaneId
+      pane     <- state.persisted.layout.editorPanes.get(paneId)
+      bufferId <- pane.bufferId
+      buffer   <- state.persisted.buffers.get(bufferId)
+    yield (paneId, buffer)
+    caretPane match
       case None if placedWithoutCaret(surface.content) =>
         state.runtime.viewportSize.map(caretlessRect(surface.content, _, state, topYOverride, forcedHeight))
-      case _ =>
-        for
-          paneId     <- state.persisted.layout.activeEditorPaneId
-          pane       <- state.persisted.layout.editorPanes.get(paneId)
-          paneLayout <- panes.layouts.get(paneId)
-          bufferId   <- pane.bufferId
-          buffer     <- state.persisted.buffers.get(bufferId)
-          rect <- calculateFloatingSurfaceRect(
-            surface,
-            buffer,
-            paneId,
-            paneLayout.contentRect,
-            panes,
-            state,
-            topYOverride,
-            forcedHeight
+      case None => None
+      case Some((paneId, buffer)) =>
+        panes.layouts
+          .get(paneId)
+          .flatMap(paneLayout =>
+            calculateFloatingSurfaceRect(
+              surface,
+              buffer,
+              paneId,
+              paneLayout.contentRect,
+              panes,
+              state,
+              topYOverride,
+              forcedHeight
+            )
           )
-        yield rect
 
-  /** Surfaces that hold the keyboard the moment they open, so with no editor pane (the start page) they still need a
-    * place: left without one, they took every key while drawn nowhere.
+  /** Surfaces that hold the keyboard the moment they open, so with no caret (the start page, or a pane left empty by
+    * closing its last document) they still need a place: left without one, they took every key while drawn nowhere.
     */
   private def placedWithoutCaret(content: SurfaceContent): Boolean =
     content match
@@ -59,9 +63,9 @@ object FloatingSurfaceLayout:
     topYOverride: Option[Int],
     forcedHeight: Option[Int]
   ): LayoutRect =
-    val window   = LayoutRect(0, 0, viewport.width, viewport.height)
-    val width    = FloatingSurfaceSizing.width(content, state, window)
-    val top      = topYOverride.getOrElse(viewport.height / 5)
+    val window = LayoutRect(0, 0, viewport.width, viewport.height)
+    val width  = FloatingSurfaceSizing.width(content, state, window)
+    val top    = topYOverride.getOrElse(viewport.height / 5)
     val height = forcedHeight.getOrElse(
       calculateFloatingSurfaceHeight(content, width, viewport.height, state, viewport.height - top)
     )
