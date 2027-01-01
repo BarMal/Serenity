@@ -108,6 +108,12 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
     ghost(bar("zzz")) shouldBe Some(QueryGhost.Notice(ListPicker.NoMatches))
   }
 
+  it should "say so in the same words whatever its source calls an empty result" in {
+    val commandsEmpty = bar("zzz").copy(items = Loadable.Empty(CommandPicker.NoMatches))
+
+    ghost(commandsEmpty) shouldBe Some(QueryGhost.Notice("No matches"))
+  }
+
   it should "show what Enter would run with an empty query, and nothing when Enter would run nothing" in {
     ghost(bar("")) shouldBe Some(QueryGhost.Elsewhere("Toggle Line Numbers"))
     ghost(bar("", Vector(refused))) shouldBe None

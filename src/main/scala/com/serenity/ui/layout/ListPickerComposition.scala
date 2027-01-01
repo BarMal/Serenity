@@ -235,8 +235,8 @@ object ListPickerComposition:
         choices.selectedItem
           .filter(choice => choice.disabledReason.isEmpty && !choice.label.equalsIgnoreCase(typed.trim))
           .map(choice => QueryGhost.Elsewhere(choice.label))
-      case Loadable.Empty(text) if typed.nonEmpty => Some(QueryGhost.Notice(text))
-      case _                                      => None
+      case Loadable.Empty(_) if typed.nonEmpty => Some(QueryGhost.Notice(ListPicker.NoMatches))
+      case _                                   => None
 
   /** The rows under the choices: a refusal reason, then the key hints. */
   private def trailingRows(picker: ListPicker): Int = picker.message.size + shownFooter(picker).size
