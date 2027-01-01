@@ -1,5 +1,7 @@
 package com.serenity.config
 
+import com.serenity.keystroke.Modifier
+
 extension (trigger: HotkeyTrigger)
 
   /** The trigger as a person reads it on `osName`: `Cmd+P` on macOS, `Ctrl+P` elsewhere. [[HotkeyTrigger.render]] stays
@@ -12,6 +14,16 @@ extension (trigger: HotkeyTrigger)
     (parts.take(modifiers) :+ parts.drop(modifiers).mkString("+"))
       .map(part => HotkeyTriggerLabel.name(part, onMac))
       .mkString("+")
+
+  /** The trigger as the person reads it here: [[label]] on the platform this runs on. Use it for every key shown. */
+  def shown: String = trigger.label(HotkeyOverrides.runningOs)
+
+/** Modifiers held without a key, such as a summon chord, written as [[label]] writes them on `osName`. */
+def labelModifiers(modifiers: Set[Modifier], osName: String): String =
+  val onMac = osName.toLowerCase(java.util.Locale.ROOT).contains("mac")
+  List(Modifier.Ctrl -> "ctrl", Modifier.Alt -> "alt", Modifier.Meta -> "meta", Modifier.Shift -> "shift")
+    .collect { case (modifier, name) if modifiers.contains(modifier) => HotkeyTriggerLabel.name(name, onMac) }
+    .mkString("+")
 
 private object HotkeyTriggerLabel:
 
