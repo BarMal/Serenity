@@ -7,6 +7,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
 import com.serenity.state.reducers.AppEffect
+import com.serenity.testkit.TestPaths
 import com.serenity.ui.layout.{Location, Symbol, SymbolKind}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +19,7 @@ class BookSymbolNavigationSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val dir    = Path.of("/books/night")
+  private val dir    = TestPaths.absolute("books/night")
   private val first  = dir.resolve("01.md")
   private val second = dir.resolve("02.md")
   private val third  = dir.resolve("03.md")
@@ -111,7 +112,7 @@ class BookSymbolNavigationSpec extends AnyFlatSpec with Matchers:
   }
 
   "Document symbol navigation outside a book" should "still come round the document" in {
-    val state = editing(Path.of("/elsewhere/notes.md"), "# Notes\none\n", CursorPosition(1, 0), chapters)
+    val state = editing(TestPaths.absolute("elsewhere/notes.md"), "# Notes\none\n", CursorPosition(1, 0), chapters)
 
     next(state) match
       case NavigationOutcome.Applied(result) =>

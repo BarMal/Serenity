@@ -66,6 +66,10 @@ object PreservedPixels:
   private def clipper(surface: RenderSurface): Option[PanelOutlineDrawing] =
     surface.panelOutlines.filter(_.keepsOffPixels).filter(_ => surface.addressesPixels)
 
+  /** Runs `paint` off `kept`, where `surface` can clip. */
+  def keepingOff(surface: RenderSurface, kept: List[PixelRect])(paint: => Unit): Unit =
+    clipper(surface).filter(_ => kept.nonEmpty).fold(paint)(_.withoutPixels(joinedRows(kept))(paint))
+
   /** Whether `surface` can keep painting off the pixels a frame holds, so that the planner need not clear the rows
     * beside a redrawn one and repaint them whole.
     */

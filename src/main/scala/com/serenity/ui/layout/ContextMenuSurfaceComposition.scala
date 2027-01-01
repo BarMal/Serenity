@@ -1,6 +1,7 @@
 package com.serenity.ui.layout
 
-import com.serenity.state.models.{ContextMenu, ContextMenuAction, ContextMenuItem}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.state.models.{AppState, ContextMenu, ContextMenuAction, ContextMenuItem, SurfaceContent}
 
 /** Declarative composition plan for the editor's right-click context menu (issue #819, slice 2). Mirrors
   * `ModalSurfaceComposition`'s pattern: one resolved plan produces both the paint boxes and the hit regions, from the
@@ -49,6 +50,95 @@ object ContextMenuSurfaceComposition:
     val rows = (menu.title :: footer.toList).map(CharWidth.ofText) ++ items
     rows.maxOption.getOrElse(0) + (2 * RowPaddingCells)
 
+  /** The menu in `frameRect` as `state` has its rows: as tall as the interface font and density make them where text is
+    * measured, and whole cells on a grid. Painting, the mouse, submenus and assistive technology all read this one.
+    */
+  def forState(menu: ContextMenu, frameRect: LayoutRect, state: AppState): ResolvedSurfaceComposition =
+    composed(menu, rowsFor(menu, frameRect, state))
+
+  /** The cell in the middle of each row, for what places rows by whole cells. */
+  def rowSlots(menu: ContextMenu, frameRect: LayoutRect, state: AppState): List[SurfaceContentRowSlot] =
+    rowsFor(menu, frameRect, state).rects.map((kind, rect) =>
+      SurfaceContentRowSlot(kind, math.floor(rect.y + rect.height / 2).toInt)
+    )
+
+  /** Where each row of a menu's `window` is, inside `bounds`. */
+  final private case class PlacedRows(
+      bounds: LogicalPixelRect,
+      window: SurfaceItemWindow,
+      rects: List[(SurfaceContentRowKind, LogicalPixelRect)],
+      frame: Option[LogicalPixelRect] = None
+  )
+
+  private def composed(menu: ContextMenu, rows: PlacedRows): ResolvedSurfaceComposition =
+    plan(rows.bounds, boxesFor(menu, rows.window, rows.rects)).copy(frame = rows.frame)
+
+  private def rowsFor(menu: ContextMenu, frameRect: LayoutRect, state: AppState): PlacedRows =
+    MenuRowHeight.of(state) match
+      case Some(row) => measured(menu, frameRect, row, row.topPx(menu, state))
+      case None =>
+        val (gapRows, targetRows) = gridRows(menu, state)
+        onGrid(menu, frameRect, gapRows, targetRows)
+
+  /** The cells a frame needs for every row [[forState]] would like to give `menu`. */
+  def frameHeightFor(menu: ContextMenu, state: AppState): Int =
+    MenuRowHeight.of(state) match
+      case Some(row) =>
+        row.cellsFor(row.topPx(menu, state) + row.frameHeightPx(1 + footerRows(menu), menu.items.size))
+      case None =>
+        val (gapRows, targetRows) = gridRows(menu, state)
+        frameHeight(menu, gapRows, targetRows)
+
+  private def gridRows(menu: ContextMenu, state: AppState): (Double, Int) =
+    (
+      state.persisted.config.effectiveCommandRunnerItemGapRows,
+      SurfaceFrameLayout.itemTargetRowsFor(SurfaceContent.ContextMenu(menu), state)
+    )
+
+  private def footerRows(menu: ContextMenu): Int = if menu.items.nonEmpty then 1 else 0
+
+  /** Rows one under another in a frame that is as tall as they and its padding are, `topPx` down the cells of
+    * `frameRect`.
+    */
+  private def measured(menu: ContextMenu, frameRect: LayoutRect, row: MenuRowHeight, topPx: Int): PlacedRows =
+    val footer   = footerRows(menu)
+    val fitting  = row.itemsIn(frameRect.height * row.gridPx - topPx, 1 + footer)
+    val window   = SurfaceItemWindow.around(menu.selectedIndex, menu.items.size, fitting.max(footer))
+    val heightPx = row.frameHeightPx(1 + footer, window.rowCount)
+    val content  = SurfaceFrameLayout(frameRect).contentRect
+    val bounds = LogicalPixelRect(
+      content.x.toDouble,
+      frameRect.y + row.inCells(topPx + row.paddingPx),
+      content.width.toDouble,
+      row.inCells(heightPx - 2 * row.paddingPx)
+    )
+    val kinds =
+      SurfaceContentRowKind.Header ::
+        List.tabulate(window.rowCount)(SurfaceContentRowKind.Item(_)) :::
+        List.fill(footer)(SurfaceContentRowKind.Footer)
+    val rows = kinds.zipWithIndex.map { (kind, index) =>
+      val down = index * row.px + gapsAbove(kind, window.rowCount) * row.gapPx
+      kind -> LogicalPixelRect(
+        bounds.x,
+        frameRect.y + row.inCells(topPx + row.paddingPx + down),
+        bounds.width,
+        row.inCells(row.px)
+      )
+    }
+    val frame = LogicalPixelRect(
+      frameRect.x.toDouble,
+      frameRect.y + row.inCells(topPx),
+      frameRect.width.toDouble,
+      row.inCells(heightPx)
+    )
+    PlacedRows(bounds, window, rows, Some(frame))
+
+  private def gapsAbove(kind: SurfaceContentRowKind, shownItems: Int): Int =
+    kind match
+      case SurfaceContentRowKind.Item(index) => index
+      case SurfaceContentRowKind.Footer      => (shownItems - 1).max(0)
+      case _                                 => 0
+
   def itemFocusId(index: Int): SurfaceFocusId = SurfaceFocusId(s"context-menu-item-$index")
 
   def forMenu(
@@ -57,6 +147,14 @@ object ContextMenuSurfaceComposition:
     itemGapRows: Double = 0.0,
     itemTargetRows: Int = 1
   ): ResolvedSurfaceComposition =
+    composed(menu, onGrid(menu, frameRect, itemGapRows, itemTargetRows))
+
+  private def onGrid(
+    menu: ContextMenu,
+    frameRect: LayoutRect,
+    itemGapRows: Double,
+    itemTargetRows: Int
+  ): PlacedRows =
     val content   = SurfaceFrameLayout(frameRect).contentRect
     val bounds    = logicalRect(content.x, content.y, content.width, content.height)
     val hasFooter = menu.items.nonEmpty
@@ -68,7 +166,6 @@ object ContextMenuSurfaceComposition:
       itemGapRows = itemGapRows,
       itemTargetRows = itemTargetRows
     )
-    val visibleItems = itemWindow.slice(menu.items)
     val slots = SurfaceFrameLayout.contentRowSlotsFor(
       content,
       itemWindow.rowCount,
@@ -78,31 +175,39 @@ object ContextMenuSurfaceComposition:
       itemTargetRows = itemTargetRows
     )
 
-    val headerBoxes = slots.collect {
-      case SurfaceContentRowSlot(SurfaceContentRowKind.Header, y) =>
-        textBox(menu.title, rowRect(bounds, y - content.y))
+    PlacedRows(bounds, itemWindow, slots.map(slot => slot.kind -> rowRect(bounds, slot.y - content.y)))
+
+  private def boxesFor(
+    menu: ContextMenu,
+    window: SurfaceItemWindow,
+    rows: List[(SurfaceContentRowKind, LogicalPixelRect)]
+  ): List[SurfacePaintBox] =
+    val visibleItems = window.slice(menu.items)
+    rows.flatMap { (kind, rect) =>
+      kind match
+        case SurfaceContentRowKind.Header => Some(textBox(menu.title, rect))
+        case SurfaceContentRowKind.Item(index) =>
+          visibleItems.lift(index).map(item => itemBox(menu, item, index, window.offset + index, rect))
+        case SurfaceContentRowKind.Footer =>
+          Some(textBox(s"${menu.selectedIndex + 1}/${menu.items.length}", rect))
+        case SurfaceContentRowKind.KeyHint => None
     }
 
-    val itemBoxes = slots.collect {
-      case SurfaceContentRowSlot(SurfaceContentRowKind.Item(index), y) if visibleItems.isDefinedAt(index) =>
-        val absoluteIndex = index + itemWindow.offset
-        val item          = visibleItems(index)
-        val box = actionBox(
-          shownLabel(menu, item),
-          SurfaceActionId(s"context-menu-item-$absoluteIndex"),
-          itemFocusId(absoluteIndex),
-          selected = absoluteIndex == menu.selectedIndex,
-          rowRect(bounds, y - content.y)
-        ).copy(dividerAbove = item.startsGroup && index > 0)
-        withKey(box, item, letterAt(menu, item))
-    }
-
-    val footerBoxes = slots.collect {
-      case SurfaceContentRowSlot(SurfaceContentRowKind.Footer, y) =>
-        textBox(s"${menu.selectedIndex + 1}/${menu.items.length}", rowRect(bounds, y - content.y))
-    }
-
-    plan(bounds, headerBoxes ++ itemBoxes ++ footerBoxes)
+  private def itemBox(
+    menu: ContextMenu,
+    item: ContextMenuItem,
+    shownIndex: Int,
+    index: Int,
+    rect: LogicalPixelRect
+  ): SurfacePaintBox =
+    val box = actionBox(
+      shownLabel(menu, item),
+      SurfaceActionId(s"context-menu-item-$index"),
+      itemFocusId(index),
+      selected = index == menu.selectedIndex,
+      rect
+    ).copy(dividerAbove = item.startsGroup && shownIndex > 0)
+    withKey(box, item, letterAt(menu, item))
 
   private def plan(bounds: LogicalPixelRect, boxes: List[SurfacePaintBox]): ResolvedSurfaceComposition =
     val clipped = boxes.flatMap(box => box.rect.intersection(bounds).map(rect => box.copy(rect = rect)))

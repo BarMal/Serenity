@@ -162,6 +162,7 @@ object CommandRunnerSettingsInputItems:
       ) ++
       CommandRunnerSettingsInputItemsSummon.items(config.summon) ++
       CommandRunnerSettingsInputItemsUiLayout.indentationItems(config.indentation.tabSize) ++
+      CommandRunnerSettingsInputItemsUiLayout.paletteItems(config.surfaceConfig.paletteRecentCount) ++
       CommandRunnerSettingsInputItemsUiLayout.lineNumberSpacingItems(
         v.lineNumberMarginLeftValue,
         v.lineNumberMarginRightValue,

@@ -91,6 +91,7 @@ object PerformanceBenchmarks:
       TuiBenchmarks.benchmarks() ++
       CommandRunnerBenchmarks.benchmarks() ++
       CommandPaletteRenderBenchmarks.benchmarks() ++
+      SettingsTreeBenchmarks.benchmarks() ++
       ModalWrapBenchmarks.benchmarks() ++
       EditorConfigBenchmarks.benchmarks() ++
       EqualsBenchmarks.benchmarks() ++
@@ -102,6 +103,8 @@ object PerformanceBenchmarks:
       MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
+      List(CompletionUpdateFrames.benchmark(com.serenity.SkiaFrames)) ++
+      TypographicRowBenchmarks.benchmarks ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
       MeasuredRowCountBenchmarks.benchmarks() ++
