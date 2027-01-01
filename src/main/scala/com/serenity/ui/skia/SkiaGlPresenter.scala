@@ -37,6 +37,7 @@ final class SkiaGlPresenter private (
   private val carets         = new AtomicReference(List.empty[GlCaret])
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
   private val panel          = new AtomicReference(Option.empty[MovingPanel])
+  private val motionWaiting  = new AtomicBoolean(false)
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val queuedPresents = new AtomicInteger(0)
@@ -79,6 +80,7 @@ final class SkiaGlPresenter private (
   /** Shows `next` over the page and its thumbs, beneath the carets, and presents the frame again. */
   def showPanel(next: Option[MovingPanel]): Unit =
     panel.set(next)
+    motionWaiting.set(true)
     requestPresent()
 
   /** The pixels of `area`, in device pixels, of the last frame drawn. */
@@ -161,7 +163,11 @@ final class SkiaGlPresenter private (
         )
       }
       ink.close()
-      context.direct.flushAndSubmit(made.window, SkiaGlPresenter.finishEachPresent.get)
+      val motion = motionWaiting.getAndSet(false)
+      context.direct.flushAndSubmit(
+        made.window,
+        SkiaGlPresenter.finishEachPresent.get || (motion && SkiaGlPresenter.finishMotionPresents.get)
+      )
       beforeSwap(sdl)
       val _ = sdl.glSwapWindow(window.handle)
       val _ = presented.incrementAndGet()
@@ -180,6 +186,9 @@ object SkiaGlPresenter:
 
   /** Spike only: whether a present waits for the GPU, so that no more than one is ever queued on it. */
   val finishEachPresent = new AtomicBoolean(false)
+
+  /** Spike only: whether a present a moving panel asked for waits for the GPU, and no other. */
+  val finishMotionPresents = new AtomicBoolean(false)
 
   /** Spike only: whether a draw first waits for the GPU to finish the present before it, which leaves it free to work
     * while the app plans the next frame.

@@ -250,16 +250,25 @@ object AnimSpikePresenter:
         if moving then animator.join()
         Thread.sleep(20)
         ms
-      def compare(label: String, hz: Int, panel: Boolean, finish: Boolean): Unit =
+      def compare(label: String, hz: Int, finish: Boolean, finishMotion: Boolean): Unit =
         SkiaGlPresenter.finishEachPresent.set(finish)
-        val pairs = (0 until 90).toVector.map(_ => (key(moving = false), key(moving = true, hz, panel)))
+        SkiaGlPresenter.finishMotionPresents.set(finishMotion)
+        val pairs = (0 until 90).toVector.map { _ =>
+          val still  = key(moving = false)
+          val before = presenter.presentedFrames
+          val moving = key(moving = true, hz)
+          (still, moving, presenter.presentedFrames - before - 1)
+        }
         report(s"typing.$label.still", pairs.map(_._1))
         report(s"typing.$label.moving", pairs.map(_._2))
-      compare("fade_144", 144, panel = true, finish = false)
-      compare("fade_60", 60, panel = true, finish = false)
-      compare("presents_only_144", 144, panel = false, finish = false)
-      compare("fade_144_finished", 144, panel = true, finish = true)
-      compare("fade_60_finished", 60, panel = true, finish = true)
+        println(
+          f"typing.$label.${scale}x presents per fade ${pairs.map(_._3).sum.toDouble / pairs.size}%.1f of ${leaving(hz).size + 1}"
+        )
+      for hz <- List(144, 60) do
+        compare(s"fade_$hz.no_limit", hz, finish = false, finishMotion = false)
+        compare(s"fade_$hz.every", hz, finish = true, finishMotion = false)
+        compare(s"fade_$hz.motion_only", hz, finish = false, finishMotion = true)
+      SkiaGlPresenter.finishMotionPresents.set(false)
       SkiaGlPresenter.finishEachPresent.set(false)
 
   def main(args: Array[String]): Unit =
