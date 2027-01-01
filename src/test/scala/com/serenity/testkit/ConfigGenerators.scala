@@ -420,6 +420,7 @@ object ConfigGenerators:
       resultCount   <- Gen.oneOf(true, false)
       underline     <- Gen.oneOf(true, false)
       headings      <- Gen.oneOf(true, false)
+      completing    <- Gen.oneOf(true, false)
       recentCount   <- Gen.choose(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
@@ -486,6 +487,7 @@ object ConfigGenerators:
       paletteUnderlineMatches = underline,
       paletteSectionHeadings = headings,
       paletteRecentCount = recentCount,
+      paletteInlineCompletion = completing,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,
