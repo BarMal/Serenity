@@ -31,6 +31,7 @@ class CommandRunnerFileCommandsSpec extends AnyFlatSpec with Matchers with Relea
     folderSelection: Option[Path] = None
   ): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(openSelection),
       chooseSaveFile = (_, _) => IO.pure(saveSelection),
       chooseFolder = _ => IO.pure(folderSelection)

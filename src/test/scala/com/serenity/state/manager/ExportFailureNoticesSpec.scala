@@ -41,6 +41,7 @@ class ExportFailureNoticesSpec
 
   private def dialogAnswering(answer: IO[Option[Path]]): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(None),
       chooseSaveFile = (_, _) => answer,
       chooseFolder = _ => IO.pure(None)

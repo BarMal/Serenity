@@ -19,6 +19,7 @@ class StartupOptionsEndToEndSpec extends AnyFlatSpec with Matchers with StateMan
 
   private def testFileDialog(openSelection: Option[java.nio.file.Path]): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(openSelection),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(None)

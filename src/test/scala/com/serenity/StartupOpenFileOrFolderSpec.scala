@@ -26,6 +26,7 @@ class StartupOpenFileOrFolderSpec extends AnyFlatSpec with Matchers with StateMa
 
   private def combinedDialog(selection: Option[Path], plainFile: Option[Path] = None): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(plainFile),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(None),
@@ -158,6 +159,7 @@ class StartupOpenFileOrFolderSpec extends AnyFlatSpec with Matchers with StateMa
     Files.writeString(file, "x")
     def dialogRecordingTo(asked: Ref[IO, List[String]]): FileDialog =
       FileDialog(
+        "a test dialog",
         chooseOpenFile = _ => asked.update(_ :+ "file").as(Some(file)),
         chooseSaveFile = (_, _) => IO.pure(None),
         chooseFolder = _ => IO.pure(None),

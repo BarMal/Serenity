@@ -31,6 +31,11 @@ final class SdlGlWindow private (
   def post(use: Sdl => Unit): Unit =
     loop.execute(() => use(sdl))
 
+  /** SDL's last error on the calling thread. */
+  private[sdl] def lastError: String = sdl.lastError
+
+  private[sdl] def dialogCallback: SdlDialogCallback = sdl.dialogCallback
+
   /** SDL's clock, the one its events are stamped on; any thread may read it. */
   def clockNanos: Long = sdl.ticksNanos
 

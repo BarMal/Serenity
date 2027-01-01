@@ -34,6 +34,7 @@ class CommandRunnerThemeSettingsCommandsSpec extends AnyFlatSpec with Matchers w
     saveSelection: Option[Path] = None
   ): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(openSelection),
       chooseSaveFile = (_, _) => IO.pure(saveSelection),
       chooseFolder = _ => IO.pure(None)

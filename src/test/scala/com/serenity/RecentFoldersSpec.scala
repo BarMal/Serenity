@@ -35,6 +35,7 @@ class RecentFoldersSpec extends AnyFlatSpec with Matchers with StateManagerTestS
 
   private def choosing(chosen: Path): FileDialog =
     FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(None),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(Some(chosen))

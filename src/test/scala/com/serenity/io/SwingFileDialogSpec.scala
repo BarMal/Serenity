@@ -6,12 +6,18 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.SwingUtilities
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.config.FileDialogMode
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SwingFileDialogSpec extends AnyFlatSpec with Matchers:
 
-  "SwingFileDialog" should "prefer the modern Windows dialog when a native owner is available" in
+  "SwingFileDialog" should "describe itself by the startup decision it follows" in {
+    val decision = FileDialogSelection.decide(FileDialogMode.Auto, "Linux", gtkSchemaInstalled = false)
+    SwingFileDialog(new javax.swing.JPanel, decision).description shouldBe decision.description
+  }
+
+  it should "prefer the modern Windows dialog when a native owner is available" in
     SwingFileDialog
       .preferredBackend(hasNativeOwner = true, osName = "Windows 11")
       .shouldBe(SwingFileDialog.Backend.WindowsModern)

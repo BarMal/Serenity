@@ -125,7 +125,7 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
     events shouldBe List(InsertChar('a'), PageDown, Escape)
   }
 
-  it should "have no menu bar and no file dialogs, so the application shows its own forms" taggedAs SdlNativeTest in {
+  it should "have no menu bar, so the application shows its own, and offer SDL's file dialogs" taggedAs SdlNativeTest in {
     val ((menus, dialog), _) = withWindow() { window =>
       IO(
         (
@@ -135,7 +135,7 @@ class SdlGuiWindowNativeSpec extends AnyFlatSpec with Matchers with PersistedFra
       )
     }
     menus shouldBe empty
-    dialog shouldBe None
+    dialog should not be empty
   }
 
   it should "run a task on the thread its events come from" taggedAs SdlNativeTest in {

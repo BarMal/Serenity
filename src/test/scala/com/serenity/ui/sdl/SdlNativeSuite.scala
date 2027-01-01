@@ -12,6 +12,7 @@ class SdlNativeSuite
       new SdlGlBindingSpec,
       new SdlGlWindowSpec,
       new SdlWindowControlNativeSpec,
+      new SdlFileDialogsNativeSpec,
       new com.serenity.ui.skia.SkiaGlContextNativeSpec,
       new com.serenity.ui.skia.SkiaGlTargetsNativeSpec,
       new com.serenity.ui.skia.SkiaGlFramesNativeSpec,

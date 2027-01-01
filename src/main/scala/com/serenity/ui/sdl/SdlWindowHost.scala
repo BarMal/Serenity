@@ -10,8 +10,8 @@ import com.serenity.keystroke.events.Event
 import com.serenity.ui.host.{InputSettings, WindowHost}
 import com.serenity.ui.renderer.SurfaceView
 
-/** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar and no file dialogs of its own that the application
-  * uses, so it shows its own forms.
+/** An SDL window as a [[WindowHost]] (#2380). SDL has no menu bar, so the application shows its own; file dialogs are
+  * SDL's, and where SDL cannot show one the application shows its own form.
   */
 final class SdlWindowHost(window: SdlGlWindow, val control: SdlWindowControl) extends WindowHost:
 
@@ -36,7 +36,8 @@ final class SdlWindowHost(window: SdlGlWindow, val control: SdlWindowControl) ex
 
   def menus(mode: MenuBarMode): Option[FrontendRuntime.MenuHost => Resource[IO, Unit]] = None
 
-  def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = None
+  /** SDL's own dialogs whatever `selection` says: it chooses between Swing's and AWT's, and SDL shows neither. */
+  def fileDialog(selection: FileDialogSelection.Decision): Option[FileDialog] = Some(SdlFileDialogs(window))
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
 

@@ -219,12 +219,21 @@ private[manager] class StateManagerComposition(
     def openFileAtLine(path: Path, line: Int): IO[Unit]       = filePersistence.openFileAtLine(path, line)
     def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
       filePersistence.openFromExplorer(path, preview)
-    def openFile(path: Path): IO[Unit]                               = filePersistence.openFile(path)
-    def openFromDialog(dialog: com.serenity.io.FileDialog): IO[Unit] = filePersistence.openFromDialog(dialog)
-    def openFolderFromDialog(dialog: com.serenity.io.FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
-      filePersistence.openFolderFromDialog(dialog, openFolder)
-    def openFileOrFolderFromDialog(dialog: com.serenity.io.FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
-      filePersistence.openFileOrFolderFromDialog(dialog, openFolder)
+    def openFile(path: Path): IO[Unit] = filePersistence.openFile(path)
+    def openFromDialog(dialog: com.serenity.io.FileDialog, unavailable: IO[Unit]): IO[Unit] =
+      filePersistence.openFromDialog(dialog, unavailable)
+    def openFolderFromDialog(
+      dialog: com.serenity.io.FileDialog,
+      openFolder: Path => IO[Unit],
+      unavailable: IO[Unit]
+    ): IO[Unit] =
+      filePersistence.openFolderFromDialog(dialog, openFolder, unavailable)
+    def openFileOrFolderFromDialog(
+      dialog: com.serenity.io.FileDialog,
+      openFolder: Path => IO[Unit],
+      unavailable: IO[Unit]
+    ): IO[Unit] =
+      filePersistence.openFileOrFolderFromDialog(dialog, openFolder, unavailable)
     def isSaving(path: Path): IO[Boolean] = filePersistence.isSaving(path)
 
   private val effectSessionPort: EffectSessionPort = new EffectSessionPort:

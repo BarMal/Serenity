@@ -374,6 +374,7 @@ class FileIoLanesSpec extends AnyFlatSpec with Matchers with Eventually with Rel
     val directory = TestTemp.directory("file-io-lanes-dialog")
     val target    = file(directory, "picked.txt", "picked")
     val dialog = FileDialog(
+      "a test dialog",
       chooseOpenFile = _ => IO.pure(Some(target)),
       chooseSaveFile = (_, _) => IO.pure(None),
       chooseFolder = _ => IO.pure(None)

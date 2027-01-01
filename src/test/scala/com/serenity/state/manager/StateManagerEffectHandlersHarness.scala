@@ -169,12 +169,17 @@ private[manager] trait StateManagerEffectHandlersHarness:
       def openFileAtLine(path: Path, line: Int): IO[Unit] = filePersistence.openFileAtLine(path, line)
       def openFromExplorer(path: Path, preview: Boolean): IO[Unit] =
         filePersistence.openFromExplorer(path, preview)
-      def openFile(path: Path): IO[Unit]               = filePersistence.openFile(path)
-      def openFromDialog(dialog: FileDialog): IO[Unit] = filePersistence.openFromDialog(dialog)
-      def openFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
-        filePersistence.openFolderFromDialog(dialog, openFolder)
-      def openFileOrFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit]): IO[Unit] =
-        filePersistence.openFileOrFolderFromDialog(dialog, openFolder)
+      def openFile(path: Path): IO[Unit] = filePersistence.openFile(path)
+      def openFromDialog(dialog: FileDialog, unavailable: IO[Unit]): IO[Unit] =
+        filePersistence.openFromDialog(dialog, unavailable)
+      def openFolderFromDialog(dialog: FileDialog, openFolder: Path => IO[Unit], unavailable: IO[Unit]): IO[Unit] =
+        filePersistence.openFolderFromDialog(dialog, openFolder, unavailable)
+      def openFileOrFolderFromDialog(
+        dialog: FileDialog,
+        openFolder: Path => IO[Unit],
+        unavailable: IO[Unit]
+      ): IO[Unit] =
+        filePersistence.openFileOrFolderFromDialog(dialog, openFolder, unavailable)
       def isSaving(path: Path): IO[Boolean]                     = filePersistence.isSaving(path)
       override def openExternalUrl(uri: java.net.URI): IO[Unit] = callsVar.update(_ :+ s"openExternalUrl:$uri")
 
