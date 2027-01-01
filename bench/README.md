@@ -153,6 +153,16 @@ SDL3_LIB_DIR=/directory/holding/libSDL3.so.0 BENCH_JAVA=/path/to/jdk-25/bin/java
   --run "bash bench/stage-a3.sh $PWD/Serenity.jar $PWD/serenity-perf.jar <label>"
 ```
 
+The same comparison through the whole application is the renderer trial, timed in both windows by the app's own stamps: the SDL3 window's screen cannot be read on Wayland, so `-Dserenity.trial.clock=in-app` makes the Swing window use the same clock. Each run prints one `RENDERER_TRIAL` line, with `"clock":"in-app"`. A Swing run's line names the renderer it drew with as `backend`; an SDL3 run's says `"window":"sdl3"` instead, as that window draws with its own GL presenter (`renderApi` and `device` say which). Run it the same way, in alternating order:
+
+```bash
+for window in sdl3 swing sdl3 swing; do
+  "$BENCH_JAVA" --enable-native-access=ALL-UNNAMED -Dserenity.trial.clock=in-app \
+    -Dserenity.sdl3.library.path="$SDL3_LIB_DIR" -jar Serenity.jar \
+    --window-host="$window" --renderer-trial=layer+image --safe-mode | grep RENDERER_TRIAL
+done
+```
+
 It leaves 15 seconds (`BENCH_START_DELAY`) to go to an empty workspace. It prints `STOPPED:` and the reason, and exits non-zero, when the arms' windows differ (checked before any key is typed), the benchmark does not have the focus, a typed key never arrives, or a window changes size. It applies no pass bar. The sections below say how its parts work.
 
 It prints two comparisons:

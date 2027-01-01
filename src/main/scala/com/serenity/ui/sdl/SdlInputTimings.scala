@@ -9,6 +9,9 @@ import com.serenity.input.PendingInput
   */
 final class SdlInputTimings(timings: FrameTimings, sdlNanos: () => Long):
 
+  /** SDL's clock now, for an input that has no event of SDL's to take a stamp from. */
+  def now: Long = sdlNanos()
+
   def taken(inputs: Vector[SdlInputTimings.Sent]): Unit =
     inputs.headOption.filter(_ => timings.isEnabled || timings.keyLatency.isEnabled).foreach { oldest =>
       val now  = sdlNanos()

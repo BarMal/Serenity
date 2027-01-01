@@ -120,6 +120,27 @@ class SdlGlWindowSpec extends AnyFlatSpec with Matchers:
     seen shouldBe (1 to 20).toList
   }
 
+  it should "queue input from the calling thread while its own is busy, as the OS does" taggedAs SdlNativeTest in {
+    val events = onOffscreen { window =>
+      val busy = new java.util.concurrent.CountDownLatch(1)
+      IO(window.post(_ => busy.await())) *>
+        (window.pushText("q") *> window.pushKey(down = true, key = 0x61, modifiers = 0))
+          .timeout(5.seconds)
+          .guarantee(IO(busy.countDown())) *>
+        window.events
+          .map(_.event)
+          .collect { case text: SdlEvent.TextInput => text; case key: SdlEvent.Key => key }
+          .take(2)
+          .compile
+          .toList
+          .timeout(5.seconds)
+    }
+    events shouldBe List(
+      SdlEvent.TextInput("q"),
+      SdlEvent.Key(down = true, repeat = false, scancode = 0, key = 0x61, modifiers = 0)
+    )
+  }
+
   it should "keep its own wake-ups out of the events" taggedAs SdlNativeTest in {
     val events = onOffscreen { window =>
       (1 to 20).toList.traverse_(_ => window.onSdlThread(_ => ())) *>

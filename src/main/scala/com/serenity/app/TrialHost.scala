@@ -22,3 +22,6 @@ trait TrialHost:
   def canvasPixels: IO[Long]
   def renderApi: IO[Option[String]]
   def device: IO[Option[String]]
+
+  /** The window system that draws the trial's frames, which the trial line names. */
+  def windowHost: WindowHostChoice

@@ -2,7 +2,7 @@ package com.serenity.ui.terminal
 
 import cats.effect.IO
 import com.serenity.app.PixelClock.Screen
-import com.serenity.app.{RendererTrialWindow, TrialHost}
+import com.serenity.app.{RendererTrialWindow, TrialHost, WindowHostChoice}
 
 /** The Swing window for the renderer trial: driven by [[SwingTrialDriver]], read by [[RobotScreen]]. */
 final class SwingTrialHost(host: SwingWindowHost) extends TrialHost:
@@ -21,3 +21,4 @@ final class SwingTrialHost(host: SwingWindowHost) extends TrialHost:
 
   def renderApi: IO[Option[String]] = IO(host.window.layerPresenter.map(_.renderApi))
   def device: IO[Option[String]]    = IO(host.window.layerPresenter.flatMap(_.deviceName))
+  def windowHost: WindowHostChoice  = WindowHostChoice.Swing

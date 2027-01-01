@@ -30,7 +30,7 @@ class RendererOptimizeCommandSpec extends AnyFlatSpec with Matchers:
     RendererTrial.line(
       RendererTrial.Report(
         candidate,
-        backendOf(candidate),
+        RendererTrial.DrawnBy.Swing(backendOf(candidate)),
         Some("OPENGL"),
         Outcome.Measured(Workload(typing, typing * 1.5, 2.0, 1.0, Map("page-down" -> 40.0, "full-redraw" -> 60.0)))
       )

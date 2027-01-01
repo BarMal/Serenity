@@ -20,9 +20,8 @@ class LaunchRefusalSpec extends AnyFlatSpec with Matchers:
     LaunchRefusal(options("--renderer-trial=layer+image"), home).exists(_.contains("--renderer-trial")) shouldBe true
   }
 
-  it should "refuse a renderer trial in the SDL window, which it cannot drive" in {
-    val refused = LaunchRefusal(options("--renderer-trial=layer+image", "--safe-mode", "--window-host=sdl3"), home)
-    refused.exists(_.contains("--window-host")) shouldBe true
+  it should "let a renderer trial run in the SDL window, which it times by the app's own stamps" in {
+    LaunchRefusal(options("--renderer-trial=layer+image", "--safe-mode", "--window-host=sdl3"), home) shouldBe None
   }
 
   it should "let a probe or a trial in safe mode, and an ordinary launch, through" in {

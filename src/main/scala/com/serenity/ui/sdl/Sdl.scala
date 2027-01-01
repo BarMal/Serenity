@@ -149,6 +149,18 @@ final class Sdl private (
       )
       .filter(_ > 1f)
 
+  /** The size of the display the window is on, in the logical pixels windows are sized in. */
+  def displaySize(window: SdlWindow): Option[(Int, Int)] =
+    val display = handle(GetDisplayForWindow).invokeExact(window.handle): Int
+    val mode    = handle(GetCurrentDisplayMode).invokeExact(display): MemorySegment
+    Option.when(mode.address() != 0L) {
+      val read = mode.reinterpret(SdlLayouts.offset("SDL_DisplayMode.h") + 4L)
+      (
+        read.get(ValueLayout.JAVA_INT_UNALIGNED, SdlLayouts.offset("SDL_DisplayMode.w")),
+        read.get(ValueLayout.JAVA_INT_UNALIGNED, SdlLayouts.offset("SDL_DisplayMode.h"))
+      )
+    }
+
   // ---- the software surface ----
 
   def surface(window: SdlWindow): Either[SdlError, SdlSurface] =
