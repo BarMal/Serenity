@@ -29,13 +29,13 @@ import com.serenity.input.{FileDropHandler, ImeDiagnostics, WindowClipboards}
 import com.serenity.io.{FileDialog, FileDialogSelection}
 import com.serenity.rope.Balance
 import com.serenity.session.{SessionDecodes, SessionManager}
-import com.serenity.state.manager.WindowFullScreen
+import com.serenity.state.manager.{WindowFrame, WindowFullScreen}
 import com.serenity.state.models.RestartMode
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync}
 import com.serenity.ui.benchmark.RenderBenchmark
-import com.serenity.ui.host.{InputSettings, WindowTitle}
-import com.serenity.ui.layout.ViewportSize
+import com.serenity.ui.host.InputSettings
+import com.serenity.ui.layout.{ViewportSize, WindowTitle}
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
@@ -574,7 +574,8 @@ object Main extends IOApp:
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
                       sessionDecodes = sessionDecodes,
-                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen)
+                      fullScreen = WindowFullScreen.of(host.control.requestFullScreen, host.control.isFullScreen),
+                      frame = WindowFrame.of(host.control.minimizeWindow, host.control.toggleMaximizedWindow)
                     )
                   ),
                   awaitExternalQuit =

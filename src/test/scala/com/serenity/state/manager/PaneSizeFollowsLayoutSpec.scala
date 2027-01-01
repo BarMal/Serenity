@@ -173,6 +173,9 @@ class PaneSizeFollowsLayoutSpec extends AnyFlatSpec with Matchers with ReleasesS
       )
     )
 
+  it should "record the row a title bar the window draws itself takes" in
+    changing(Editor())(_.send(TitleBarDrawnInApp))
+
   it should "record the column a longer line number takes" in {
     val editor = Editor(AppConfig.default.withLineNumbers(true))
     editor.send(MoveToEndOfFile)

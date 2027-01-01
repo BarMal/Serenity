@@ -75,7 +75,8 @@ object ChromeLayoutMemo:
           ColumnMode.panes(state),
           runtime.menuBar.shown,
           persisted.bufferOrder.size,
-          runtime.pointerGesture.cursorPeekResolvedAnchor
+          runtime.pointerGesture.cursorPeekResolvedAnchor,
+          runtime.titleBar
         ),
         references = List(
           persisted.config,

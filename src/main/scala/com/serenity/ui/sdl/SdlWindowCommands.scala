@@ -22,6 +22,10 @@ private[sdl] trait SdlWindowCommands:
   /** Asks for full screen or out of it; the window system may refuse, and says what it did with an event. */
   def setFullScreen(on: Boolean): Unit
 
+  def minimize(): Unit
+  def maximize(): Unit
+  def restore(): Unit
+
   /** Asks for `icon` and gives SDL's answer to `answered` on the SDL thread. A compositor without the icon protocol
     * refuses it, which is no failure of the window, so the answer is not reported as one.
     */
@@ -46,6 +50,9 @@ private[sdl] object SdlWindowCommands:
     def endComposition(): Unit                        = ask(_.clearComposition(window.handle))
     def setTextInputArea(area: SdlRect): Unit         = ask(_.setTextInputArea(window.handle, area, cursorOffset = 0))
     def setFullScreen(on: Boolean): Unit              = ask(_.setWindowFullscreen(window.handle, on))
+    def minimize(): Unit                              = ask(_.minimizeWindow(window.handle))
+    def maximize(): Unit                              = ask(_.maximizeWindow(window.handle))
+    def restore(): Unit                               = ask(_.restoreWindow(window.handle))
     def setIcon(icon: SdlIcon, answered: Either[SdlError, Unit] => Unit): Unit =
       window.post(sdl => answered(sdl.setWindowIcon(window.handle, icon)))
 

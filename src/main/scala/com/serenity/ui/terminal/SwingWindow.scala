@@ -251,7 +251,9 @@ class SwingWindow(
   def acquireBaseImage(width: Int, height: Int, opaque: Boolean): FrameImage =
     baseImagePool.acquire(width, height, opaque)
 
-  private def toggleMaximize(): Unit =
+  override def minimizeWindow(): Unit = frame.setExtendedState(Frame.ICONIFIED)
+
+  override def toggleMaximizedWindow(): Unit =
     if maximizedRef.get() then
       frame.setExtendedState(Frame.NORMAL)
       savedBoundsRef.get().foreach(frame.setBounds)
@@ -261,10 +263,9 @@ class SwingWindow(
 
   private def activateChromeControl(kind: SwingWindow.ChromeControlKind): Unit =
     kind match
-      case SwingWindow.ChromeControlKind.Minimize =>
-        frame.setExtendedState(Frame.ICONIFIED)
+      case SwingWindow.ChromeControlKind.Minimize => minimizeWindow()
       case SwingWindow.ChromeControlKind.Maximize | SwingWindow.ChromeControlKind.Restore =>
-        toggleMaximize()
+        toggleMaximizedWindow()
       case SwingWindow.ChromeControlKind.Close =>
         requestClose()
 
@@ -276,7 +277,7 @@ class SwingWindow(
     () => chromeMetricsRef.get().buttonSize,
     () => chromeMetricsRef.get().spacerSize,
     () => chromeMetricsRef.get().titleBarSize,
-    () => toggleMaximize(),
+    () => toggleMaximizedWindow(),
     activateChromeControl,
     windowTitle
   )
@@ -570,10 +571,9 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
       .flatMap(url => Option(ImageIO.read(url)))
       .toList
 
-  val DefaultMetrics: CellMetrics           = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 13)
-  val BaseMinWidth: Int                     = 400
-  val BaseMinHeight: Int                    = 300
-  private[serenity] val WindowTitle: String = "Serenity"
+  val DefaultMetrics: CellMetrics = CellMetrics(charWidth = 8, lineHeight = 16, ascent = 13)
+  val BaseMinWidth: Int           = 400
+  val BaseMinHeight: Int          = 300
 
   def resource(
     metrics: CellMetrics = DefaultMetrics,

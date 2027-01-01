@@ -131,13 +131,7 @@ private[command] object CommandRegistryFileCommands:
       CommandCategory.File,
       label = "Search in Open Files"
     ),
-    Command.typed(
-      "quit",
-      "Quit the application.",
-      CommandIntent.Lifecycle(LifecycleIntent.QuitApp),
-      CommandCategory.File,
-      label = "Quit"
-    ),
+    WindowCommands.quit,
     SafeModeCommands.restart,
     SafeModeCommands.restartNormally,
     DiagnosticsCommands.about,

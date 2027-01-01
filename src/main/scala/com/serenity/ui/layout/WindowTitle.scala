@@ -1,4 +1,4 @@
-package com.serenity.ui.host
+package com.serenity.ui.layout
 
 import com.serenity.state.models.{AppState, Buffer}
 

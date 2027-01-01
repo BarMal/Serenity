@@ -19,7 +19,7 @@ object SdlWindowControlFixture:
     case TextInputAt(area: SdlRect)
     case FullScreen(on: Boolean)
     case Icon(icon: SdlIcon)
-    case Raise, Hide, EndComposition, Bounds
+    case Raise, Hide, EndComposition, Bounds, Minimize, Maximize, Restore
 
   final class Recording extends SdlWindowCommands:
     val seen = new AtomicReference(Vector.empty[Asked])
@@ -35,6 +35,9 @@ object SdlWindowControlFixture:
     def endComposition(): Unit                           = add(Asked.EndComposition)
     def setTextInputArea(area: SdlRect): Unit            = add(Asked.TextInputAt(area))
     def setFullScreen(on: Boolean): Unit                 = add(Asked.FullScreen(on))
+    def minimize(): Unit                                 = add(Asked.Minimize)
+    def maximize(): Unit                                 = add(Asked.Maximize)
+    def restore(): Unit                                  = add(Asked.Restore)
     val iconAnswer                                       = new AtomicReference(Option.empty[Either[SdlError, Unit]])
 
     def setIcon(icon: SdlIcon, answered: Either[SdlError, Unit] => Unit): Unit =

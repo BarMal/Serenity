@@ -17,8 +17,7 @@ import com.serenity.state.models.{AppState, Damage, RestartMode}
 import com.serenity.ui.accessibility.{AccessibilitySnapshot, AccessibilitySync, TuiAccessibilityBridge}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.fonts.{FontLoader, LogicalFontFamilies}
-import com.serenity.ui.host.WindowTitle
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
+import com.serenity.ui.layout.{CellMetrics, ViewportSize, WindowTitle}
 import com.serenity.ui.renderer.{FontSpec, RendererCursorOverlay, RendererEntryPoints}
 import fs2.Stream
 import org.typelevel.log4cats.{Logger, LoggerFactory}

@@ -151,6 +151,10 @@ object TextOverlayRenderer:
       )
       if config.surfaceConfig.contextMenuDividers then
         overlay.composition.foreach(drawDividers(surface, _, theme, cellMetrics))
+      if overlay.surfaceId.contains(UiSurface.MenuBarSurfaceId) then
+        overlay.composition.foreach(
+          WindowControlPainter.paint(surface, _, WindowControlPalette.fromTheme(theme), cellMetrics)
+        )
     }
     // The status row and the tab strip are both quiet single lines, not floating panels: no border.
     if !isQuietLine then drawBorder(surface, overlay, framePx, theme, config, corners)

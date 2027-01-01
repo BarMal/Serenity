@@ -93,6 +93,12 @@ case object MenuBarAltTapped extends GlobalAppEvent
 /** The window leaves its menu bar to the application, which draws one as `ui.menu_bar` says. */
 case object MenuBarDrawnInApp extends GlobalAppEvent
 
+/** The window leaves its title bar to the application, which draws one in the menu bar's row. */
+case object TitleBarDrawnInApp extends GlobalAppEvent
+
+/** The window was maximised (`maximized`) or restored, as the window system says. */
+final case class WindowMaximized(maximized: Boolean) extends GlobalAppEvent
+
 /** Alt went down on its own (`held`) or came up, for the menu bar's underlined letters. */
 final case class MenuBarAltHeld(held: Boolean) extends GlobalAppEvent
 

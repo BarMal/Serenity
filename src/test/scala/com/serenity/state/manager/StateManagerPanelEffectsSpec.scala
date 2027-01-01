@@ -71,7 +71,8 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
         target => calls.update(_ :+ s"switch:$target"),
         (target, size) => calls.update(_ :+ s"resize:$target:$size"),
         _ => IO.unit,
-        request => calls.update(_ :+ s"full-screen:$request")
+        request => calls.update(_ :+ s"full-screen:$request"),
+        WindowFrame(minimize = calls.update(_ :+ "minimize"), toggleMaximize = calls.update(_ :+ "toggle-maximize"))
       )
     )
 
@@ -492,4 +493,12 @@ class StateManagerPanelEffectsSpec extends AnyFlatSpec with Matchers:
     after.persisted.layout.editorPanes should have size 2
     after.persisted.buffers.values.count(_.hidden) shouldBe 1
     after.persisted.bufferOrder shouldBe List(BufferId(0))
+  }
+
+  "Minimising and maximising the window" should "go to the window, which alone can do either" in {
+    val fixture = harness()
+    fixture.panels.interpret(ViewIntent.MinimizeWindow, AppState.initial).unsafeRunSync()
+    fixture.panels.interpret(ViewIntent.ToggleMaximizeWindow, AppState.initial).unsafeRunSync()
+    fixture.calls.get.unsafeRunSync() shouldBe List("minimize", "toggle-maximize")
+    fixture.committedStates.get.unsafeRunSync() shouldBe Nil
   }

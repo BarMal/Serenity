@@ -74,7 +74,7 @@ object ChromeFrame:
       else 0
     val tabBarHeight = if LayoutEngine.showsTabBar(state) then LayoutEngine.TabBarHeight else 0
     val pushed       = NoticeStripLayout.pushedRows(state, viewport, margin)
-    val menuBar      = if state.runtime.menuBar.shown then LayoutEngine.MenuBarHeight else 0
+    val menuBar = if state.runtime.menuBar.shown || state.runtime.titleBar.drawn then LayoutEngine.MenuBarHeight else 0
     ChromeFrame(margin, tabBarHeight, gutterHeight, viewport, pushed.top, pushed.bottom, menuBar)
 
   /** The window extent a docked panel's size is converted to and from a split ratio against, so a size asked for lands

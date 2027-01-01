@@ -169,6 +169,7 @@ final private[manager] case class StateManagerRuntime(
     configOnDisk: Option[AppConfig] = None,
     urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
+    windowFrame: WindowFrame = WindowFrame.none,
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
     keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
 )
@@ -203,6 +204,7 @@ private[manager] object StateManagerRuntime:
     sessionDecodes: SessionDecodes = SessionDecodes(),
     urlOpener: com.serenity.io.ExternalBrowser.Opener = com.serenity.io.ExternalBrowser.browse,
     windowFullScreen: WindowFullScreen = WindowFullScreen.none,
+    windowFrame: WindowFrame = WindowFrame.none,
     versionKeeper: VersionKeeper = VersionKeeper.disabled,
     delayClock: com.serenity.state.effects.DelayClock = com.serenity.state.effects.DelayClock.real,
     keyClock: IO[scala.concurrent.duration.FiniteDuration] = IO.monotonic
@@ -242,6 +244,7 @@ private[manager] object StateManagerRuntime:
       configOnDisk = configOnDisk,
       urlOpener = urlOpener,
       windowFullScreen = windowFullScreen,
+      windowFrame = windowFrame,
       delayClock = delayClock,
       keyClock = keyClock
     )
