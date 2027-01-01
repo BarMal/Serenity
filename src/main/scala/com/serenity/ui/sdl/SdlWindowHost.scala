@@ -67,7 +67,7 @@ final class SdlWindowHost private (
   override def primarySelection: Option[SystemClipboard[IO]] =
     Option.when(SdlClipboard.hasPrimarySelection(videoDriver))(SdlClipboard.primary(window))
 
-  override def urlOpener: Option[ExternalBrowser.Opener] = Some(SdlUrlOpener())
+  override def urlOpener: Option[ExternalBrowser.Opener] = Some(ExternalBrowser.desktop)
 
   def eventThread(task: Runnable): Unit = window.post(_ => task.run())
 
