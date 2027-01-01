@@ -114,6 +114,10 @@ class PixelRectSpec extends AnyFlatSpec with Matchers:
       )
     }
 
+  /** Often thin, as a scrollbar's column and a row are. */
+  private def side(random: scala.util.Random): Int =
+    if random.nextBoolean() then 1 + random.nextInt(3) else 1 + random.nextInt(40)
+
   "PixelRect.coalesced" should "keep rects far apart as separate pieces" in {
     val caretRow  = PixelRect(40, 48, 600, 16)
     val statusRow = PixelRect(0, 624, 960, 16)
@@ -141,6 +145,40 @@ class PixelRectSpec extends AnyFlatSpec with Matchers:
     val right  = PixelRect(20, 0, 10, 10)
     val bridge = PixelRect(5, 10, 20, 10)
     PixelRect.coalesced(List(left, right, bridge), maxRects = 8) shouldBe List(PixelRect(0, 0, 30, 20))
+  }
+
+  it should "not join a column and a row that cross into the page between them" in {
+    val scrollbar = PixelRect(1482, 30, 14, 945)
+    val caretRow  = PixelRect(40, 608, 1456, 17)
+    val pieces    = PixelRect.coalesced(List(caretRow, scrollbar), maxRects = 8)
+
+    pieces shouldBe List(PixelRect(1482, 30, 14, 578), caretRow, PixelRect(1482, 625, 14, 350))
+  }
+
+  it should "end where joining two pieces would cross a third that is not worth joining" in {
+    val column = PixelRect(20, 0, 4, 400)
+    val rows   = List(PixelRect(0, 100, 20, 16), PixelRect(24, 100, 400, 16), PixelRect(0, 116, 424, 16))
+    val pieces = PixelRect.coalesced(column :: rows, maxRects = 8)
+    pieces.map(_.areaPx).sum shouldBe (column :: rows).map(_.areaPx).sum - 4 * 16
+  }
+
+  it should "give pieces that share no pixel" in {
+    val random = scala.util.Random(3)
+    (1 to 3000).foreach { _ =>
+      val rects = List.fill(2 + random.nextInt(6))(
+        PixelRect(random.nextInt(40), random.nextInt(40), side(random), side(random))
+      )
+      val pieces = PixelRect.coalesced(rects, maxRects = 8)
+      withClue(s"$rects gave $pieces: ") {
+        pieces.combinations(2).exists {
+          case List(one, other) => one.intersects(other)
+          case _                => false
+        } shouldBe false
+        rects.forall(rect =>
+          pieces.foldLeft(List(rect))((left, piece) => left.flatMap(_.outside(piece))).isEmpty
+        ) shouldBe true
+      }
+    }
   }
 
   it should "drop empty rects" in {

@@ -242,13 +242,14 @@ private[perf] object FrameCountScenarios:
       "find"    -> openedBy(OpenFind),
       "palette" -> openedBy(ToggleCommandRunner),
       "menu"    -> (page, EditorMenuFixture.opened(page))
-    ).toVector.flatMap { case (panel, (closed, open)) =>
-      val frames = newFrames()
-      val _      = frames.render(closed, Damage.Everything)
-      Vector(
-        counted(s"${panel}_opens", frames.render(open, DamageProducer.forTransition(closed, open))),
-        counted(s"${panel}_closes", frames.render(closed, DamageProducer.forTransition(open, closed)))
-      )
+    ).toVector.flatMap {
+      case (panel, (closed, open)) =>
+        val frames = newFrames()
+        val _      = frames.render(closed, Damage.Everything)
+        Vector(
+          counted(s"${panel}_opens", frames.render(open, DamageProducer.forTransition(closed, open))),
+          counted(s"${panel}_closes", frames.render(closed, DamageProducer.forTransition(open, closed)))
+        )
     }
 
   /** The scenarios a window's frame loop draws, each on a fresh frame loop from `newFrames`, in baseline order. */
