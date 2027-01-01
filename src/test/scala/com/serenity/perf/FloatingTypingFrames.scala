@@ -16,7 +16,7 @@ private[perf] object FloatingTypingFrames:
         config = ChromeOn.config.withDockedCornerStyle(DockedCornerStyle.Floating)
       )
       val (before, after) = TypingTransition.of(manager)
-      LaptopFrameBenchmarks.AlternatingTransition(backend, before, after)
+      AlternatingTransition(backend, before, after)
     BenchmarkRunner.Benchmark.building(typing)(
       BenchmarkRunner.Benchmark(
         "laptop.render.typing_frame_floating_2x.skia_raster",
