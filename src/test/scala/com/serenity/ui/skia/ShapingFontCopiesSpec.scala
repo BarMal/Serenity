@@ -7,9 +7,9 @@ import org.jetbrains.skia.{Data, Font, FontMgr, Typeface}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Skiko hands each shaping callback a font copied for it and never frees the copy, so [[GlyphCollector]] does. A copy
-  * holds a reference to its typeface, which makes the count exact both ways: it grows when copies are left behind, and
-  * falls when one is freed twice, as it would be if Skiko came to free them itself.
+/** Skiko hands each shaping callback a font copied for it, and upstream never frees the copy; the natives this project
+  * builds do (`ci/skiko/skiko-free-shaping-fonts.patch`). A copy holds a reference to its typeface, which makes the
+  * count exact both ways: it grows when copies are left behind, and falls when one is freed twice.
   */
 final class ShapingFontCopiesSpec extends AnyFlatSpec with Matchers:
 

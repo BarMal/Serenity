@@ -128,6 +128,14 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.visualLineCursorNavigation,
       (config, value) => config.withVisualLineCursorNavigation(value)
     ),
+    field("editor.find.live_search")(boolean)(
+      _.editorConfig.find.liveSearch,
+      (config, value) => config.withFindLiveSearch(value)
+    ),
+    field("editor.find.settle_delay_ms")(long.atLeast(0L))(
+      _.editorConfig.find.settleDelayMillis,
+      (config, value) => config.withFindSettleDelayMillis(value)
+    ),
     named(
       "editor.typewriter_scrolling",
       "typewriterScrollingEnabled",
@@ -230,6 +238,12 @@ private[config] object ConfigFieldsDisplay:
     )(
       _.surfaceConfig.lineNumberLayout.side,
       (config, value) => config.withLineNumberLayout(config.lineNumberLayout.copy(side = value))
+    ),
+    field("editor.line_number_divider")(
+      enumerated(LineNumberDivider.values, LineNumberDivider.fromConfigKey, _.configKey)
+    )(
+      _.surfaceConfig.lineNumberDivider,
+      (config, value) => config.withLineNumberDivider(value)
     ),
     named(
       "editor.line_number_margin_left",

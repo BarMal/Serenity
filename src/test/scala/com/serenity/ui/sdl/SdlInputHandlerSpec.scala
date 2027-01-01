@@ -44,7 +44,7 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
       SdlInputTranslation.Settings(
         () => CellMetrics(8, 16, 13),
         () => CellMetrics(8, 16, 13),
-        wheelScrollLines = 3,
+        wheelScrollLines = () => 3,
         SdlKeyGestures.Settings.of(router)
       ),
       timings

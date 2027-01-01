@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.WrapColumn
-import com.serenity.state.models.{AppState, EditingContext, PaneId, TypographyRole}
+import com.serenity.state.models.{AppState, ColumnMode, EditingContext, PaneId, TypographyRole}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.renderer.FontSpec
 
@@ -29,8 +29,7 @@ object ProseColumn:
     * of one column and the area holds however many fit.
     */
   def widthCells(state: AppState): Option[Int] =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then None else wrapCells(state)
+    if ColumnMode.isOn(state.persisted.config) then None else wrapCells(state)
 
   /** [[widthCells]] for the text area of one pane: code is not set in a column, so a pane showing it is not capped,
     * whatever the workspace's mode. The pane's own buffer decides, not the app mode.

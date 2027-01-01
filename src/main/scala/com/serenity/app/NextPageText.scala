@@ -33,14 +33,15 @@ object NextPageText:
   /** The rows of the last page drawn, and what all of them were drawn with. */
   final private case class Drawn(codeFont: FontSpec, textFont: FontSpec, theme: Theme, rows: Set[Row])
 
-  /** Fills `caches` with the focused pane's text; nothing for an owner that never drew with Skia, as a terminal's.
-    * Typing leaves most of the next page as it was, so each call draws only the rows the last page drawn did not have.
+  /** Fills `caches` with the text of the focused pane, or of the active one while a panel or prompt has focus; nothing
+    * for an owner that never drew with Skia, as a terminal's. Typing leaves most of the next page as it was, so each
+    * call draws only the rows the last page drawn did not have.
     */
   def warmer(caches: RenderCaches): SceneAhead.Warmer =
     val last = new AtomicReference[Option[Drawn]](None)
     (page, current) =>
       for
-        case Focus.EditorPane(paneId) <- Some(page.state.persisted.focus)
+        paneId <- paneOf(page.state)
         buffer <- bufferIn(page.state, paneId)
         if SkiaTextCaches.heldBy(caches.backendCaches) && current()
       do
@@ -50,6 +51,11 @@ object NextPageText:
         val known = last.get.filter(_.copy(rows = Set.empty) == fresh).fold(Set.empty[Row])(_.rows)
         val drawn = drawRows(caches, page, paneId, rows.indices.filterNot(index => known(rows(index))), current)
         last.set(Some(fresh.copy(rows = rows.filter(known).toSet ++ drawn.map(rows))))
+
+  private def paneOf(state: AppState): Option[PaneId] =
+    state.persisted.focus match
+      case Focus.EditorPane(paneId) => Some(paneId)
+      case _                        => state.persisted.layout.activeEditorPaneId
 
   private def bufferIn(state: AppState, paneId: PaneId): Option[Buffer] =
     state.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId).flatMap(state.persisted.buffers.get)
