@@ -1,7 +1,7 @@
 package com.serenity.state.manager
 
 import com.serenity.lsp.model.LineRange
-import com.serenity.state.models.{AppState, Buffer, TypographyRole}
+import com.serenity.state.models.{AppState, Buffer, ColumnMode, TypographyRole}
 
 /** The buffer lines a pane may be showing, for a language server asked only about what is on screen.
   *
@@ -24,9 +24,8 @@ object VisibleBufferLines:
     */
   def of(buffer: Buffer, state: AppState, lineHeightOf: TypographyRole => Int): LineRange =
     val lineCount = buffer.document.content.lineCount
-    val surface   = state.persisted.config.surfaceConfig
     val rows =
-      if surface.columnModeEnabled && surface.wordWrapEnabled then lineCount
+      if ColumnMode.shows(state, buffer) then lineCount
       else rowsFitting(buffer, state, lineHeightOf)
     range(buffer.viewport.topLine, rows, lineCount)
 

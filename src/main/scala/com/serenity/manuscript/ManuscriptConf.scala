@@ -33,6 +33,7 @@ import pureconfig.{ConfigReader, ConfigSource}
   *                                  # labels.guide, labels.title-page, labels.start-of-content, labels.dedication
   *                                  # and labels.chapter ("Chapter {n}", for a chapter without a heading)
   * goal = 120000                    # the whole book's word goal, shown in the editor's status line; not exported
+  * daily-goal = 1500                # words to write a day, shown beside today's count in the status line; not exported
   * }}}
   */
 object ManuscriptConf:
@@ -69,19 +70,22 @@ object ManuscriptConf:
       labels: Option[Map[String, String]]
   ) derives ConfigReader
 
-  final private case class GoalConf(goal: Option[Int]) derives ConfigReader
+  final private case class GoalConf(goal: Option[Int], dailyGoal: Option[Int]) derives ConfigReader
 
-  /** The book's word goal, which the editor shows and export ignores. */
-  def goal(text: String): Either[CompileError, Option[Int]] =
+  /** The book's word goals, for the whole book and for a day, which the editor shows and export ignores. */
+  final case class Goals(book: Option[Int], daily: Option[Int])
+
+  def goals(text: String): Either[CompileError, Goals] =
     ConfigSource
       .string(text)
       .load[GoalConf]
       .leftMap(failures => CompileError.InvalidConfiguration(failures.prettyPrint()))
-      .flatMap(conf =>
-        conf.goal.traverse(words =>
-          Either.cond(words > 0, words, CompileError.InvalidConfiguration("goal must be a positive number of words"))
-        )
-      )
+      .flatMap(conf => (positive(conf.goal, "goal"), positive(conf.dailyGoal, "daily-goal")).mapN(Goals.apply))
+
+  private def positive(words: Option[Int], key: String): Either[CompileError, Option[Int]] =
+    words.traverse(count =>
+      Either.cond(count > 0, count, CompileError.InvalidConfiguration(s"$key must be a positive number of words"))
+    )
 
   def decode(text: String, defaults: CompileSpec): Either[CompileError, CompileSpec] =
     ConfigSource

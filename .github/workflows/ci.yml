@@ -216,6 +216,7 @@ jobs:
             scripts.test_release_jre \
             scripts.test_retry_on_fetch_failure \
             scripts.test_run_perf_benchmark \
+            scripts.test_sample_linux_memory \
             scripts.test_sample_os_memory \
             scripts.test_sbt_cache_action \
             scripts.test_scalafmt_core_cached \
@@ -224,6 +225,7 @@ jobs:
             scripts.test_security_scan_workflow \
             scripts.test_skia_age \
             scripts.test_skia_exposure \
+            scripts.test_skiko_natives_workflow \
             scripts.test_smoke_test_app_image \
             scripts.test_smoke_test_tui \
             scripts.test_split_pr_test \
@@ -307,11 +309,15 @@ jobs:
       # Tests run inside sbt's own JVM (no `fork`), so SBT_OPTS reaches them. GC and safepoint logs plus the stall
       # sampler's file (StallSampler) let a test that overshot its budget (#2016) be matched to a whole-JVM stall by
       # wall-clock time. Written to jvm-diag/, outside sbt's target/, which "Upload JVM stall diagnostics" collects.
+      # SafepointTimeout names, in that log, any thread that keeps a safepoint waiting over 500 ms: the 3.7 s stalls that
+      # broke wall-clock specs were one thread not stopping, not GC work (#3378).
+      # ErrorFile puts a JVM crash's hs_err report (the crashing thread, its native and Java frames) in jvm-diag/ too, so
+      # the upload below keeps it; by default it lands in the working directory and is lost with the runner.
       - name: Enable JVM stall diagnostics
         shell: bash
         run: |
           mkdir -p jvm-diag
-          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -Dserenity.test.stallLog=jvm-diag/stalls.log" >> "$GITHUB_ENV"
+          echo "SBT_OPTS=-Xlog:gc*,safepoint:file=jvm-diag/gc-safepoint.log:time,uptime,level,tags -XX:+SafepointTimeout -XX:SafepointTimeoutDelay=500 -XX:ErrorFile=jvm-diag/hs_err_pid%p.log -Dserenity.test.stallLog=jvm-diag/stalls.log" >> "$GITHUB_ENV"
 
       # Ten specs `assume` a display and were cancelled on this headless runner, so nothing on Linux ran them. The perf
       # job's virtual display, at a size that fits its largest window, lets them run; the one test that needs AWT to be
@@ -323,6 +329,13 @@ jobs:
       # ExternalBrowserSpec the real xdg-open.
       - name: Install clipboard and browser tools
         run: ci/apt/install-packages.sh "$HOME/apt-archives-clipboard" false xclip xsel xdg-utils
+
+      # Paging, swap and CPU steal every 5 s, so a stall no thread's own work explains (a runnable thread that missed a
+      # safepoint for a second, #3378) can be matched to a machine that paged or was not scheduled. Read-only and in the
+      # background: it cannot fail the job, and what it cannot read it skips.
+      - name: Sample machine memory
+        shell: bash
+        run: nohup bash .github/scripts/sample-linux-memory.sh loop jvm-diag 5 > /dev/null 2>&1 &
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang. The shard is set

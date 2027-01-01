@@ -1,6 +1,7 @@
 package com.serenity.state.reducers
 
 import com.serenity.command.*
+import com.serenity.config.ConfigRestart
 import com.serenity.state.models.{AppState, PendingSetting}
 
 /** Previewing a setting from the command runner: highlighting a value shows it, Enter commits it, and abandoning it
@@ -33,6 +34,7 @@ object SettingsPreviewReducer:
       case SettingsIntent.InterfaceChrome(_)       => true
       case SettingsIntent.SpellCheck(spellCheck)   => isPreviewableSpellCheck(spellCheck)
       case SettingsIntent.General(general)         => isPreviewableGeneral(general)
+      case SettingsIntent.Registered(key, _)       => !ConfigRestart.appliesAtStart(key)
 
   private def isPreviewableFont(intent: FontIntent): Boolean =
     intent match

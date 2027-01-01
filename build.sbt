@@ -262,11 +262,17 @@ lazy val appDependencies: Seq[Setting[?]] = Seq(
   ),
   libraryDependencies += ("org.w3c" % "epubcheck" % "5.4.0" % Test).exclude("xerces", "xercesImpl"),
   externalResolvers += "Serenity Skiko natives" at skikoNativesRepository,
-  libraryDependencies ++= Seq(
-    "org.jetbrains.skiko" % "skiko-awt"                       % skikoVersion,
-    ("io.github.barmal" % s"skiko-awt-runtime-$skikoTarget" % skikoNativesVersion)
-      .exclude("org.jetbrains.skiko", "skiko-awt")
-  ),
+  // Since Skiko 0.158.0 its natives come in three families (#2879): the core library, and the ganesh (GPU) and platform
+  // (SkiaLayer) libraries that link against it. Each API jar is JetBrains', declared here, so none needs another Skiko
+  // module through its POM, and those POMs pull in JetBrains' stock runtimes for every target; each runtime is the
+  // project's own build, for this target.
+  libraryDependencies ++= Seq("skiko-awt", "skiko-ganesh-awt", "skiko-platform-awt").flatMap { family =>
+    Seq(
+      ("org.jetbrains.skiko" % family % skikoVersion).excludeAll(ExclusionRule("org.jetbrains.skiko")),
+      ("io.github.barmal" % s"$family-runtime-$skikoTarget" % skikoNativesVersion)
+        .excludeAll(ExclusionRule("org.jetbrains.skiko"), ExclusionRule("io.github.barmal"))
+    )
+  },
   libraryDependencies ++= Seq(
     "org.jline" % "jline-terminal"     % jlineVersion,
     "org.jline" % "jline-terminal-jni" % jlineVersion
@@ -293,13 +299,13 @@ val commonMarkVersion = "0.30.0"
 // target: detected from the build host, or forced with -Dserenity.skiko.target / SERENITY_SKIKO_TARGET so CI can
 // assemble any target from any host. The Skiko API jar and its Kotlin dependencies are not loaded on the TUI and
 // headless paths; that is enforced at runtime, not here.
-val skikoVersion = "0.153.0"
+val skikoVersion = "0.158.0"
 
 // The runtime natives are not JetBrains' jars: those carry the Adobe DNG SDK, whose licence conflicts with this project's
 // GPL. CI rebuilds them without it from the pinned upstream sources (.github/workflows/skiko-natives.yml, ci/skiko) and
 // publishes them as a Maven repository, which is why the version here is its own. Another repository, such as a local
 // mirror, can stand in with -Dserenity.skiko.natives.repo or SERENITY_SKIKO_NATIVES_REPO.
-val skikoNativesVersion = "0.153.0-dngfree.2"
+val skikoNativesVersion = "0.158.0-dngfree.1"
 
 val skikoNativesRepository: String = sys.props
   .get("serenity.skiko.natives.repo")
@@ -334,7 +340,7 @@ val skikoTarget: String = {
 }
 
 // Last in the list, so only what Maven Central lacks, these natives, is ever asked of it. The POM Skiko generates for a
-// runtime jar depends on skiko-awt at the jar's own version, which is not published, so that one dependency is excluded
+// runtime jar depends on other Skiko modules at the jar's own version, not all published, so those are excluded
 // (rather than the jar marked intransitive, which sbt warns a Maven-style POM cannot express).
 
 val jlineVersion = "3.30.16"
@@ -873,7 +879,9 @@ lazy val app = (project in file("modules/app"))
     heapMeasurementTest := (Test / testOnly)
       .toTask(
         " com.serenity.perf.FootprintBenchmarksSpec com.serenity.rope.RopeDiffAllocationSpec" +
-          " com.serenity.rope.RopeEqualityAllocationSpec com.serenity.spellcheck.AffixedWordListBuildAllocationSpec"
+          " com.serenity.rope.RopeEqualityAllocationSpec com.serenity.spellcheck.AffixedWordListBuildAllocationSpec" +
+          " com.serenity.ui.skia.SkiaAdvancesMemoSpec com.serenity.lsp.LspManagerDocumentRetentionSpec" +
+          " com.serenity.testkit.HangBoundSpec -- -n com.serenity.testkit.HeapMeasurementTest"
       )
       .value,
     headlessAwtTest := (Test / testOnly)
@@ -906,8 +914,9 @@ lazy val root = (project in file("."))
 // apply to `testOnly`.
 lazy val realBoundaryTest = taskKey[Unit]("Run the real-OS-boundary integration specs excluded from `sbt test`")
 
-// Runs the specs that read the whole JVM heap (see HeapMeasurementTest) on their own, so no other suite allocates or
-// stalls on their forced collections while they measure.
+// Runs the tests that read the whole JVM heap or force full collections (see HeapMeasurementTest) on their own, so no
+// other suite allocates or stalls on their forced collections while they run. `-n` keeps it to the tagged tests: the
+// rest of those suites already run in `sbt test`. HeapMeasurementSuitesSpec holds this list to the tagged suites.
 lazy val heapMeasurementTest = taskKey[Unit]("Run the heap-measurement specs excluded from `sbt test`")
 
 // Runs the specs that load the real libSDL3 through the FFM binding (#2380): on SDL's dummy video driver, and, for the GL

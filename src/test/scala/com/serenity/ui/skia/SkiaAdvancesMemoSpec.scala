@@ -2,7 +2,7 @@ package com.serenity.ui.skia
 
 import java.lang.ref.WeakReference
 
-import com.serenity.testkit.TestFontSpecs
+import com.serenity.testkit.{HeapMeasurementTest, TestFontSpecs}
 import com.serenity.ui.layout.TextMeasurer.LineFonts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -42,7 +42,7 @@ class SkiaAdvancesMemoSpec extends AnyFlatSpec with Matchers:
     (first eq measurer.advances(text + "!", 0, text.length + 1, 0, plain)) shouldBe false
   }
 
-  it should "keep nothing that nobody else holds" in {
+  it should "keep nothing that nobody else holds" taggedAs HeapMeasurementTest in {
     val released = new WeakReference(measurer.advances(s"$text unheld", 0, text.length + 7, 0, plain))
 
     @annotation.tailrec
