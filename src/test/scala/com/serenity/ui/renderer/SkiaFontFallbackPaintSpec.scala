@@ -67,13 +67,14 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
       .toVector
 
   /** The share of the ink's bounding box in `[fromX, untilX)` that is inked: the subset 中 is a solid rectangle, which
-    * no real CJK glyph is, so a full box says the subset font drew it and not whatever the system has installed.
+    * no real CJK glyph is, so a full box says the subset font drew it and not whatever the system has installed. Only
+    * pixels at least half inked count: on macOS the letter before it leaves a trace of ink under the box.
     */
   private def fillRatio(image: ArgbPixels, fromX: Int, untilX: Int): Double =
     val inked = for
       y <- 0 until image.heightPx
       x <- fromX until untilX
-      if (0xff000000 | image.rgbAt(x, y)) != whiteArgb
+      if (image.rgbAt(x, y) & 0xff) < 0x80
     yield (x, y)
     if inked.isEmpty then 0.0
     else
@@ -87,11 +88,6 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
     val from  = math.ceil((originX + line.row.caretXs(1)).toDouble).toInt
     val until = math.ceil((originX + line.row.caretXs(2)).toDouble).toInt
     val ink   = inkColumns(image, from, until)
-    println(s"PROBE fallback from=$from until=$until carets=${line.row.caretXs(1)} ${line.row.caretXs(2)}")
-    (0 until image.heightPx).foreach { y =>
-      val row = (from - 3 until until + 3).map(x => f"${image.rgbAt(x, y) & 0xff}%02x").mkString(" ")
-      if row.replace("ff", "").trim.nonEmpty then println(s"PROBE y=$y $row")
-    }
     ink should not be empty
     // The subset 中 is a box from 0.05 em to 0.95 em of its one-em cell.
     (ink.head - (originX + line.row.caretXs(1))) shouldBe (0.05f * sizePx) +- 1.0f
