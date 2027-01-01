@@ -35,8 +35,8 @@ private[renderer] object OverlayRowCaret:
       case OverlayRowLayout.Distributed | OverlayRowLayout.List(_, _) =>
         None
 
-  /** Each segment starts on the cell its text has in the row's, wherever the measured text before it ends, so the caret
-    * is measured from the start of the segment it is in.
+  /** A row's segments are drawn one after another, a space apart -- in cells on a grid, measured in the font on a
+    * surface that measures text -- so the caret follows all the row's text before it, whichever segment it is in.
     */
   private def plainCursorPlacement(
     row: OverlayRow,
@@ -44,10 +44,7 @@ private[renderer] object OverlayRowCaret:
     cursorColumn: Int,
     useMeasuredCursor: Boolean
   ): CursorPlacement =
-    val column = cursorColumn.max(0).min(row.plainText.length)
-    val starts = row.segments.scanLeft(0)((start, segment) => start + segment.text.length + 1).dropRight(1)
-    val start  = starts.takeWhile(_ <= column).lastOption.getOrElse(0)
-    CursorPlacement(x + start, row.plainText.slice(start, column), useMeasuredCursor)
+    CursorPlacement(x, row.plainText.take(cursorColumn.max(0)), useMeasuredCursor)
 
   private def splitCursorPlacement(
     row: OverlayRow,

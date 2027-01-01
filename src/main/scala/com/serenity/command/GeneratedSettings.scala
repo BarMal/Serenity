@@ -86,6 +86,7 @@ private[command] object GeneratedSettings:
       setting("ui.readout.enabled", "Caret Readout"),
       setting("ui.readout.rest_ms", "Caret Readout Delay"),
       GeneratedSetting("ui.menu_bar_letters", "Menu Letter Underlines", GuiOnly),
+      GeneratedSetting("ui.context_menu.contents", "Context Menu Contents"),
       GeneratedSetting("ui.context_menu.dividers", "Context Menu Dividers", GuiOnly),
       GeneratedSetting("ui.file_dialog", "File Dialog", GuiOnly)
     ),
