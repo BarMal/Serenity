@@ -50,6 +50,7 @@ final class SkiaGlPresenter private (
       onSdlThread { _ =>
         if closed.get then Left(SkiaGlPresenter.Closed)
         else
+          if SkiaGlPresenter.finishPreviousPresent.get then context.direct.submit(true)
           val result = frames.draw(settings)(render)
           result.foreach { _ =>
             val widthPx  = SkiaRenderSurface.deviceDimension(settings.logicalWidthPx, settings.deviceScale)
@@ -83,6 +84,9 @@ final class SkiaGlPresenter private (
   /** The pixels of `area`, in device pixels, of the last frame drawn. */
   def pictureOf(area: IRect): Future[Option[Image]] =
     onSdlThread(_ => drawn.get.flatMap((_, made) => Option(made.offscreen.makeImageSnapshot(area))))
+
+  /** Completes once the GPU has finished all it was given. */
+  def gpuFinished(): Future[Unit] = onSdlThread(_ => context.direct.submit(true))
 
   /** What `render` paints in `area` (device pixels), on a surface of its own: the page is not touched. */
   def pictureDrawn(settings: GlFrameSettings, area: IRect)(render: RenderSurface => Unit): Future[Option[Image]] =
@@ -176,6 +180,11 @@ object SkiaGlPresenter:
 
   /** Spike only: whether a present waits for the GPU, so that no more than one is ever queued on it. */
   val finishEachPresent = new AtomicBoolean(false)
+
+  /** Spike only: whether a draw first waits for the GPU to finish the present before it, which leaves it free to work
+    * while the app plans the next frame.
+    */
+  val finishPreviousPresent = new AtomicBoolean(false)
 
   /** A presenter for `window`, or why Skia would not make a GL context for it (the cue for the raster fallback).
     * Releasing it closes its surfaces and context on the SDL thread. `beforeSwap` runs on the SDL thread just before
