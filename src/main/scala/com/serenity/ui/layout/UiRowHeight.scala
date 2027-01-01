@@ -1,12 +1,16 @@
 package com.serenity.ui.layout
 
+import com.serenity.config.InterfaceDensity
 import com.serenity.state.models.*
 import com.serenity.ui.fonts.FontLoader
 
+/** Rows, `continued` of which go on with the line above them: a message that wraps. */
+final private[layout] case class RowCount(count: Int, continued: Int = 0)
+
 /** How tall the rows of a menu or a dialog are, how far apart its items and how far inside its frame they all are, in
-  * whole pixels, on a grid of rows `gridPx` tall.
+  * whole pixels, on a grid of rows `gridPx` tall. The lines of a message that wraps are `linePx` apart.
   */
-final private[layout] case class UiRowHeight(px: Int, gapPx: Int, paddingPx: Int, gridPx: Int):
+final private[layout] case class UiRowHeight(px: Int, gapPx: Int, paddingPx: Int, gridPx: Int, linePx: Int):
 
   def inCells(pixels: Int): Double = pixels.toDouble / gridPx
 
@@ -21,29 +25,32 @@ final private[layout] case class UiRowHeight(px: Int, gapPx: Int, paddingPx: Int
     (heightPx - 2 * paddingPx - chrome * px + gapPx).max(0) / (px + gapPx)
 
   /** The cells a frame round `rows` of these, one right under another, takes. */
-  def cellsForRows(rows: Int): Int = cellsFor(frameHeightPx(chrome = rows, items = 0))
+  def cellsForRows(rows: RowCount): Int = cellsFor(framePx(rows))
+
+  private def framePx(rows: RowCount): Int =
+    frameHeightPx(chrome = rows.count, items = 0) - rows.continued * (px - linePx)
 
   /** `plan`, laid out a cell to a row in a frame at `frameRect`'s top, in rows of this height instead, in a frame as
     * tall as its `rows` of them.
     */
   def placed(plan: ResolvedSurfaceComposition, frameRect: LayoutRect, rows: Int): ResolvedSurfaceComposition =
-    val firstRow = frameRect.y + SurfaceFrameLayout.DefaultBorderCells
+    val firstRow                = frameRect.y + SurfaceFrameLayout.DefaultBorderCells
+    val continued               = plan.paintBoxes.filter(_.continuesLine).map(_.rect.y - firstRow).toSet
+    def savedAbove(row: Double) = continued.count(_ <= row) * (px - linePx)
+    def inWrapped(row: Double)  = continued(row) || continued(row + 1)
+    def topPx(row: Double)      = paddingPx + row * px - savedAbove(row)
+    def at(rect: LogicalPixelRect, yPx: Double, heightPx: Double) =
+      rect.copy(y = frameRect.y + yPx / gridPx, height = heightPx / gridPx)
     def moved(rect: LogicalPixelRect): LogicalPixelRect =
-      rect.copy(
-        y = frameRect.y + (paddingPx + (rect.y - firstRow) * px) / gridPx,
-        height = rect.height * px / gridPx
-      )
+      val row = rect.y - firstRow
+      if inWrapped(row) then at(rect, topPx(row) + (px - linePx) / 2, linePx)
+      else at(rect, topPx(row), rect.height * px)
     plan.copy(
-      bounds = moved(plan.bounds),
+      bounds = at(plan.bounds, paddingPx, plan.bounds.height * px - continued.size * (px - linePx)),
       paintBoxes = plan.paintBoxes.map(box => box.copy(rect = moved(box.rect))),
       hitRegions = plan.hitRegions.map(hit => hit.copy(rect = moved(hit.rect))),
       frame = Some(
-        LogicalPixelRect(
-          frameRect.x,
-          frameRect.y,
-          frameRect.width,
-          inCells(frameHeightPx(chrome = rows, items = 0))
-        )
+        LogicalPixelRect(frameRect.x, frameRect.y, frameRect.width, inCells(framePx(RowCount(rows, continued.size))))
       )
     )
 
@@ -78,6 +85,7 @@ private[layout] object UiRowHeight:
       val gridPx = grid.lineHeight
       UiRowHeight(
         px = memos.uiRows.heightPx(FontLoader.previewUiSpec(fonts), config.interfaceDensity, gridPx),
+        linePx = memos.uiRows.heightPx(FontLoader.previewUiSpec(fonts), InterfaceDensity.Compact, gridPx),
         gapPx = math.round(config.surfaceConfig.commandRunnerItemGapRows.fold(0.0)(_.max(0.0)) * gridPx).toInt,
         paddingPx = SurfaceFrameLayout.DefaultBorderCells * grid.charWidth,
         gridPx = gridPx

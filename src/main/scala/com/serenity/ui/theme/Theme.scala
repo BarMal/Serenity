@@ -45,6 +45,9 @@ final case class Theme(
   /** Focus outline colour. Focused controls also retain their border/outline treatment. */
   def focus: RenderColor = border
 
+  /** Behind the field typing goes to on a panel: between the panel and a picked row, so the two are told apart. */
+  def fieldFill: RenderColor = selection.background.mixOver(panel.background, 0.5)
+
   /** Non-colour focus cue used for selected actions and controls. */
   def focusStyle: TextStyle = TextStyle.bold
 

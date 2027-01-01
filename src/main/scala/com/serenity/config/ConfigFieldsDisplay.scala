@@ -174,6 +174,10 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.noticeAccentBar,
       (config, value) => config.withNoticeAccentBar(value)
     ),
+    field("ui.find.width")(enumerated(FindWidth.values, FindWidth.fromConfigKey, _.configKey))(
+      _.surfaceConfig.findWidth,
+      (config, value) => config.withFindWidth(value)
+    ),
     field("ui.context_menu.contents")(
       enumerated(ContextMenuContents.values, ContextMenuContents.fromConfigKey, _.configKey)
     )(

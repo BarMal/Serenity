@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.InterfaceDensityMetrics
+import com.serenity.config.{FindWidth, InterfaceDensityMetrics}
 import com.serenity.state.models.*
 
 /** Intrinsic width/height for a floating surface's frame -- moved out of [[FloatingSurfaceLayout]] (issue #1683) so
@@ -33,6 +33,9 @@ private[layout] object FloatingSurfaceSizing:
       case SurfaceContent.VersionPreview(_, _, _) => math.min(contentRect.width, math.max(24, contentRect.width / 2))
       // The command picker is the palette (#2577), so it keeps the palette's width.
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) if picker.isCommandPicker =>
+        capWidth(contentRect.width)
+      case SurfaceContent.ModalWorkflow(_: Modal.Find | Modal.ReplaceWorkflow(_) | Modal.TextPrompt(_))
+          if state.persisted.config.surfaceConfig.findWidth == FindWidth.Dialog =>
         capWidth(contentRect.width)
       // A quiet single row: as wide as its text (plus a cell of padding each side), never the whole pane.
       case SurfaceContent.StatusLine(text) =>

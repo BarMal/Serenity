@@ -140,6 +140,8 @@ given Decoder[MenuBarMode]         = configKeyDecoder("MenuBarMode", MenuBarMode
 given Encoder[MenuLetterUnderline] = configKeyEncoder(_.configKey)
 given Decoder[MenuLetterUnderline] =
   configKeyDecoder("MenuLetterUnderline", MenuLetterUnderline.values, _.configKey)
+given Encoder[FindWidth]           = configKeyEncoder(_.configKey)
+given Decoder[FindWidth]           = configKeyDecoder("FindWidth", FindWidth.values, _.configKey)
 given Encoder[ContextMenuContents] = configKeyEncoder(_.configKey)
 given Decoder[ContextMenuContents] =
   configKeyDecoder("ContextMenuContents", ContextMenuContents.values, _.configKey)

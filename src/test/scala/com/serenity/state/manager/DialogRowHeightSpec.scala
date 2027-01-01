@@ -88,8 +88,17 @@ class DialogRowHeightSpec extends AnyFlatSpec with Matchers:
       val frame  = plan.frame.getOrElse(fail("it is framed by whole cells"))
       val bottom = plan.paintBoxes.map(_.rect.bottom).max
 
-      plan.paintBoxes.map(box => px(box.rect.height)).distinct shouldBe List(rowPx)
-      plan.paintBoxes.map(box => px(box.rect.y - frame.y) - metrics.charWidth).filter(_ % rowPx != 0) shouldBe empty
+      // A message that wraps is 17 px a line at every density, half of what each line gives up above it and half below.
+      val continued = plan.paintBoxes.filter(_.continuesLine)
+      val (wrapped, rows) = plan.paintBoxes.partition(box =>
+        box.continuesLine || continued.exists(next => (next.rect.y - box.rect.bottom).abs < 0.001)
+      )
+      def savedAbove(box: SurfacePaintBox) = continued.count(_.rect.y < box.rect.y) * (rowPx - 17)
+
+      wrapped.map(box => px(box.rect.height)).filter(_ != 17) shouldBe empty
+      rows.map(box => px(box.rect.height)).distinct shouldBe List(rowPx)
+      rows.map(box => px(box.rect.y - frame.y) - metrics.charWidth + savedAbove(box)).filter(_ % rowPx != 0) shouldBe
+        empty
       px(frame.bottom - bottom) shouldBe metrics.charWidth
       (frame.y, frame.width) shouldBe ((cells.y.toDouble, cells.width.toDouble))
       px(frame.height) should be <= cells.height * metrics.lineHeight

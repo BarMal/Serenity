@@ -68,13 +68,15 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
     val backgrounds = frame.evidence.paintedRegions.map(_.background).toSet
     backgrounds should contain(RendererHighlights.currentFindMatchBackground(theme))
     backgrounds should contain(RendererHighlights.findMatchBackground(theme))
-    frame.evidence.drawnText.map(_.text).exists(_.contains("[ ] case")) shouldBe true
+    val drawn = frame.evidence.drawnText.map(_.text)
+    drawn.exists(_.contains("Case")) shouldBe true
+    drawn.exists(_.contains("✓ Case")) shouldBe false
 
     settle(driver)(ModalToggleFindOption(FindOption.MatchCase))
     caret(driver) shouldBe CursorPosition(1, 2)
     shownMatch(driver) shouldBe Some(FindResult(4, 0))
     val matchCaseFrame = driver.renderFrame("find-match-case").unsafeRunSync()
-    matchCaseFrame.evidence.drawnText.map(_.text).exists(_.contains("[x] case")) shouldBe true
+    matchCaseFrame.evidence.drawnText.map(_.text).exists(_.contains("✓ Case")) shouldBe true
 
     // An edit the find did not make: the next match's line stops matching and a line is inserted above it.
     driver

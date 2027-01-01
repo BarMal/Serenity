@@ -170,6 +170,16 @@ object MenuLetterUnderline:
   def fromConfigKey(value: String): Option[MenuLetterUnderline] =
     MenuLetterUnderline.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** How wide Find, Replace and a one-line prompt are: as the other dialogs, or as the text. */
+enum FindWidth(val configKey: String):
+  case Dialog extends FindWidth("dialog")
+  case Text   extends FindWidth("text")
+
+object FindWidth:
+
+  def fromConfigKey(value: String): Option[FindWidth] =
+    FindWidth.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 /** What the editor's context menu lists: what is most wanted with the rest in submenus, or everything at once. */
 enum ContextMenuContents(val configKey: String):
   case Short extends ContextMenuContents("short")

@@ -85,7 +85,7 @@ private[renderer] object OverlayRowPainter:
 
     surface.setForegroundColor(rowForeground)
     surface.setBackgroundColor(rowBackground)
-    if rowView.row.selected then
+    if rowView.row.selected || rowView.row.backgroundColor.isDefined then
       pixelHeight.foreach { height =>
         surface.pixels.fillPixelRect(
           xPx = rowLeftXPx,

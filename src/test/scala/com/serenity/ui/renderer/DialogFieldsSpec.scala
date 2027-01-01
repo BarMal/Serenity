@@ -93,7 +93,7 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
   it should "be written without gaps, a missing folder included" in {
     val rows = rowsOf(painted(saving(FileWorkflowField.Filename, missing = List("part two")), measures = false))
 
-    rows.exists(_.contains("Path /home/writer/part two/")) shouldBe true
+    rows.exists(_.matches(".*Path +/home/writer/part two/.*")) shouldBe true
   }
 
   it should "have no more than its letters between its folders where text is measured" in {
@@ -109,18 +109,21 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  "A field's value" should "stand beside its label whether or not it is the field in use" in {
+  "A field's value" should "stand in one column beside its label whether or not it is the field in use" in {
+    def columnOf(rows: List[String], label: String, value: String) =
+      rows.find(row => row.contains(label) && row.contains(value)).map(_.indexOf(value))
     def replacing(field: ReplaceWorkflowField) =
       rowsOf(
         painted(Modal.ReplaceWorkflow(ReplaceWorkflowState("kept", "left", activeField = field)), measures = false)
       )
 
     List(ReplaceWorkflowField.Find, ReplaceWorkflowField.ReplaceWith).foreach { field =>
-      replacing(field).exists(_.contains("Find kept")) shouldBe true
-      replacing(field).exists(_.contains("Replace left")) shouldBe true
+      columnOf(replacing(field), "Find", "kept") shouldBe Some(10)
+      columnOf(replacing(field), "Replace", "left") shouldBe Some(10)
     }
-    rowsOf(painted(saving(FileWorkflowField.Path), measures = false))
-      .exists(_.contains("Format Markdown")) shouldBe true
+    val saved = rowsOf(painted(saving(FileWorkflowField.Path), measures = false))
+    columnOf(saved, "Filename", "draft.md") shouldBe Some(11)
+    columnOf(saved, "Format", "Markdown") shouldBe Some(11)
   }
 
   "A field with more in it than fits" should "show what is before the caret, up to the right edge" in {
@@ -129,7 +132,10 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
     val drawn = painted(find, measures = true).drawRunPxCalls
       .find(run => typed.contains(run.s.trim) && run.s.length > 20)
       .getOrElse(fail("the field was not drawn"))
-    val right = metrics.toPixelX(frame.width - 1) + math.round(SurfaceTextInset.px(AppConfig.default)).toInt
+    val count = planned(find, cellGrid = false).paintBoxes
+      .find(_.text.contains("No matches"))
+      .getOrElse(fail("no count"))
+    val right = metrics.toPixelX(count.rect.x.toInt) + math.round(SurfaceTextInset.px(AppConfig.default)).toInt
 
     drawn.s should endWith("lazy dog")
     caretXPx(find) should be <= right
