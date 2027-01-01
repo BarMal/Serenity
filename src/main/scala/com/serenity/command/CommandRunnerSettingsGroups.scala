@@ -51,8 +51,8 @@ object CommandRunnerSettingsGroups:
     val showCodeTypography  = showCodeSettings || document.exists(isCodeDocument)
     // Rich-text selection styling has nothing to act on in a Markdown document.
     val showRichText = showProseSettings || document.contains(BufferKind.RichText)
-    val onFrontend          = SettingsFrontendFilter(Shell.of(capabilities), showAllSettingsRegardlessOfMode)
-    val guiOnly             = FrontendSupport.GuiOnly
+    val onFrontend   = SettingsFrontendFilter(Shell.of(capabilities), showAllSettingsRegardlessOfMode)
+    val guiOnly      = FrontendSupport.GuiOnly
     def input(ids: String*): List[CommandSurfaceItem.InputItem] =
       ids.toList.flatMap(id => inputItems.find(_.id == id))
     def group(id: String, label: String, hint: String, children: List[CommandSurfaceItem]) =
