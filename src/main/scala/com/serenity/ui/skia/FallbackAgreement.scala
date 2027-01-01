@@ -22,10 +22,12 @@ object FallbackAgreement:
       FallbackRuns.checkedCodePoints.map { codePoint =>
         val text    = s"  ${new String(Character.toChars(codePoint))}  "
         val shaping = ShapingFont(font, ligatures = true)
-        (
-          f"$name U+$codePoint%04X",
-          agree(routed.stretchOf(text, shaping), reference.shapeLine(text, shaping), text.length)
-        )
+        // `TextLine`'s line and the surface it is drawn on each hold its fallback font's file open (#3426).
+        val line = reference.shapeLine(text, shaping)
+        val same =
+          try routed.reading(text, shaping)(agree(_, line, text.length))
+          finally line.release()
+        (f"$name U+$codePoint%04X", same)
       }
     }
     FallbackAgreement(results.size, results.count(_._2), results.filterNot(_._2).map(_._1))
@@ -40,9 +42,13 @@ object FallbackAgreement:
 
   private def pixels(stretch: SkiaShapedStretch, length: Int): Vector[Byte] =
     val surface = Surface.Companion.makeRasterN32Premul(200, 44)
-    val canvas  = surface.getCanvas
-    val _       = canvas.clear(0xffffffff)
     val paint   = new Paint()
-    paint.setColor(0xff000000)
-    stretch.draw(canvas, 0, length, 12f, 30f, paint)
-    surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG, 100, 0).getBytes.toVector
+    try
+      val canvas = surface.getCanvas
+      val _      = canvas.clear(0xffffffff)
+      paint.setColor(0xff000000)
+      stretch.draw(canvas, 0, length, 12f, 30f, paint)
+      surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG, 100, 0).getBytes.toVector
+    finally
+      paint.close()
+      surface.close()

@@ -75,6 +75,7 @@ final class SkiaFontCache(
   import SkiaFontCache.*
 
   Graphics.Companion.setFontCacheLimit(GlyphMaskBytes)
+  Graphics.Companion.setFontCacheCountLimit(GlyphMaskFonts)
 
   private val faces     = new ConcurrentHashMap[FontSpec, SkiaFace]()
   private val typefaces = new ConcurrentHashMap[SkiaTypefaces.TypefaceKey, Typeface]()
@@ -139,6 +140,13 @@ object SkiaFontCache:
     * it.
     */
   private val GlyphMaskBytes = 16 * 1024 * 1024
+
+  /** How many fonts, counting each size of one apart, Skia keeps the drawn glyphs of, for the whole process. It holds
+    * their files open meanwhile, and every line `TextLine` shapes in a fallback font is given a new copy of that font,
+    * so Skia's own 2048 left that many open (#3426). Prose, panels and a document of many scripts took 58 over four
+    * window scales.
+    */
+  private val GlyphMaskFonts = 256
 
   val DefaultMaxFaces: Int = 256
 
