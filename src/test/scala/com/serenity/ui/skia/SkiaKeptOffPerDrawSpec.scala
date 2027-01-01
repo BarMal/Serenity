@@ -28,6 +28,7 @@ class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
 
   private val sentinelRgb = 0x123456
   private val inkRgb      = 0xc02020
+  private val pageRgb     = 0xffffff
 
   /** A frame where `kept` holds the sentinel, then `paint` runs with `keptRects` kept off. */
   private def drawn(keptRects: List[PixelRect])(paint: RenderSurface => Unit): FramePixels =
@@ -112,7 +113,8 @@ class SkiaKeptOffPerDrawSpec extends AnyFlatSpec with Matchers:
         if rgb(withKept, x, y) != rgb(withoutKept, x, y)
       yield (x, y)
       differing shouldBe empty
+      // Any ink will do: thin strokes need not fill a pixel, and on macOS none of these does.
       (40 until width).exists(x =>
-        (0 until metrics.lineHeight).exists(y => rgb(withKept, x, y) == inkRgb)
+        (0 until metrics.lineHeight).exists(y => rgb(withKept, x, y) != pageRgb)
       ) shouldBe true
     }

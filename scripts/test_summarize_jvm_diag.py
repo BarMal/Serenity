@@ -35,6 +35,17 @@ _TIME_TO_SAFEPOINT_LOG = (
 )
 
 
+# Four 5 s samples from sample-linux-memory.sh: time, epoch, MemAvailable, SwapTotal, SwapFree (MB), major faults,
+# swap-ins, swap-outs, CPU ticks, steal ticks, iowait ticks, JVM pid, JVM major faults, JVM resident MB. The machine
+# paged hard in the interval ending 12:00:10.
+_LINUX_MEM_LOG = (
+    "2026-10-10T12:00:00Z\t1791633600\t3000\t4096\t4096\t100\t0\t0\t1000\t0\t0\t-\t-\t-\n"
+    "2026-10-10T12:00:05Z\t1791633605\t3000\t4096\t4096\t110\t0\t0\t2000\t0\t0\t4242\t0\t5000\n"
+    "2026-10-10T12:00:10Z\t1791633610\t900\t4096\t2596\t2110\t1000\t2000\t3000\t100\t200\t4242\t1400\t7100\n"
+    "2026-10-10T12:00:15Z\t1791633615\t1500\t4096\t2700\t2310\t1200\t2400\t4000\t150\t300\t4242\t1500\t6900\n"
+)
+
+
 class SummarizeJvmDiagTest(unittest.TestCase):
     def setUp(self) -> None:
         self.output = _summarize(_FIXTURES)
@@ -144,6 +155,45 @@ class SummarizeJvmDiagTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = _summarize(Path(directory))
         self.assertIn("No JVM crash reports.", output)
+
+    def test_summarises_linux_paging_swap_and_steal(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "linux-mem.log").write_text(_LINUX_MEM_LOG)
+            output = _summarize(Path(directory))
+        self.assertIn("Linux memory: 4 samples over 15 s.", output)
+        self.assertIn("Lowest MemAvailable: 900 MB. Most swap in use: 1500 MB of 4096 MB.", output)
+        self.assertIn("Across the run: 2210 major faults, 1200 pages swapped in, 2400 swapped out; steal 5.0% and iowait 10.0% of CPU time.", output)
+        self.assertIn("sbt JVM: largest resident 7100 MB, 1500 major faults.", output)
+
+    def test_lists_the_intervals_with_the_most_major_faults_first(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "linux-mem.log").write_text(_LINUX_MEM_LOG)
+            output = _summarize(Path(directory))
+        rows = [line for line in output.splitlines() if line.startswith("| 2026-10-10T12:00:")]
+        self.assertEqual(
+            [
+                "| 2026-10-10T12:00:10Z | 2000 | 1000 | 2000 | 10.0 | 20.0 | 900 | 1400 |",
+                "| 2026-10-10T12:00:15Z | 200 | 200 | 400 | 5.0 | 10.0 | 1500 | 100 |",
+                "| 2026-10-10T12:00:05Z | 10 | 0 | 0 | 0.0 | 0.0 | 3000 | 0 |",
+            ],
+            rows,
+        )
+
+    def test_counts_the_faults_of_each_sbt_jvm_in_turn(self) -> None:
+        log = (
+            "2026-10-10T12:00:00Z\t1791633600\t3000\t0\t0\t100\t0\t0\t1000\t0\t0\t11\t0\t500\n"
+            "2026-10-10T12:00:05Z\t1791633605\t3000\t0\t0\t150\t0\t0\t2000\t0\t0\t11\t50\t600\n"
+            "2026-10-10T12:00:10Z\t1791633610\t3000\t0\t0\t190\t0\t0\t3000\t0\t0\t22\t30\t400\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "linux-mem.log").write_text(log)
+            output = _summarize(Path(directory))
+        self.assertIn("sbt JVM: largest resident 600 MB, 80 major faults.", output)
+
+    def test_a_run_without_linux_samples_says_nothing_of_them(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = _summarize(Path(directory))
+        self.assertNotIn("Linux memory", output)
 
     def test_missing_logs_are_reported_not_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as empty:

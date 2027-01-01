@@ -43,6 +43,9 @@ final private[renderer] class PanelCover(
 
 private[renderer] object PanelCover:
 
+  /** For the rows to publish: the pixels a panel uncovers are published as the panel's own. */
+  val none: PanelCover = PanelCover(Map.empty, Map.empty, _ => None, identity)
+
   private val quietLines: Set[SurfaceId] =
     Set(UiSurface.StatusLineSurfaceId, UiSurface.TabBarSurfaceId, UiSurface.MenuBarSurfaceId)
 

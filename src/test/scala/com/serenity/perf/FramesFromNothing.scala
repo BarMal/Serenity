@@ -9,6 +9,7 @@ import com.serenity.state.manager.DamageProducer
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.models.{AppState, Damage}
 import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
+import com.serenity.ui.layout.PixelRect
 import org.scalatest.TestSuite
 import org.scalatest.matchers.should.Matchers
 
@@ -18,6 +19,9 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
 
   private given IORuntime = IORuntime.global
   private given Balance   = Balance.default
+
+  protected def withCorners(radiusPx: Int)(state: AppState): AppState =
+    state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(radiusPx)))
 
   final protected class Session(
       deviceScale: Double = LaptopFrameBenchmarks.DeviceScale,
@@ -37,6 +41,22 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
       manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
       val damage = DamageProducer.forTransition(before, state)
       damage -> frames.render(state, damage)
+
+    /** What the frame `event` makes sends to the screen, once it is known to hold every pixel that changed; `None` for
+      * all of it.
+      */
+    def publishedBy(event: Event): Option[List[PixelRect]] =
+      val shown      = fromNothing()
+      val (_, drawn) = damageOf(event)
+      val published  = frames.lastPlan.flatMap(_.repaintRegion)
+      val changed    = LaptopFrameBenchmarks.differingPixels(shown, drawn)
+      def sent(x: Int, y: Int): Boolean =
+        val (left, top) = (math.floor(x / deviceScale).toInt, math.floor(y / deviceScale).toInt)
+        published.forall(_.exists(_.intersects(PixelRect(left, top, 1, 1))))
+      withClue(s"$event changed pixels it did not publish, publishing $published: ")(
+        changed.find((x, y) => !sent(x, y)) shouldBe None
+      )
+      published
 
     def countsOf(event: Event): FrameCounts =
       frames.counting {

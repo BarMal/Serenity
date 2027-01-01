@@ -10,7 +10,6 @@ import com.serenity.keystroke.events.{
   ModalNavigate,
   ToggleCommandRunner
 }
-import com.serenity.state.models.AppState
 import org.scalatest.flatspec.AnyFlatSpec
 
 /** The text under a panel is drawn when the panel leaves it, not with every key typed into the panel. */
@@ -27,9 +26,6 @@ class PanelCoverFrameSpec extends AnyFlatSpec with FramesFromNothing:
       ModalDeleteBackward,
       ModalDismiss
     )
-
-  private def withCorners(radiusPx: Int)(state: AppState): AppState =
-    state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(radiusPx)))
 
   /** The rows the palette's rounded corners stand on, and those its list leaves as it grows or shrinks. */
   private val MostRowsPerKey = 6L
