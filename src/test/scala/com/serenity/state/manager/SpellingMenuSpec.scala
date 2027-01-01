@@ -4,6 +4,8 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{IO, Ref}
 import com.serenity.SpellingStateFixture.*
 import com.serenity.command.{CommandIntent, SpellingIntent}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.ContextMenuContents
 import com.serenity.keystroke.events.MouseClick
 import com.serenity.spellcheck.{SpellChecker, SpellSuggester}
 import com.serenity.state.components.ContextMenuChoice
@@ -31,15 +33,26 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
             SpellChecker
               .misspellingAt(current, buffer, position)
               .toList
-              .flatMap(found => SpellingMenu.items(found, SpellSuggester.suggest(found.word, dictionary)))
+              .flatMap(found =>
+                SpellingMenu.items(
+                  found,
+                  SpellSuggester.suggest(found.word, dictionary),
+                  current.persisted.config.surfaceConfig.contextMenuContents
+                )
+              )
           )
       )
     )
     menus.openEditorContextMenu(MouseClick(1, 1), state).unsafeRunSync()
     ref.get.unsafeRunSync()
 
+  private def withFullMenu(state: AppState): AppState =
+    state.copy(persisted =
+      state.persisted.copy(config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full))
+    )
+
   "The editor context menu" should "lead with suggestions, then add and ignore, on a misspelled word" in {
-    val opened = rightClick(editor("a wrold here"), CursorPosition(0, 4))
+    val opened = rightClick(withFullMenu(editor("a wrold here")), CursorPosition(0, 4))
     val labels = menuOf(opened).items.map(_.label)
 
     labels.take(1) shouldBe List("world")
@@ -55,7 +68,7 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "carry the clicked word, not the cursor's, in each action" in {
-    val state   = editor("a wrold here and wrld", CursorPosition(0, 0))
+    val state   = withFullMenu(editor("a wrold here and wrld", CursorPosition(0, 0)))
     val opened  = rightClick(state, CursorPosition(0, 18))
     val intents = menuOf(opened).items.flatMap(ContextMenuChoice.command).map(_.intent)
 
@@ -77,14 +90,35 @@ class SpellingMenuSpec extends AnyFlatSpec with Matchers:
     replaced.map(result => textOf(result.state)) shouldBe Some("a world here")
   }
 
-  "SpellingMenu.items" should "offer at most five suggestions before the other actions" in {
+  private def labelled(items: List[ContextMenuItem]): List[(String, List[String])] = items.map { item =>
+    item.action match
+      case ContextMenuAction.Open(inner) => item.label -> inner.map(_.label)
+      case _                             => item.label -> Nil
+  }
+
+  "The short menu's spelling items" should "be three suggestions and Add, with the rest in submenus" in {
     val found = com.serenity.spellcheck.Misspelling(0, 0, 3, "xyz")
-    val items = SpellingMenu.items(found, List("a", "b", "c", "d", "e", "f", "g"))
+    def items(suggestions: String*) =
+      labelled(SpellingMenu.items(found, suggestions.toList, ContextMenuContents.Short))
+    val add    = "Add “xyz” to Dictionary" -> Nil
+    val ignore = "Ignore"                  -> List("Ignore Once", "Ignore All")
+
+    items("a", "b", "c", "d", "e", "f", "g") shouldBe
+      List("a" -> Nil, "b" -> Nil, "c" -> Nil, "More Suggestions" -> List("d", "e", "f", "g"), add, ignore)
+    items("a", "b", "c") shouldBe List("a" -> Nil, "b" -> Nil, "c" -> Nil, add, ignore)
+    items() shouldBe List(add, ignore)
+  }
+
+  "The full menu's spelling items" should "offer at most five suggestions before the other actions" in {
+    val found = com.serenity.spellcheck.Misspelling(0, 0, 3, "xyz")
+    val items = SpellingMenu.items(found, List("a", "b", "c", "d", "e", "f", "g"), ContextMenuContents.Full)
 
     items.map(_.label) shouldBe List("a", "b", "c", "d", "e", "Add “xyz” to Dictionary", "Ignore Once", "Ignore All")
   }
 
   it should "still offer the other actions when there is nothing to suggest" in {
-    SpellingMenu.items(com.serenity.spellcheck.Misspelling(0, 0, 3, "xyz"), Nil).map(_.label) shouldBe
+    SpellingMenu
+      .items(com.serenity.spellcheck.Misspelling(0, 0, 3, "xyz"), Nil, ContextMenuContents.Full)
+      .map(_.label) shouldBe
       List("Add “xyz” to Dictionary", "Ignore Once", "Ignore All")
   }

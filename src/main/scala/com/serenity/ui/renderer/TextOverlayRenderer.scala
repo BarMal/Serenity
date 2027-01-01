@@ -261,7 +261,8 @@ object TextOverlayRenderer:
         val x     = math.round(rect.x).toInt
         val y     = math.round(rect.y).toInt
         val width = math.round(rect.width).toInt
-        val row   = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+        val row = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
+          .copy(endsByPixel = composition.frame.isDefined)
         def paint(): Unit = OverlayRowPainter.renderRow(
           surface,
           x,
@@ -272,7 +273,8 @@ object TextOverlayRenderer:
           cursorVisible,
           defaultForeground = Some(fg),
           defaultBackground = Some(bg),
-          font = font,
+          // A bold box is measured in the face it is drawn in, or its clip ends short of its last letter.
+          font = if box.bold then font.copy(bold = true) else font,
           cellMetrics = cellMetrics,
           advances = advances,
           // Shifted right by the inset, the new-tab glyph at the strip's last cell would run off the strip, and an
