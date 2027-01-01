@@ -1,6 +1,5 @@
 package com.serenity.ui.renderer
 
-import com.serenity.config.ListRowShape
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
 import com.serenity.ui.theme.Theme
@@ -150,7 +149,7 @@ private[renderer] object OverlayRowPainter:
         if wholeRowInFocusStyle(rowView.row) && theme.focusStyle.isBold then font.copy(bold = true) else font,
         cellMetrics,
         pixelY.getOrElse(cellMetrics.toPixelY(y)),
-        baselineOf(rowView.row, font, cellMetrics, advances),
+        RowMeasure.baselinePx(rowView.row, font, cellMetrics, advances, pixelHeight),
         textInsetPx
       )
     )
@@ -358,17 +357,6 @@ private[renderer] object OverlayRowPainter:
         }
 
     if wholeRowInFocusStyle(rowView.row) then surface.disableStyle(theme.focusStyle)
-
-  /** Two lines are set as a block, their own leading between them, and that block is centred already. */
-  private def baselineOf(
-    row: OverlayRow,
-    font: FontSpec,
-    cellMetrics: CellMetrics,
-    advances: MeasuredTextAdvances
-  ): Int =
-    row.layout match
-      case OverlayRowLayout.List(ListRowShape.TwoLine, _) => cellMetrics.ascent
-      case _ => advances.rows.baselinePx(font, cellMetrics.lineHeight, cellMetrics.ascent)
 
   /** A selected list row puts only its title in the focus style (see [[OverlayListRowRenderer]]). */
   private def wholeRowInFocusStyle(row: OverlayRow): Boolean =

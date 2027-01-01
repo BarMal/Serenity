@@ -107,7 +107,9 @@ final case class ResolvedSurfaceComposition(
     // `ContextualToolbarSurfaceComposition`, `CommentLensSurfaceComposition`, `ModalSurfaceComposition`,
     // `TabBarSurfaceComposition`), which paints real rows through its own, differently-shaped paint-box layout, and
     // reverse-engineering slots from those would misreport content that was never meant to be read back that way.
-    builtByRowsAdapter: Boolean = false
+    builtByRowsAdapter: Boolean = false,
+    // What the surface paints of the whole cells it is placed in, where that is not all of them.
+    frame: Option[LogicalPixelRect] = None
 ):
 
   /** Resolve the topmost semantic hit at a logical-pixel position. */

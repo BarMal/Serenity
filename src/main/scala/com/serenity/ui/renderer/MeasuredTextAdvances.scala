@@ -30,7 +30,7 @@ final class MeasuredTextAdvances private[serenity] (capacity: Int, memos: Layout
     }
 
   /** The rows these advances are laid out in, measured by the same measurer. */
-  val rows: UiRows = UiRows(memos)
+  val rows: UiRows = memos.uiRows
 
 object MeasuredTextAdvances:
 
