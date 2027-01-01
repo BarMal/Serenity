@@ -188,6 +188,41 @@ object AnimSpikePresenter:
         )
       }
 
+      // --- one frame of the palette moving: asked for until swapped, and until the GPU has finished it
+      def motionFrames(label: String, limited: Boolean): Unit =
+        SkiaGlPresenter.finishMotionPresents.set(limited)
+        val image = ownPicture()
+        val whole = device(at)
+        val timed =
+          (0 until 9).toVector.flatMap(_ => AnimSpikeMotion.poses(AnimSpikeMotion.motions.head, 144)).map { next =>
+            val t0 = System.nanoTime()
+            presenter.showPanel(
+              Some(
+                MovingPanel(
+                  image,
+                  Rect.Companion.makeXYWH(
+                    whole.getLeft.toFloat,
+                    (whole.getTop + next.dy * scale).toFloat,
+                    whole.getWidth.toFloat,
+                    whole.getHeight.toFloat
+                  ),
+                  next.alpha
+                )
+              )
+            )
+            await(presenter.drained())
+            val swapped = (System.nanoTime() - t0) / 1e6
+            await(presenter.gpuFinished())
+            (swapped, (System.nanoTime() - t0) / 1e6)
+          }
+        presenter.showPanel(None)
+        await(presenter.drained())
+        report(s"motion_frame.$label.to_swap", timed.map(_._1))
+        report(s"motion_frame.$label.to_gpu_finished", timed.map(_._2))
+      motionFrames("no_limit", limited = false)
+      motionFrames("motion_only", limited = true)
+      SkiaGlPresenter.finishMotionPresents.set(false)
+
       // --- a key typed in the document while the palette fades away, against the same key with nothing moving
       presenter.showPanel(None)
       val _        = after(com.serenity.keystroke.events.ModalDismiss)
@@ -253,7 +288,7 @@ object AnimSpikePresenter:
       def compare(label: String, hz: Int, finish: Boolean, finishMotion: Boolean): Unit =
         SkiaGlPresenter.finishEachPresent.set(finish)
         SkiaGlPresenter.finishMotionPresents.set(finishMotion)
-        val pairs = (0 until 90).toVector.map { _ =>
+        val pairs = (0 until sys.props.getOrElse("serenity.spike.pairs", "90").toInt).toVector.map { _ =>
           val still  = key(moving = false)
           val before = presenter.presentedFrames
           val moving = key(moving = true, hz)
@@ -289,7 +324,14 @@ object AnimSpikePresenter:
         .use {
           case Left(error) => IO.println(s"no window: ${error.describe}")
           case Right(window) =>
-            window.renderer.flatMap(name => IO.println(s"gl_renderer $name")) >>
+            window.renderer.flatMap(name => IO.println(s"gl_renderer $name ${scale}x")) >>
+              sys.props
+                .get("serenity.spike.swap")
+                .fold(IO.unit)(interval =>
+                  window
+                    .onSdlThread(_.glSetSwapInterval(interval.toInt))
+                    .flatMap(set => IO.println(s"swap_interval $interval $set"))
+                ) >>
               SkiaGlPresenter.open(window, seen.read).use {
                 case Left(error)      => IO.println(s"no presenter: ${error.describe}")
                 case Right(presenter) => IO.blocking(run(presenter, seen, scale))

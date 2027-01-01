@@ -31,7 +31,7 @@ object AnimSpikeScroll:
   private val metrics         = LaptopFrameBenchmarks.cellMetrics
   private val grid            = ViewportSize(width / metrics.charWidth, height / metrics.lineHeight)
   private val HoldFrames      = 60
-  private val Holds           = 12
+  private val Holds           = sys.props.getOrElse("serenity.spike.holds", "12").toInt
   private val paging          = sys.props.get("serenity.spike.page").isDefined
 
   final private case class Hold(lagMs: Double, toSwapMs: Double, framesPerSecond: Double, drawMs: Double)
