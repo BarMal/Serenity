@@ -27,7 +27,7 @@ object FloatingSurfaceLayout:
       buffer   <- state.persisted.buffers.get(bufferId)
     yield (paneId, buffer)
     caretPane match
-      case None if placedWithoutCaret(surface.content) =>
+      case None if placedWithoutCaret(surface, state) =>
         state.runtime.viewportSize.map(caretlessRect(surface.content, _, state, topYOverride, forcedHeight))
       case None => None
       case Some((paneId, buffer)) =>
@@ -46,14 +46,16 @@ object FloatingSurfaceLayout:
             )
           )
 
-  /** Surfaces that hold the keyboard the moment they open, so with no caret (the start page, or a pane left empty by
-    * closing its last document) they still need a place: left without one, they took every key while drawn nowhere.
+  /** A surface holding the keyboard still needs a place with no caret (the start page, or a pane left empty by closing
+    * its last document): left without one, it took every key while drawn nowhere. The start page draws itself, and a
+    * toolbar with no selection has nothing to act on.
     */
-  private def placedWithoutCaret(content: SurfaceContent): Boolean =
-    content match
-      case SurfaceContent.CommandPalette(_)                     => true
-      case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) => list.isCommandPicker
-      case _                                                    => false
+  private def placedWithoutCaret(surface: UiSurface, state: AppState): Boolean =
+    surface.content match
+      case SurfaceContent.StartPage(_) | SurfaceContent.ContextualToolbar(_) => false
+      case SurfaceContent.CommandPalette(_)                                 => true
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) if list.isCommandPicker => true
+      case _ => state.persisted.focus == Focus.Surface(surface.id)
 
   /** Centred across the window with its top a fifth of the way down. */
   private def caretlessRect(
