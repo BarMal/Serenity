@@ -9,7 +9,8 @@ import com.serenity.state.models.{AppState, ContextMenuChain, Damage}
 import com.serenity.testkit.StateManagerOwner
 
 /** The editor's context menu over the laptop prose: a right click building it, short and full, and the frames it is
-  * drawn in. The closed frame is the baseline: the same persisting image with nothing to draw.
+  * drawn in. Two baselines without a menu: the closed frame has nothing to draw, and the closed redraw draws the whole
+  * page, as any surface that appears or goes does (see `SurfaceDamage.fullRender`).
   */
 private[perf] object EditorMenuBenchmarks:
 
@@ -31,8 +32,12 @@ private[perf] object EditorMenuBenchmarks:
         () => EditorMenuFixture.opened(before)
       )
 
-    def drawing(name: String, steps: => List[AppState]): BenchmarkRunner.Benchmark =
-      lazy val frames = MenuFrames(steps)
+    def drawing(
+      name: String,
+      steps: => List[AppState],
+      damage: (AppState, AppState) => Damage = changed
+    ): BenchmarkRunner.Benchmark =
+      lazy val frames = MenuFrames(steps, damage)
       BenchmarkRunner.Benchmark.building(frames)(
         BenchmarkRunner.Benchmark(
           s"laptop.render.editor_menu.$name.skia_raster",
@@ -49,6 +54,7 @@ private[perf] object EditorMenuBenchmarks:
       opening("open_short", ContextMenuContents.Short),
       opening("open_full", ContextMenuContents.Full),
       drawing("closed_frame_2x", List(closed)),
+      drawing("closed_redraw_2x", List(closed), (_, _) => Damage.Everything),
       drawing("open_close_short_2x", List(closed, EditorMenuFixture.opened(closed))),
       drawing("open_close_full_2x", List(closed, EditorMenuFixture.opened(listing(ContextMenuContents.Full)))), {
         lazy val open = EditorMenuFixture.opened(closed)
@@ -56,14 +62,15 @@ private[perf] object EditorMenuBenchmarks:
       }
     )
 
+  private def changed(from: AppState, to: AppState): Damage =
+    if from eq to then Damage.Nothing else DamageProducer.forTransition(from, to)
+
   /** The steps over and over on one persisting image, each redrawing what changed since the one before. */
-  final private class MenuFrames(steps: List[AppState]):
+  final private class MenuFrames(steps: List[AppState], damage: (AppState, AppState) => Damage):
     private val frames = LaptopFrameBenchmarks.PersistingFrames()
 
     private val transitions: List[(AppState, Damage)] =
-      (steps.lastOption.toList ++ steps).zip(steps).map { (from, to) =>
-        to -> (if from eq to then Damage.Nothing else DamageProducer.forTransition(from, to))
-      }
+      (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))
 
     private val remaining = Iterator.continually(transitions).flatten
     private val _         = steps.lastOption.foreach(frames.render(_, Damage.Everything))

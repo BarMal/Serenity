@@ -12,6 +12,7 @@ class EditorMenuBenchmarksSpec extends AnyFlatSpec with Matchers with ReleasesSt
       "state.editor_menu.open_short",
       "state.editor_menu.open_full",
       "laptop.render.editor_menu.closed_frame_2x.skia_raster",
+      "laptop.render.editor_menu.closed_redraw_2x.skia_raster",
       "laptop.render.editor_menu.open_close_short_2x.skia_raster",
       "laptop.render.editor_menu.open_close_full_2x.skia_raster",
       "laptop.render.editor_menu.highlight_short_2x.skia_raster"
