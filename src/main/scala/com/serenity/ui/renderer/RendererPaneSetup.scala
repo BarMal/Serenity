@@ -245,12 +245,13 @@ object RendererPaneSetup:
     // is a no-op there -- so a buffer that would otherwise pick a proportional text/ui font is forced onto the code
     // font instead, and the resulting snapshot is forced onto the cell path below, regardless of what the font itself
     // would have decided (ligatures, non-monospace advances, ...).
-    val measuresText  = context.surface.text.measuresText
-    val bufferFont    = if measuresText then context.fontForBuffer(buffer) else context.codeFont
-    val panelWidthPx  = contentRect.width * context.cellMetrics.charWidth
-    val panelHeightPx = contentRect.height * context.cellMetrics.lineHeight
-    val bufferMetrics = TextLayoutSnapshot.cellMetricsOf(bufferFont, context.caches.wrappedLines.layoutMemos)
-    val surfaceConfig = state.persisted.config.surfaceConfig
+    val measuresText     = context.surface.text.measuresText
+    val bufferFont       = if measuresText then context.fontForBuffer(buffer) else context.codeFont
+    val panelWidthPx     = contentRect.width * context.cellMetrics.charWidth
+    val panelHeightPx    = contentRect.height * context.cellMetrics.lineHeight
+    val bufferMetrics    = TextLayoutSnapshot.cellMetricsOf(bufferFont, context.caches.wrappedLines.layoutMemos)
+    val surfaceConfig    = state.persisted.config.surfaceConfig
+    val columnModeActive = ColumnMode.shows(state, buffer)
     // Column-based document layout (issue #1338): narrows the viewport (and so `baseViewport.visibleColumns`) to one
     // column's width whenever column mode and word wrap are both on -- otherwise this is exactly the three-argument
     // overload every pane used before, so off-path rendering is unaffected. Slice 4: the column width comes from the
@@ -261,11 +262,10 @@ object RendererPaneSetup:
         buffer,
         contentRect,
         surfaceConfig.wordWrapEnabled,
-        columnModeEnabled = surfaceConfig.columnModeEnabled,
+        columnModeEnabled = columnModeActive,
         surfaceConfig,
         ProseColumn.wrapCells(state)
       )
-    val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
     val visibleColumns =
       // Column mode's `baseViewport.visibleColumns` is already the authoritative column width in cells (the same
       // value `CursorViewport.adjustForCursorColumnMode`'s snapping assumes) -- the measured-font overscan estimate

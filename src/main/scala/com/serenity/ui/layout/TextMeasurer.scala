@@ -29,6 +29,9 @@ trait TextMeasurer:
 
   def cellMetrics(font: FontSpec): CellMetrics
 
+  /** From the top of `font`'s ascent to the bottom of its descent, its fraction kept for a caller that adds to it. */
+  def linePx(font: FontSpec): Float
+
   /** Which slots of the chain `fallback` describes at `primary` have a glyph for a codepoint, answered from the fonts
     * this measurer shapes and paints with, so the runs layout cuts are the runs painted.
     */

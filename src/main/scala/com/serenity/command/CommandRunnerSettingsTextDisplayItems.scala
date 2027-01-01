@@ -204,3 +204,31 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
         CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteUnderlineMatches(false))),
       hint = "Underline the letters of each palette result that your query matched"
     )
+
+  private[command] def paletteSectionHeadingsOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "palette-section-headings",
+      label = "Palette Section Headings",
+      selectedIndex = optionSelections.getOrElse("palette-section-headings", 0),
+      enabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteSectionHeadings(true))),
+      disabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteSectionHeadings(false))),
+      hint = "Group the palette's results under a heading for each section"
+    )
+
+  private[command] def paletteInlineCompletionOptionItem(
+    optionSelections: Map[String, Int]
+  ): CommandSurfaceItem.OptionItem =
+    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
+      id = "palette-inline-completion",
+      label = "Palette Inline Completion",
+      selectedIndex = optionSelections.getOrElse("palette-inline-completion", 0),
+      enabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(true))),
+      disabledIntent =
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))),
+      hint = "Offer to finish the query as the highlighted result, Tab taking it"
+    )

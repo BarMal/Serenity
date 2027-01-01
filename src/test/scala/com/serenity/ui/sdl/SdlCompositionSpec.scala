@@ -19,7 +19,7 @@ class SdlCompositionSpec extends AnyFlatSpec with Matchers:
   private val settings = SdlInputTranslation.Settings(
     () => cells,
     () => cells,
-    wheelScrollLines = 3,
+    wheelScrollLines = () => 3,
     SdlKeyGestures.Settings(() => SummonConfig(), () => false)
   )
 
