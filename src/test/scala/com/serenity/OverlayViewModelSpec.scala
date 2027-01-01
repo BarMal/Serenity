@@ -244,19 +244,14 @@ class OverlayViewModelSpec extends AnyFlatSpec with Matchers:
 
     overlay.rect.height shouldBe SurfaceFrameLayout.frameHeightForItemRows(
       itemRows = 2,
-      hasHeader = true,
-      hasFooter = true,
+      hasHeader = false,
+      hasFooter = false,
       itemGapRows = 1
     )
     // Content is painted entirely from `ContextMenuSurfaceComposition` (issue #819, slice 2); row layout is read from
     // its paint boxes, not the plain-rows `contentRowSlots` path this content no longer populates.
     val composition = overlay.composition.getOrElse(fail("Expected a context menu composition"))
-    composition.paintBoxes.map(_.kind) shouldBe List(
-      SurfacePaintKind.Text,
-      SurfacePaintKind.ActionItem,
-      SurfacePaintKind.ActionItem,
-      SurfacePaintKind.Text
-    )
+    composition.paintBoxes.map(_.kind) shouldBe List(SurfacePaintKind.ActionItem, SurfacePaintKind.ActionItem)
   }
 
   it should "derive an interactive command palette view with cursor and selected row metadata" in {

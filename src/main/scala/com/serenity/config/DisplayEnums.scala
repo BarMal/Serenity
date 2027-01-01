@@ -170,6 +170,16 @@ object MenuLetterUnderline:
   def fromConfigKey(value: String): Option[MenuLetterUnderline] =
     MenuLetterUnderline.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
 
+/** What the editor's context menu lists: what is most wanted with the rest in submenus, or everything at once. */
+enum ContextMenuContents(val configKey: String):
+  case Short extends ContextMenuContents("short")
+  case Full  extends ContextMenuContents("full")
+
+object ContextMenuContents:
+
+  def fromConfigKey(value: String): Option[ContextMenuContents] =
+    ContextMenuContents.values.find(_.configKey == value.trim.toLowerCase(java.util.Locale.ROOT))
+
 /** Which chrome the window starts from. A layout is a base the config file is read over: `Minimal` begins with line
   * numbers, pane headers, the status bar, the tab strip and the scrollbar all off, `Conventional` with all of them on,
   * and a key the user writes still wins over either.

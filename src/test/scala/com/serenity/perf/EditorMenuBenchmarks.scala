@@ -1,0 +1,80 @@
+package com.serenity.perf
+
+import cats.effect.unsafe.IORuntime
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.ContextMenuContents
+import com.serenity.rope.Balance
+import com.serenity.state.manager.{DamageProducer, EditorMenuFixture}
+import com.serenity.state.models.{AppState, ContextMenuChain, Damage}
+import com.serenity.testkit.StateManagerOwner
+
+/** The editor's context menu over the laptop prose: a right click building it, short and full, and the frames it is
+  * drawn in. Two baselines without a menu: the closed frame has nothing to draw, and the closed redraw draws the whole
+  * page, as any surface that appears or goes does (see `SurfaceDamage.fullRender`).
+  */
+private[perf] object EditorMenuBenchmarks:
+
+  given Balance = Balance.default
+
+  def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
+    lazy val closed = LaptopFrameBenchmarks.proseStateManager()._1.getCurrentState.unsafeRunSync()
+
+    def listing(contents: ContextMenuContents): AppState =
+      closed.copy(persisted = closed.persisted.copy(config = closed.persisted.config.withContextMenuContents(contents)))
+
+    def opening(name: String, contents: ContextMenuContents): BenchmarkRunner.Benchmark =
+      lazy val before = listing(contents)
+      BenchmarkRunner.Benchmark(
+        s"state.editor_menu.$name",
+        3,
+        12,
+        () => assert(EditorMenuFixture.opened(before).contextMenuSurface.isDefined, s"$name showed no menu"),
+        () => EditorMenuFixture.opened(before)
+      )
+
+    def drawing(
+      name: String,
+      steps: => List[AppState],
+      damage: (AppState, AppState) => Damage = changed
+    ): BenchmarkRunner.Benchmark =
+      lazy val frames = MenuFrames(steps, damage)
+      BenchmarkRunner.Benchmark.building(frames)(
+        BenchmarkRunner.Benchmark(
+          s"laptop.render.editor_menu.$name.skia_raster",
+          2,
+          12,
+          () => assert(LaptopFrameBenchmarks.hasPixels(frames.next()), s"$name drew nothing"),
+          () => frames.next()
+        )
+      )
+
+    def pointedAt(row: Int)(state: AppState): AppState = ContextMenuChain.pointedAt(state, 0, row)
+
+    List(
+      opening("open_short", ContextMenuContents.Short),
+      opening("open_full", ContextMenuContents.Full),
+      drawing("closed_frame_2x", List(closed)),
+      drawing("closed_redraw_2x", List(closed), (_, _) => Damage.Everything),
+      drawing("open_close_short_2x", List(closed, EditorMenuFixture.opened(closed))),
+      drawing("open_close_full_2x", List(closed, EditorMenuFixture.opened(listing(ContextMenuContents.Full)))), {
+        lazy val open = EditorMenuFixture.opened(closed)
+        drawing("highlight_short_2x", List(pointedAt(0)(open), pointedAt(1)(open)))
+      }
+    )
+
+  private def changed(from: AppState, to: AppState): Damage =
+    if from eq to then Damage.Nothing else DamageProducer.forTransition(from, to)
+
+  /** The steps over and over on one persisting image, each redrawing what changed since the one before. */
+  final private class MenuFrames(steps: List[AppState], damage: (AppState, AppState) => Damage):
+    private val frames = LaptopFrameBenchmarks.PersistingFrames()
+
+    private val transitions: List[(AppState, Damage)] =
+      (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))
+
+    private val remaining = Iterator.continually(transitions).flatten
+    private val _         = steps.lastOption.foreach(frames.render(_, Damage.Everything))
+
+    def next(): com.serenity.FramePixels =
+      val (state, damage) = remaining.next()
+      frames.render(state, damage)

@@ -3,7 +3,7 @@ package com.serenity.state.manager
 import com.serenity.app.AppStartup
 import com.serenity.command.{CommandRegistry, CommandRunner}
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{AppConfig, StartPageStyle}
+import com.serenity.config.{AppConfig, ContextMenuContents, StartPageStyle}
 import com.serenity.document.CommentRendering
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
@@ -190,8 +190,13 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     lensResult.state.peekSurface shouldBe stacked.peekSurface
   }
 
+  private def withFullMenu(state: AppState): AppState =
+    state.copy(persisted =
+      state.persisted.copy(config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full))
+    )
+
   private def withOpenContextMenu: (AppState, ContextMenu, LayoutRect) =
-    val state  = editorState("alpha beta")
+    val state  = withFullMenu(editorState("alpha beta"))
     val buffer = state.persisted.buffers(BufferId(0))
     val opened =
       run(state)(EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1)))))._1.state
@@ -228,7 +233,8 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
     spelling: List[ContextMenuItem] = Nil
   ): List[ContextMenuItem] =
     val base   = editorState("alpha beta")
-    val state  = base.copy(persisted = base.persisted.copy(config = base.persisted.config.withAppMode(mode)))
+    val config = base.persisted.config.withAppMode(mode).withContextMenuContents(ContextMenuContents.Full)
+    val state  = base.copy(persisted = base.persisted.copy(config = config))
     val buffer = state.persisted.buffers(BufferId(0))
     run(state)(
       EditorContextMenuHitTesting.open(Some((PaneId(0), buffer, CursorPosition(0, 1))), spelling)
@@ -259,8 +265,9 @@ class OverlayMouseTransitionSpec extends AnyFlatSpec with Matchers with Contextu
   }
 
   it should "set the editor's items apart from the spelling items above them" in {
-    val spelling = SpellingMenu.items(com.serenity.spellcheck.Misspelling(0, 0, 4, "teh"), List("the"))
-    val items    = contextMenuItems(com.serenity.config.AppMode.Prose, spelling)
+    val spelling =
+      SpellingMenu.items(com.serenity.spellcheck.Misspelling(0, 0, 4, "teh"), List("the"), ContextMenuContents.Full)
+    val items = contextMenuItems(com.serenity.config.AppMode.Prose, spelling)
 
     items.takeWhile(_.id != "save").filter(_.startsGroup).map(_.id) shouldBe List("spell-add-to-dictionary", "copy")
   }

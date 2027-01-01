@@ -58,7 +58,7 @@ class ContextMenuLayoutSpec extends AnyFlatSpec with Matchers:
     items = List(command("Save"), command("Cut"), command("Copy"))
   )
 
-  private val expectedWidthCells = "editor".length + 2 + 2
+  private val expectedWidthCells = "Save".length + 2 + 2
 
   private def expectedHeightCells(state: AppState): Int =
     ContextMenuSurfaceComposition.frameHeight(
@@ -96,10 +96,10 @@ class ContextMenuLayoutSpec extends AnyFlatSpec with Matchers:
     rect.right should be <= contentRect.right
   }
 
-  it should "spend one row on each item at the default density: header, three items, footer and two border rows" in {
+  it should "spend one row on each item at the default density: three items and two border rows" in {
     val state = stateWithMenu(menu)
-    // `SurfaceFrameLayout.frameHeightForItemRows`: header + items x pitch + footer + the border's two rows, at pitch 1.
-    menuRect(state).height shouldBe 1 + menu.items.length + 1 + 2
+    // `SurfaceFrameLayout.frameHeightForItemRows`: items x pitch + the border's two rows, at pitch 1.
+    menuRect(state).height shouldBe menu.items.length + 2
   }
 
   for scale <- List(1.0, 2.0) do

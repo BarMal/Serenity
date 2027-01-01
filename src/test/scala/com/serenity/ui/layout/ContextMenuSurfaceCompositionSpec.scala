@@ -25,13 +25,11 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
       selectedIndex = selectedIndex
     )
 
-  "forMenu" should "paint the menu title as a non-interactive header row" in {
-    val resolved = ContextMenuSurfaceComposition.forMenu(menu(List(save)), LayoutRect(0, 0, 28, 8))
+  "forMenu" should "paint a row for each item and nothing else, its title being for assistive technology" in {
+    val resolved = ContextMenuSurfaceComposition.forMenu(menu(List(save, cut)), LayoutRect(0, 0, 28, 8))
 
-    val header = resolved.paintBoxes.find(_.kind == SurfacePaintKind.Text)
-    header.flatMap(_.text) shouldBe Some("editor")
-    header.flatMap(_.focusId) shouldBe None
-    header.flatMap(_.actionId) shouldBe None
+    resolved.paintBoxes.map(_.kind).distinct shouldBe List(SurfacePaintKind.ActionItem)
+    resolved.paintBoxes.flatMap(_.text) shouldBe List("Save", "Cut")
   }
 
   it should "paint one selectable ActionItem box per menu item, addressed and labelled by item index" in {
@@ -53,16 +51,17 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     itemBoxes.map(_.selected) shouldBe List(false, true, false)
   }
 
-  it should "render a selection-count footer only when the menu has items" in {
-    val withItems = ContextMenuSurfaceComposition.forMenu(menu(List(save, cut)), LayoutRect(0, 0, 28, 8))
-    val empty = ContextMenuSurfaceComposition.forMenu(
-      ContextMenu(title = "empty", targetFocus = Focus.EditorPane(PaneId(0)), items = Nil),
-      LayoutRect(0, 0, 28, 8)
-    )
+  it should "say there is more only where the items do not all fit, and paint nothing for an empty menu" in {
+    val three = menu(List(save, cut, copyIt))
+    val whole = ContextMenuSurfaceComposition.forMenu(three, LayoutRect(0, 0, 28, 5))
+    val short = ContextMenuSurfaceComposition.forMenu(menu(List.fill(6)(save)), LayoutRect(0, 0, 28, 6))
+    val empty = ContextMenuSurfaceComposition.forMenu(three.copy(items = Nil), LayoutRect(0, 0, 28, 8))
 
-    withItems.paintBoxes.find(_.text.contains("1/2")) shouldBe defined
-    empty.paintBoxes.filter(_.kind == SurfacePaintKind.ActionItem) shouldBe Nil
-    empty.paintBoxes.exists(_.text.exists(_.contains("/"))) shouldBe false
+    whole.paintBoxes.filter(_.kind == SurfacePaintKind.Text) shouldBe Nil
+    val more = short.paintBoxes.filter(_.kind == SurfacePaintKind.Text)
+    more.flatMap(_.text) shouldBe List("▾")
+    more.map(_.actionId) shouldBe List(None)
+    empty.paintBoxes shouldBe Nil
   }
 
   it should "resolve hitAt to the exact item clicked, matching what was painted" in {
@@ -120,7 +119,7 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   }
 
   // `SurfaceFrameLayout.frameHeightForItemRows` is the exact call `FloatingSurfaceLayout`'s `ContextMenu` case makes
-  // today (`itemRows = menu.items.length`, `hasHeader = true`, `hasFooter = menu.items.nonEmpty`, default border
+  // today (`itemRows = menu.items.length`, no header and no footer, default border
   // cells) -- asserting against it directly, rather than hand-derived numbers, proves `frameHeight` behavior-preserving
   // for every item count/gap/target-row combination that migration touches.
   "frameHeight" should "match SurfaceFrameLayout.frameHeightForItemRows for a populated menu" in {
@@ -131,8 +130,8 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     do
       val expected = SurfaceFrameLayout.frameHeightForItemRows(
         itemRows = populated.items.length,
-        hasHeader = true,
-        hasFooter = populated.items.nonEmpty,
+        hasHeader = false,
+        hasFooter = false,
         borderCells = SurfaceFrameLayout.DefaultBorderCells,
         itemGapRows = itemGapRows,
         itemTargetRows = itemTargetRows
@@ -142,12 +141,12 @@ class ContextMenuSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     end for
   }
 
-  it should "omit the footer's row from the height of an empty menu, matching frameHeightForItemRows" in {
+  it should "be the border alone for an empty menu, matching frameHeightForItemRows" in {
     val empty = ContextMenu(title = "empty", targetFocus = Focus.EditorPane(PaneId(0)), items = Nil)
 
     val expected = SurfaceFrameLayout.frameHeightForItemRows(
       itemRows = 0,
-      hasHeader = true,
+      hasHeader = false,
       hasFooter = false,
       borderCells = SurfaceFrameLayout.DefaultBorderCells
     )
