@@ -174,6 +174,12 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.noticeAccentBar,
       (config, value) => config.withNoticeAccentBar(value)
     ),
+    field("ui.context_menu.contents")(
+      enumerated(ContextMenuContents.values, ContextMenuContents.fromConfigKey, _.configKey)
+    )(
+      _.surfaceConfig.contextMenuContents,
+      (config, value) => config.withContextMenuContents(value)
+    ),
     field("ui.context_menu.dividers")(boolean)(
       _.surfaceConfig.contextMenuDividers,
       (config, value) => config.withContextMenuDividers(value)
