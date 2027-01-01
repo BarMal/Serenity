@@ -38,13 +38,30 @@ class GuiWindowSelectionSpec extends AnyFlatSpec with Matchers:
 
   private def iconsWanted(choice: WindowHostChoice, windowed: Boolean): Boolean =
     IO.ref(false)
-      .flatMap(asked => GuiWindowSelection.prepare(choice, windowed, asked.set(true)) >> asked.get)
+      .flatMap(asked => GuiWindowSelection.prepare(choice, windowed, asked.set(true), IO.unit) >> asked.get)
+      .unsafeRunSync()
+
+  private def sdlWanted(choice: WindowHostChoice, windowed: Boolean): Boolean =
+    IO.ref(false)
+      .flatMap(asked => GuiWindowSelection.prepare(choice, windowed, IO.unit, asked.set(true)) >> asked.get)
       .unsafeRunSync()
 
   "Preparing for a window" should "start on the Swing frame's icons only for a Swing window" in {
     iconsWanted(WindowHostChoice.Swing, windowed = true) shouldBe true
     iconsWanted(WindowHostChoice.Swing, windowed = false) shouldBe false
     iconsWanted(WindowHostChoice.Sdl3, windowed = true) shouldBe false
+  }
+
+  it should "start loading SDL's library only for an SDL window, since it needs nothing start-up reads first" in {
+    sdlWanted(WindowHostChoice.Sdl3, windowed = true) shouldBe true
+    sdlWanted(WindowHostChoice.Sdl3, windowed = false) shouldBe false
+    sdlWanted(WindowHostChoice.Swing, windowed = true) shouldBe false
+  }
+
+  "Loading SDL's library ahead" should "return at once, leaving the load running beside start-up" in {
+    val loadHeld = java.util.concurrent.CountDownLatch(1)
+    try SdlLibraryAhead.start(loadHeld.await()).timeout(10.seconds).unsafeRunSync()
+    finally loadHeld.countDown()
   }
 
   "Choosing the SDL window" should "fail with SDL's reason when it cannot be opened, rather than show the Swing one" in {
