@@ -102,11 +102,7 @@ private[manager] object SurfaceDamage:
       case Focus.EditorPane(paneId) =>
         state.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId).flatMap(state.persisted.buffers.get)
       case _ => None
-    buffer.toList.flatMap(shown =>
-      shown.editing.cursorPositions.map(caret =>
-        Damage.BufferCells(shown.id, caret.line, caret.column, Some(caret.column + 1))
-      )
-    )
+    buffer.toList.flatMap(Damage.caretsIn)
 
   /** `runtime.modalStack` (#814) lives outside `uiSurfaces`, so [[uiSurfacesDamage]] cannot see it change -- and unlike
     * every other surface transition, opening a second blocking dialog on top of an already-open one leaves
