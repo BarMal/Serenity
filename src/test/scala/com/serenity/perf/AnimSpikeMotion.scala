@@ -35,7 +35,7 @@ object AnimSpikeMotion:
     image
 
   /** A way in or out: how long, over what curve, from how far and from what size. */
-  final private case class Motion(
+  final private[perf] case class Motion(
       name: String,
       ms: Double,
       curve: (Double, Double, Double, Double),
@@ -50,7 +50,7 @@ object AnimSpikeMotion:
   private val Appear = Motion("appear_290", 290, Gentle, 14, 0.985, in = true)
   private val Leave  = Motion("disappear_190", 190, Gentle, 7, 0.985, in = false)
 
-  private val motions = List(
+  private[perf] val motions = List(
     Appear,
     Appear.still,
     Leave,
@@ -71,9 +71,9 @@ object AnimSpikeMotion:
     }
     at(y1, y2, (low + high) / 2)
 
-  final private case class Pose(alpha: Int, dy: Double, scale: Double)
+  final private[perf] case class Pose(alpha: Int, dy: Double, scale: Double)
 
-  private def poses(motion: Motion, hz: Int): Vector[Pose] =
+  private[perf] def poses(motion: Motion, hz: Int): Vector[Pose] =
     val count = math.ceil(motion.ms * hz / 1000).toInt
     (1 to count).toVector.map { n =>
       val along = eased(motion.curve, n.toDouble / count)
@@ -84,7 +84,7 @@ object AnimSpikeMotion:
   /** Every frame of each motion at 60 and 144 Hz, as played `Plays` times over: how long a frame takes, and how many
     * miss the display's next refresh.
     */
-  private def play(label: String)(frame: Pose => Unit): Unit =
+  private[perf] def play(label: String)(frame: Pose => Unit): Unit =
     for
       motion <- motions
       hz     <- List(60, 144)

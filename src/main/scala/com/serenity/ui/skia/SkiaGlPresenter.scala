@@ -9,10 +9,13 @@ import cats.effect.{IO, Resource}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.renderer.{RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow}
-import org.jetbrains.skia.{BlendMode, Paint, Rect}
+import org.jetbrains.skia.{BlendMode, IRect, Image, Paint, Rect, SamplingMode}
 
 /** A caret to fill over a presented frame, in logical pixels. */
 final case class GlCaret(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int, color: RenderColor)
+
+/** A panel in motion: its picture, where it is in device pixels and how opaque it is (0 to 255). */
+final case class MovingPanel(image: Image, area: Rect, alpha: Int)
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
   * persistent offscreen surface ([[SkiaGlFrames]]); presenting draws that whole surface onto the window's framebuffer,
@@ -33,6 +36,7 @@ final class SkiaGlPresenter private (
 
   private val carets         = new AtomicReference(List.empty[GlCaret])
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
+  private val panel          = new AtomicReference(Option.empty[MovingPanel])
   private val listener       = new AtomicReference(Option.empty[() => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val queuedPresents = new AtomicInteger(0)
@@ -71,6 +75,15 @@ final class SkiaGlPresenter private (
     thumbs.set(nextThumbs)
     showCarets(nextCarets)
 
+  /** Shows `next` over the page and its thumbs, beneath the carets, and presents the frame again. */
+  def showPanel(next: Option[MovingPanel]): Unit =
+    panel.set(next)
+    requestPresent()
+
+  /** The pixels of `area`, in device pixels, of the last frame drawn. */
+  def pictureOf(area: IRect): Future[Option[Image]] =
+    onSdlThread(_ => drawn.get.flatMap((_, made) => Option(made.offscreen.makeImageSnapshot(area))))
+
   /** `callback` runs on the SDL thread after every swap. */
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
@@ -96,6 +109,14 @@ final class SkiaGlPresenter private (
       made.offscreen.draw(canvas, 0, 0, copy)
       copy.close()
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
+      panel.get.foreach { moving =>
+        val paint = new Paint()
+        paint.setAlpha(moving.alpha)
+        val whole = Rect.Companion.makeWH(moving.image.getWidth.toFloat, moving.image.getHeight.toFloat)
+        val _ =
+          canvas.drawImageRect(moving.image, whole, moving.area, SamplingMode.Companion.getLINEAR, paint, true)
+        paint.close()
+      }
       val ink   = new Paint()
       val scale = settings.deviceScale.toFloat
       carets.get().foreach { caret =>

@@ -195,6 +195,10 @@ final class RendererFrameState(initialCapacity: Int):
   def previousFloatingSurfaceRectsFor(key: SurfaceContentIdentity): Map[SurfaceId, PixelRect] =
     previousFloatingSurfaceRects.get(key).getOrElse(Map.empty)
 
+  /** Spike only: every surface's panels, for a probe that holds no surface key. */
+  private[serenity] def previousFloatingSurfaceRectsForSpike: Map[SurfaceId, PixelRect] =
+    previousFloatingSurfaceRects.snapshot.values.flatten.toMap
+
   def rememberFloatingSurfaceRects(surface: RenderSurface, rects: Map[SurfaceId, PixelRect]): Unit =
     surface.persistentContentKey.foreach(key => previousFloatingSurfaceRects.put(key, rects))
 
