@@ -41,7 +41,7 @@ class PanelCoverFrameSpec extends AnyFlatSpec with FramesFromNothing:
     }.max should be <= MostRowsPerKey
   }
 
-  for (scale, radiusPx) <- List((1.0, 0), (1.0, 12), (1.5, 0), (2.0, 0), (2.0, 12))
+  for (scale, radiusPx) <- List((1.0, 0), (1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 0), (2.0, 12))
   do
     s"The palette at ${scale}x with corners of $radiusPx px" should
       "leave the page as if drawn from nothing as its list changes and closes" in
