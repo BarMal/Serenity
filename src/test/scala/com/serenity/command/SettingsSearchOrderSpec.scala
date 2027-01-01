@@ -184,3 +184,8 @@ class SettingsSearchOrderSpec extends AnyFlatSpec with Matchers:
   "A search whose settings fill every place" should "still list the groups named for it" in {
     groups(settings("font")).map(_.id) should contain allOf ("settings-code-font", "settings-ui-font")
   }
+
+  "A generated setting's key" should "count only by its last part, the one the name comes from" in {
+    leaves(settings("typography")).map(_.targetItemId).filter(_.contains("export.typography")) shouldBe empty
+    leaves(settings("page margin")).map(_.targetItemId) should contain("setting-export.typography.margin")
+  }
