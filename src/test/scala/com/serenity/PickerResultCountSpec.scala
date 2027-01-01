@@ -80,6 +80,13 @@ class PickerResultCountSpec extends AnyFlatSpec with Matchers:
     count.rect.width shouldBe "12 results".length.toDouble
   }
 
+  it should "leave the choices where they are, the count sharing the query's row" in {
+    def firstChoiceY(p: ListPicker): Double =
+      boxes(p).find(_.text.contains("Choice 0")).map(_.rect.y).getOrElse(fail("no first choice"))
+
+    firstChoiceY(picker("ch", 3)) shouldBe firstChoiceY(picker("ch", 3, countResults = false))
+  }
+
   it should "not count before anything is typed" in {
     countBox(picker("", 3)) shouldBe None
     queryBox(picker("", 3)).rect.right shouldBe headerBox(picker("", 3)).rect.right

@@ -98,7 +98,7 @@ object TuiRuntime:
                   router,
                   systemClipboard,
                   terminalShell.pendingInputPrefix,
-                  terminalConfig.inputConfig.wheelScrollLines,
+                  () => router.wheelScrollLines,
                   escDeadline = escDeadline,
                   metrics = metrics
                 )

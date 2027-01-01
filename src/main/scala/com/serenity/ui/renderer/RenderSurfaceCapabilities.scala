@@ -68,6 +68,12 @@ trait TextDrawing:
     */
   def withFontSpacing(draw: => Unit): Unit = draw
 
+  /** Runs `draw` with each string it puts on the cell grid standing `ascentPx` below the top of its row, for text in
+    * another font than the grid's own. Only the glyphs and the rules drawn with them move: a run's background keeps to
+    * its row. A terminal has only its cells.
+    */
+  def withBaseline(@unused ascentPx: Int)(draw: => Unit): Unit = draw
+
   /** As [[drawRunPx]], for a short label that repeats verbatim from frame to frame, such as a line number. A raster
     * surface may serve it from sprites of the rendered ink rather than laying the text out again; the default draws it
     * as any other run.
@@ -261,6 +267,22 @@ trait PanelOutlineDrawing:
     @unused widthPx: Int,
     @unused heightPx: Int
   )(render: => Unit): Unit = render
+
+  /** [[strokeRoundRect]] along the inside of `area`, which need not be whole cells. Like [[withPixelClip]], only asked
+    * for where [[RenderSurface.addressesPixels]].
+    */
+  def strokeRoundPixelRect(
+    @unused area: PixelRect,
+    @unused corners: RoundedCorners,
+    @unused radiusPx: Int,
+    @unused color: RenderColor,
+    @unused strokeWidth: Float
+  ): Unit = ()
+
+  /** [[withRoundRectClip]] to `area`, which need not be whole cells; with nothing to round, to the plain rectangle. */
+  def withRoundPixelClip(area: PixelRect, @unused corners: RoundedCorners, @unused radiusPx: Int)(
+    render: => Unit
+  ): Unit = withPixelClip(area.xPx, area.yPx, area.widthPx, area.heightPx)(render)
 
   /** Keep drawing performed by `render` off `kept`, rects in logical pixels whose pixels the frame holds correct. A
     * redrawn row's antialiased ink reaches a little past its band, and where the neighbouring row is kept, that ink
