@@ -239,7 +239,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
-    surface.getRow(1).slice(1, 11) shouldBe "1234567890"
+    surface.drawRunPxCalls.map(run => (run.s, run.xPx)) shouldBe List((" 1234567890", metrics.toPixelX(1).toFloat))
     surface.fillPixelRectCalls should not be empty
     surface.fillPixelRectCalls.last.xPx should be >= metrics.toPixelX(1)
   }
