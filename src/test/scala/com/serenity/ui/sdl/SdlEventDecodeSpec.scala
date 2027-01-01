@@ -118,6 +118,10 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
       int(event, "SDL_WindowEvent.data1", 3840)
       int(event, "SDL_WindowEvent.data2", 2160)
     }(_ shouldBe SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, 3840, 2160))
+    withEvent("SDL_EVENT_WINDOW_MOVED") { (event, _) =>
+      int(event, "SDL_WindowEvent.data1", -40)
+      int(event, "SDL_WindowEvent.data2", 120)
+    }(_ shouldBe SdlEvent.Window(SdlEvent.WindowKind.Moved, -40, 120))
     withEvent("SDL_EVENT_WINDOW_FOCUS_LOST")((_, _) => ())(
       _ shouldBe SdlEvent.Window(SdlEvent.WindowKind.FocusLost, 0, 0)
     )

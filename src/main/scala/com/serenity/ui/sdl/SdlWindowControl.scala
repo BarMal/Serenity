@@ -4,7 +4,7 @@ import java.nio.file.Path
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import cats.effect.{Deferred, IO}
-import cats.syntax.either.*
+import cats.syntax.all.*
 import com.serenity.config.PreferredWindowSize
 import com.serenity.input.FileDropHandler
 import com.serenity.state.models.{FullScreenRequest, PointerShape}
@@ -42,6 +42,8 @@ final class SdlWindowControl private[sdl] (
   private val onCloseRequested = new AtomicReference[Option[() => Unit]](None)
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
+  private val focusObservers   = new AtomicReference(Vector.empty[Boolean => Unit])
+  private val boundsObservers  = new AtomicReference(Vector.empty[WindowBounds => Unit])
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -65,6 +67,15 @@ final class SdlWindowControl private[sdl] (
   override def setOnCloseRequested(cb: () => Unit): Unit = onCloseRequested.set(Some(cb))
   def setOnResize(cb: () => Unit): Unit                  = onResize.set(Some(cb))
   def setOnFocusChange(cb: Boolean => Unit): Unit        = onFocusChange.set(Some(cb))
+
+  /** Told of each focus change after the application is, beside it: an observer that throws does not stop the rest. */
+  def observeFocus(observer: Boolean => Unit): Unit =
+    val _ = focusObservers.updateAndGet(_ :+ observer)
+
+  /** Told where the window is at once, then again each time it may have moved or changed size, on the SDL thread. */
+  def observeBounds(observer: WindowBounds => Unit): Unit =
+    val _ = boundsObservers.updateAndGet(_ :+ observer)
+    commands.readBounds(observer)
 
   override def installFileDrop(handler: FileDropHandler): Unit = onFileDrop.set(Some(handler))
 
@@ -118,21 +129,23 @@ final class SdlWindowControl private[sdl] (
 
   /** Takes one event, in the order they happened; `scale` is the display's, when the event says it changed. */
   private[sdl] def follow(event: SdlEvent, scale: Double): IO[Unit] = event match
-    case SdlEvent.Quit                                             => closeRequested
-    case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _) => closeRequested
+    case SdlEvent.Quit                                                                => closeRequested
+    case SdlEvent.Window(SdlEvent.WindowKind.CloseRequested, _, _)                    => closeRequested
+    case SdlEvent.Window(SdlEvent.WindowKind.Shown | SdlEvent.WindowKind.Moved, _, _) => IO(mayHaveMoved())
     case SdlEvent.Window(SdlEvent.WindowKind.Resized, width, height) =>
-      IO(changed(_.copy(width = width, height = height)))
+      IO(changed(_.copy(width = width, height = height))) *> IO(mayHaveMoved())
     case SdlEvent.Window(SdlEvent.WindowKind.PixelSizeChanged, width, height) =>
       IO(changed(_.copy(pixelWidth = width, pixelHeight = height)))
-    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) => IO(rescaled(unitsAt(scale)))
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)         => focusChanged(true)
-    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)           => focusChanged(false)
-    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _)     => IO(fullScreen.set(true))
-    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _)     => IO(fullScreen.set(false))
-    case SdlEvent.DropBegin(window)                                     => IO(dropBegan(window))
-    case SdlEvent.DropFile(window, path)                                => IO(dropped(window, path))
-    case SdlEvent.DropComplete(window)                                  => IO(dropCompleted(window))
-    case _                                                              => IO.unit
+    case SdlEvent.Window(SdlEvent.WindowKind.DisplayScaleChanged, _, _) =>
+      IO(rescaled(unitsAt(scale))) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusGained, _, _)     => focusChanged(true)
+    case SdlEvent.Window(SdlEvent.WindowKind.FocusLost, _, _)       => focusChanged(false)
+    case SdlEvent.Window(SdlEvent.WindowKind.EnterFullScreen, _, _) => IO(fullScreen.set(true)) *> IO(mayHaveMoved())
+    case SdlEvent.Window(SdlEvent.WindowKind.LeaveFullScreen, _, _) => IO(fullScreen.set(false)) *> IO(mayHaveMoved())
+    case SdlEvent.DropBegin(window)                                 => IO(dropBegan(window))
+    case SdlEvent.DropFile(window, path)                            => IO(dropped(window, path))
+    case SdlEvent.DropComplete(window)                              => IO(dropCompleted(window))
+    case _                                                          => IO.unit
 
   private def dropBegan(window: Int): Unit =
     val _ = dropping.updateAndGet(_ - window)
@@ -152,7 +165,13 @@ final class SdlWindowControl private[sdl] (
   private def closeRequested: IO[Unit] =
     IO(onCloseRequested.get).flatMap(_.fold(closed.complete(()).void)(ask => IO(ask())))
 
-  private def focusChanged(focused: Boolean): IO[Unit] = IO(onFocusChange.get.foreach(_.apply(focused)))
+  private def focusChanged(focused: Boolean): IO[Unit] =
+    (onFocusChange.get.toVector ++ focusObservers.get).traverse_(told => IO(told(focused)).handleErrorWith(reported))
+
+  private def reported(failure: Throwable): IO[Unit] = IO.executionContext.map(_.reportFailure(failure))
+
+  private def mayHaveMoved(): Unit =
+    if boundsObservers.get.nonEmpty then commands.readBounds(bounds => boundsObservers.get.foreach(_.apply(bounds)))
 
   /** Every change is reported, even one that leaves as many cells: the frame has to cover the window's own pixels. */
   private def changed(change: Extent => Extent): Unit =
