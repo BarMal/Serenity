@@ -145,3 +145,37 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
     d.state.unsafeRunSync().persisted.focus shouldBe before
   }
+
+  /** What the menu and keys can open with no caret, each of which takes the keyboard as it opens. */
+  private val keyboardTakers = List(
+    "theme-chooser",
+    "theme-creator",
+    "goto-line",
+    "find",
+    "replace",
+    "paste-from-history",
+    "open-session",
+    "save-session-as",
+    "recover-discarded-text",
+    "go-to-file",
+    "file-search",
+    "arrange-panels"
+  )
+
+  "Any surface that takes the keyboard with no caret" should "be laid out, from the start page or an emptied pane" in {
+    val unplaced = for
+      (where, open) <- List[(String, () => UiScenarioDriver)](
+        "start page"   -> (() => onStartPage()),
+        "emptied pane" -> (() => withLastDocumentClosed())
+      )
+      command <- keyboardTakers
+      d = open()
+      _ = d.dispatch(RunCommand(command)).unsafeRunSync()
+      focused <- d.state.unsafeRunSync().persisted.focus match
+        case Focus.Surface(id) => Some(id)
+        case _                 => None
+      if !d.renderFrame(s"$command-no-caret").unsafeRunSync().evidence.surfaceRects.contains(focused)
+    yield s"$command from the $where"
+
+    unplaced shouldBe Nil
+  }
