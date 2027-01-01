@@ -64,6 +64,8 @@ final case class SurfaceConfig(
     paletteUnderlineMatches: Boolean = true,
     // The palette's results grouped under a heading per section, sections in the order of their best result.
     paletteSectionHeadings: Boolean = true,
+    // How many recently run commands open an empty palette query under Recent; 0 drops the section.
+    paletteRecentCount: Int = SurfaceConfig.DefaultPaletteRecentCount,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.
@@ -115,3 +117,8 @@ final case class SurfaceConfig(
       tabMaxWidth = TabMaxWidth.clamp(tabMaxWidth),
       diagnosticHighlightBlendWeight = AppConfig.clampDiagnosticHighlightBlendWeight(diagnosticHighlightBlendWeight)
     )
+
+object SurfaceConfig:
+  val DefaultPaletteRecentCount: Int = 5
+  val MinPaletteRecentCount: Int     = 0
+  val MaxPaletteRecentCount: Int     = 10

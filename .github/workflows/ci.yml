@@ -216,6 +216,7 @@ jobs:
             scripts.test_release_jre \
             scripts.test_retry_on_fetch_failure \
             scripts.test_run_perf_benchmark \
+            scripts.test_sample_linux_memory \
             scripts.test_sample_os_memory \
             scripts.test_sbt_cache_action \
             scripts.test_scalafmt_core_cached \
@@ -327,6 +328,13 @@ jobs:
       # ExternalBrowserSpec the real xdg-open.
       - name: Install clipboard and browser tools
         run: ci/apt/install-packages.sh "$HOME/apt-archives-clipboard" false xclip xsel xdg-utils
+
+      # Paging, swap and CPU steal every 5 s, so a stall no thread's own work explains (a runnable thread that missed a
+      # safepoint for a second, #3378) can be matched to a machine that paged or was not scheduled. Read-only and in the
+      # background: it cannot fail the job, and what it cannot read it skips.
+      - name: Sample machine memory
+        shell: bash
+        run: nohup bash .github/scripts/sample-linux-memory.sh loop jvm-diag 5 > /dev/null 2>&1 &
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang. The shard is set

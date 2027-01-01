@@ -46,6 +46,10 @@ private[skia] object DeviceAreas:
         DeviceArea(common.left + common.width, common.top, right - common.left - common.width, common.height)
       ).filterNot(_.isEmpty)
 
+  def covers(outer: DeviceArea, inner: DeviceArea): Boolean =
+    inner.left >= outer.left && inner.top >= outer.top &&
+      inner.left + inner.width <= outer.left + outer.width && inner.top + inner.height <= outer.top + outer.height
+
   def shifted(area: DeviceArea, dyPx: Int): DeviceArea = area.copy(top = area.top + dyPx)
 
   def within(areas: List[DeviceArea], whole: DeviceArea): List[DeviceArea] = intersect(areas, List(whole))

@@ -45,9 +45,6 @@ class MenuFrameSpec extends AnyFlatSpec with FramesFromNothing:
     "closes"                 -> (_.withoutContextMenu)
   )
 
-  private def withCorners(radiusPx: Int)(state: AppState): AppState =
-    state.copy(persisted = state.persisted.copy(config = state.persisted.config.withUiCornerRadiusPx(radiusPx)))
-
   /** At a scale that is not whole, the tab strip's rounded bottom edge is blended again with every repaint (#3401), so
     * the strip is left out of those.
     */
