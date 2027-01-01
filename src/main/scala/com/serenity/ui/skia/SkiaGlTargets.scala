@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.util.Try
 
 import com.serenity.ui.renderer.DevicePixels
+import org.jetbrains.skia.gpu.ganesh.SurfaceFactoryKt
 import org.jetbrains.skia.{BackendRenderTarget, ImageInfo, Surface, SurfaceColorFormat, SurfaceOrigin}
 
 /** The two surfaces a GL window is drawn on (#2380): an offscreen one that keeps the frame between draws, so the
@@ -73,7 +74,8 @@ object SkiaGlTargets:
     scale: Double
   ): Either[String, Made] =
     Try {
-      val offscreen = Surface.Companion.makeRenderTarget(
+      val offscreen = SurfaceFactoryKt.makeRenderTarget(
+        Surface.Companion,
         context.direct,
         true,
         ImageInfo.Companion.makeN32Premul(frame.width, frame.height),
@@ -83,7 +85,8 @@ object SkiaGlTargets:
         false
       )
       val backend = BackendRenderTarget.Companion.makeGL(shownOn.width, shownOn.height, 0, 8, 0, Rgba8)
-      val window = Surface.Companion.makeFromBackendRenderTarget(
+      val window = SurfaceFactoryKt.makeFromBackendRenderTarget(
+        Surface.Companion,
         context.direct,
         backend,
         SurfaceOrigin.BOTTOM_LEFT,

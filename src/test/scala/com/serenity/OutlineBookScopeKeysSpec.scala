@@ -1,13 +1,12 @@
 package com.serenity
 
-import java.nio.file.Path
-
 import com.serenity.command.{FileFinderCommands, NavigationCommands}
 import com.serenity.keystroke.events.{Direction, PanelInputEvent}
 import com.serenity.rope.Balance
 import com.serenity.state.components.{ComponentResult, PinnedPanelComponent}
 import com.serenity.state.models.*
 import com.serenity.state.reducers.AppEffect
+import com.serenity.testkit.TestPaths
 import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,8 +21,8 @@ class OutlineBookScopeKeysSpec extends AnyFlatSpec with Matchers:
   private val paneId    = PaneId(0)
   private val surfaceId = SurfaceId("left-panel")
   private val component = PinnedPanelComponent(PanelPosition.Left)
-  private val first     = Path.of("/books/night/01.md")
-  private val second    = Path.of("/books/night/02.md")
+  private val first     = TestPaths.absolute("books/night/01.md")
+  private val second    = TestPaths.absolute("books/night/02.md")
 
   private def baseState(others: Buffer*): AppState =
     val buffer = Buffer.fromString(BufferId(1), "# Arrival\none\n")

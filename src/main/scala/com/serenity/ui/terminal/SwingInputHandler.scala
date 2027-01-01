@@ -37,7 +37,7 @@ class SwingInputHandler[F[_] : Async, E <: Event](
     inputRouter: InputRouter[F, E],
     metrics: () => CellMetrics,
     uiMetrics: () => CellMetrics,
-    wheelScrollLines: Int = InputConfig().wheelScrollLines,
+    wheelScrollLines: () => Int = () => InputConfig().wheelScrollLines,
     frameTimings: FrameTimings = FrameTimings(),
     imeDiagnostics: Option[ImeDiagnostics.Sink] = None,
     summonReleaseTimer: (() => Unit) => SummonReleaseTimer = SummonReleaseTimer.swing
@@ -292,7 +292,7 @@ class SwingInputHandler[F[_] : Async, E <: Event](
         case WheelAxis.Vertical   => currentMetrics.toRow(component.getHeight)
         case WheelAxis.Horizontal => currentMetrics.toCol(component.getWidth)
       math.max(1, page)
-    else wheelScrollLines
+    else wheelScrollLines()
 
   private def multiClickIntervalMillis: Long =
     component.getToolkit.getDesktopProperty("awt.multiClickInterval") match
