@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.AppConfigOps.*
 import com.serenity.config.CornerPosition
 import com.serenity.state.models.*
 
@@ -389,19 +388,13 @@ object OverlayStackLayout:
       math.min(math.max(1, FloatingSurfaceSizing.height(content, width, window.height, state)), window.height)
     val right          = parent.x + parent.width
     val x              = if right + width <= viewport.width then right else math.max(0, parent.x - width)
-    val firstRowOffset = itemTop(menu, LayoutRect(0, 0, width, height), 0, state).fold(0)(_.toInt)
-    val y              = math.max(0, math.min(rowTop.toInt - firstRowOffset, viewport.height - height))
+    val firstRowOffset = itemTop(menu, LayoutRect(0, 0, width, height), 0, state).getOrElse(0.0)
+    val y              = math.max(0, math.min(math.round(rowTop - firstRowOffset).toInt, viewport.height - height))
     LayoutRect(x, y, width, height)
 
   private def itemTop(menu: ContextMenu, rect: LayoutRect, row: Int, state: AppState): Option[Double] =
-    val content = SurfaceContent.ContextMenu(menu)
     ContextMenuSurfaceComposition
-      .forMenu(
-        menu,
-        rect,
-        state.persisted.config.effectiveCommandRunnerItemGapRows,
-        SurfaceFrameLayout.itemTargetRowsFor(content, state)
-      )
+      .forState(menu, rect, state)
       .paintBoxes
       .find(_.focusId.contains(ContextMenuSurfaceComposition.itemFocusId(row)))
       .map(_.rect.y)

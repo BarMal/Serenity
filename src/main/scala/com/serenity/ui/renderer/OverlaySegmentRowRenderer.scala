@@ -167,7 +167,8 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: FontSpec
+    font: FontSpec,
+    measure: Option[RowMeasure] = None
   ): Unit =
     row.segments match
       case left :: rightSegments if rightSegments.nonEmpty =>
@@ -201,11 +202,13 @@ object OverlaySegmentRowRenderer:
             theme,
             defaultForeground,
             defaultBackground,
-            font
+            font,
+            measure
           )
 
           val rightStartX = x + math.max(0, width - rightGroupWidth)
-          val _ = rightSegments.foldLeft(rightStartX) { (cursorX, segment) =>
+          // The row's text is shifted right by the inset; its last part keeps the same margin from the right edge.
+          def rightGroup(): Unit = rightSegments.foldLeft(rightStartX) { (cursorX, segment) =>
             val text = segment.text.take(math.max(0, x + width - cursorX))
             renderSegmentText(
               surface,
@@ -220,7 +223,10 @@ object OverlaySegmentRowRenderer:
               font
             )
             cursorX + text.length + 1
-          }
+          }: Unit
+          measure.filter(_.insetPx > 0) match
+            case Some(m) => surface.pixels.withPixelTranslation(-2 * m.insetPx, 0.0)(rightGroup())
+            case None    => rightGroup()
       case _ =>
         CharacterRenderer.renderStringPlain(surface, x, y, row.plainText.take(width))
 
@@ -329,7 +335,8 @@ object OverlaySegmentRowRenderer:
     font: FontSpec,
     advances: MeasuredTextAdvances,
     cellMetrics: CellMetrics,
-    rowTopPx: Int
+    rowTopPx: Int,
+    measure: Option[RowMeasure] = None
   ): Unit =
     val cellPx  = cellMetrics.charWidth.toDouble
     val rightPx = width * cellPx
@@ -356,7 +363,8 @@ object OverlaySegmentRowRenderer:
                   theme,
                   defaultForeground,
                   defaultBackground,
-                  font
+                  font,
+                  measure
                 )
               }
             // The segment's box: its glyphs and half a measured space either side, so neighbouring selected
@@ -481,7 +489,8 @@ object OverlaySegmentRowRenderer:
     theme: Theme,
     defaultForeground: RenderColor,
     defaultBackground: RenderColor,
-    font: FontSpec
+    font: FontSpec,
+    measure: Option[RowMeasure] = None
   ): Unit =
     if width > 0 then
       val background = segmentBackground(segment, theme, defaultBackground)
@@ -509,8 +518,33 @@ object OverlaySegmentRowRenderer:
       val shownText = segmentText.take(math.max(0, width - iconWidth - iconGap))
       CharacterRenderer.renderStringPlain(surface, x + iconWidth + iconGap, y, shownText)
       segment.mnemonic.filter(shownText.indices.contains).foreach { at =>
-        surface.enableStyle(MnemonicStyle)
-        CharacterRenderer.renderStringPlain(surface, x + iconWidth + iconGap + at, y, shownText(at).toString)
-        surface.disableStyle(MnemonicStyle)
+        renderMnemonic(surface, x + iconWidth + iconGap, y, shownText, at, measure)
       }
       if textFont ne font then surface.text.setFont(font)
+
+  /** The letter again, underlined, over itself. A grid has it `at` cells in; measured text has it where the letters
+    * before it end, and as wide as it is, so the row's background does not cover its neighbours.
+    */
+  private def renderMnemonic(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    text: String,
+    at: Int,
+    measure: Option[RowMeasure]
+  ): Unit =
+    surface.enableStyle(MnemonicStyle)
+    measure match
+      case Some(m) =>
+        val leftPx  = m.advances.advanceOf(text.substring(0, at), m.font)
+        val rightPx = m.advances.advanceOf(text.substring(0, at + 1), m.font)
+        surface.text.drawRunPx(
+          m.cells.toPixelX(x) + leftPx,
+          m.topPx,
+          rightPx - leftPx,
+          m.cells.lineHeight,
+          m.baselinePx,
+          text.substring(at, at + 1)
+        )
+      case None => CharacterRenderer.renderStringPlain(surface, x + at, y, text.substring(at, at + 1))
+    surface.disableStyle(MnemonicStyle)
