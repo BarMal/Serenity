@@ -11,6 +11,12 @@ object CursorSlot:
   /** The slot a surface floats in, if it floats at the cursor. */
   def of(surface: UiSurface): Option[CursorSlot] =
     surface.presentation match
-      case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => Some(Above)
-      case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => Some(Below)
-      case _                                                             => None
+      case SurfacePresentation.Floating(_, placement) => at(placement)
+      case _                                          => None
+
+  /** The slot a surface floating with `placement` takes. */
+  def at(placement: SurfacePlacement): Option[CursorSlot] =
+    placement match
+      case SurfacePlacement.AboveCursor => Some(Above)
+      case SurfacePlacement.BelowCursor => Some(Below)
+      case _                            => None

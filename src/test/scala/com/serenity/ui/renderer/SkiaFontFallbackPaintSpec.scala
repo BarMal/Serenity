@@ -67,13 +67,14 @@ class SkiaFontFallbackPaintSpec extends AnyFlatSpec with Matchers:
       .toVector
 
   /** The share of the ink's bounding box in `[fromX, untilX)` that is inked: the subset 中 is a solid rectangle, which
-    * no real CJK glyph is, so a full box says the subset font drew it and not whatever the system has installed.
+    * no real CJK glyph is, so a full box says the subset font drew it and not whatever the system has installed. Only
+    * pixels at least half inked count: on macOS the letter before it leaves a trace of ink under the box.
     */
   private def fillRatio(image: ArgbPixels, fromX: Int, untilX: Int): Double =
     val inked = for
       y <- 0 until image.heightPx
       x <- fromX until untilX
-      if (0xff000000 | image.rgbAt(x, y)) != whiteArgb
+      if (image.rgbAt(x, y) & 0xff) < 0x80
     yield (x, y)
     if inked.isEmpty then 0.0
     else

@@ -3,8 +3,8 @@
 
     python3 scripts/scan_sbom.py target/Serenity.cdx.json ci/skiko/pins.env target/scan.cdx.json
 
-The runtime natives Serenity ships are rebuilt without the DNG SDK and published as `io.github.barmal:skiko-awt-runtime-*`
-at a version of their own (`0.153.0-dngfree.2`), so an advisory filed against JetBrains' `org.jetbrains.skiko` artifact
+The runtime natives Serenity ships are rebuilt without the DNG SDK and published as `io.github.barmal:skiko-awt-runtime-*`,
+`skiko-ganesh-awt-runtime-*` and `skiko-platform-awt-runtime-*` at a version of their own (`0.158.0-dngfree.1`), so an advisory filed against JetBrains' `org.jetbrains.skiko` artifact
 would never match them. Each fork gets a companion component under JetBrains' group, at the Skiko version it is built
 from (`SKIKO_VERSION` in `ci/skiko/pins.env`, not parsed out of the fork's version string). The fork stays in as well.
 The release SBOM is left untouched: the companion is only for scanning.
@@ -21,7 +21,8 @@ from typing import Any, Sequence
 
 FORK_GROUP = "io.github.barmal"
 UPSTREAM_GROUP = "org.jetbrains.skiko"
-RUNTIME_PREFIX = "skiko-awt-runtime-"
+# Skiko's runtime families since 0.158.0: the core library, and the ganesh and platform libraries that link against it.
+RUNTIME_PREFIXES = ("skiko-awt-runtime-", "skiko-ganesh-awt-runtime-", "skiko-platform-awt-runtime-")
 
 
 def read_pins(text: str) -> dict[str, str]:
@@ -47,7 +48,7 @@ def with_upstream_skiko(bom: dict[str, Any], skiko_version: str) -> dict[str, An
     forks = [
         component
         for component in bom.get("components", [])
-        if component.get("group") == FORK_GROUP and component.get("name", "").startswith(RUNTIME_PREFIX)
+        if component.get("group") == FORK_GROUP and component.get("name", "").startswith(RUNTIME_PREFIXES)
     ]
     mapped["components"] = [*mapped.get("components", []), *(_upstream(fork, skiko_version) for fork in forks)]
     return mapped
