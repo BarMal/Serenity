@@ -239,19 +239,28 @@ object ContextMenuItem:
   def running(id: String, label: String, command: Command, startsGroup: Boolean = false): ContextMenuItem =
     ContextMenuItem(id, label, ContextMenuAction.Run(command), startsGroup)
 
+/** `title` names the menu to assistive technology. `clicked` is the place in the text it was opened on. */
 final case class ContextMenu(
     title: String,
     targetFocus: Focus,
     items: List[ContextMenuItem],
-    selectedIndex: Int = 0
+    selectedIndex: Int = 0,
+    clicked: Option[CursorPosition] = None,
+    // The item a menu too long to show whole is scrolled to, where that is not the chosen one.
+    scrolledTo: Option[Int] = None
 ):
+
+  def centre: Int = scrolledTo.getOrElse(selectedIndex)
+
+  /** The item under the pointer chosen, the menu staying where it is scrolled to so the pointer stays on it. */
+  def pointedAt(index: Int): ContextMenu = copy(selectedIndex = index, scrolledTo = Some(centre))
 
   def selectedItem: Option[ContextMenuItem] =
     items.lift(selectedIndex)
 
   def withSelectedIndex(index: Int): ContextMenu =
     val clampedIndex = if items.isEmpty then 0 else ((index % items.size) + items.size) % items.size
-    copy(selectedIndex = clampedIndex)
+    copy(selectedIndex = clampedIndex, scrolledTo = None)
 
 /** One bound key combination (or the handful bound to the same action) for one action, rendered for the shortcuts-help
   * reference (issue #1247). `keys` is already display text (e.g. "ctrl+s"), produced by `ShortcutsHelpContent` from

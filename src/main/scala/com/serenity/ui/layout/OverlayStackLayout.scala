@@ -349,6 +349,30 @@ object OverlayStackLayout:
         id -> LayoutRect(x, top, width, math.min(height, window.height))
     }
 
+  private val PointerMenuWindowShare = 0.6
+
+  /** Each menu opened with the pointer: its corner there, turned left or up where the window ends first, and no taller
+    * than a share of the window.
+    */
+  private[layout] def calculateAtPointerOverlays(
+    state: AppState,
+    viewport: ViewportSize
+  ): List[(SurfaceId, LayoutRect)] =
+    val window = LayoutRect(0, 0, viewport.width, viewport.height)
+    val limit  = math.max(1, math.floor(window.height * PointerMenuWindowShare).toInt)
+    state.floatingSurfaces.collect {
+      case UiSurface(id, content, SurfacePresentation.Floating(_, SurfacePlacement.AtPointer(column, row)), _) =>
+        val width  = math.max(1, FloatingSurfaceSizing.width(content, state, window))
+        val height = math.max(1, math.min(FloatingSurfaceSizing.height(content, width, limit, state), limit))
+        id -> LayoutRect(turned(column, width, window.width), turned(row, height, window.height), width, height)
+    }
+
+  // From `at` on where that fits, else ending at it, else as near as the window allows.
+  private def turned(at: Int, length: Int, room: Int): Int =
+    if at + length <= room then math.max(0, at)
+    else if at - length >= 0 then math.min(at, room) - length
+    else math.max(0, room - length)
+
   /** Each open submenu beside the row that opened it, in the order the chain opened them, so every parent is placed
     * before its child: to the parent's right, or to its left where the window ends first, its first row level with that
     * row, and moved up where it would leave the window. `placed` holds the rects already given to other surfaces.
