@@ -152,7 +152,7 @@ class ModalPanelArrangementReducerSpec extends AnyFlatSpec with Matchers:
       "Hidden"
     ) ++ hiddenLabels
     texts.take(listRows.size) shouldBe listRows
-    texts.drop(listRows.size).mkString(" ") shouldBe "alt+up/alt+down move · enter show/hide · esc close"
+    texts.drop(listRows.size).mkString(" ") shouldBe "Alt+Up/Alt+Down move · Enter show/hide · Esc close"
     composition.paintBoxes.filter(_.selected).flatMap(_.text) shouldBe List("  Outline")
     composition.hitRegions.flatMap(_.actionId).map(_.value) should contain(
       PanelArrangementComposition.rowActionId(PanelId.Comments).value

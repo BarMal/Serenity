@@ -122,6 +122,16 @@ class BenchmarkRunnerSamplingSpec extends AnyFlatSpec with Matchers:
     BenchmarkRunner.allocatedAcrossThreads(Map(1L -> 100L, 2L -> 500L), Map(1L -> 130L)) shouldBe 30L
   }
 
+  "a fresh benchmark reporting its own time" should "record what each call reports, not how long the call took" in {
+    val reported = BenchmarkRunner.Benchmark.freshReporting("laptop.test.reported", 1, 5)(())(
+      verify = _ => (),
+      run = _ => 7.5
+    )
+    val result = BenchmarkRunner.runBenchmark(reported)
+    result.iterations shouldBe 5
+    (result.minMs, result.p50Ms, result.maxMs) shouldBe ((7.5, 7.5, 7.5))
+  }
+
   "a benchmark measuring all threads" should "see what another thread allocates for it, which its own thread's count misses" in {
     val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     try

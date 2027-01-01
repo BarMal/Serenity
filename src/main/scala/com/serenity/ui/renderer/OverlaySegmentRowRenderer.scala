@@ -324,9 +324,9 @@ object OverlaySegmentRowRenderer:
     font: FontSpec
   ): Unit =
     val rightEdge = x + width
-    val _ = row.segments.foldLeft(x) { (cursorX, segment) =>
-      val remainingWidth = math.max(0, rightEdge - cursorX)
-      val text           = segment.text.take(remainingWidth)
+    row.segments.zip(OverlaySegment.starts(row.segments)).foreach { (segment, start) =>
+      val cursorX = math.min(rightEdge, x + start)
+      val text    = segment.text.take(rightEdge - cursorX)
       renderSegmentText(
         surface,
         cursorX,
@@ -339,8 +339,6 @@ object OverlaySegmentRowRenderer:
         defaultBackground,
         font
       )
-      val nextX = cursorX + text.length
-      if nextX < rightEdge then nextX + 1 else nextX
     }
 
   /** Each segment one measured space after the measured end of the one before, the spacing the row's own text and its
@@ -360,13 +358,15 @@ object OverlaySegmentRowRenderer:
     advances: MeasuredTextAdvances,
     cellMetrics: CellMetrics,
     rowTopPx: Int,
-    measure: Option[RowMeasure] = None
+    measure: Option[RowMeasure] = None,
+    rowHeightPx: Option[Int] = None
   ): Unit =
-    val cellPx  = cellMetrics.charWidth.toDouble
-    val rightPx = width * cellPx
-    val leftPx  = cellMetrics.toPixelX(x)
-    val spacePx = advances.advanceOf(" ", font).toDouble
-    val padPx   = spacePx / 2
+    val heightPx = rowHeightPx.getOrElse(cellMetrics.lineHeight)
+    val cellPx   = cellMetrics.charWidth.toDouble
+    val rightPx  = width * cellPx
+    val leftPx   = cellMetrics.toPixelX(x)
+    val spacePx  = advances.advanceOf(" ", font).toDouble
+    val padPx    = spacePx / 2
     @tailrec def paintFrom(segments: List[OverlaySegment], offsetPx: Double): Unit =
       segments match
         case Nil => ()
@@ -393,8 +393,10 @@ object OverlaySegmentRowRenderer:
               }
             // The segment's box: its glyphs and half a measured space either side, so neighbouring selected
             // segments meet and a highlight keeps a margin round its text.
-            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padPx)).toInt
-            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padPx)).toInt
+            val padLeftPx  = if segment.joined then 0.0 else padPx
+            val padRightPx = if rest.headOption.exists(_.joined) then 0.0 else padPx
+            val boxLeftPx  = leftPx + math.floor(math.max(0.0, offsetPx - padLeftPx)).toInt
+            val boxRightPx = leftPx + math.ceil(math.min(rightPx, offsetPx + textPx + padRightPx)).toInt
             val boxColor   = segmentBackground(segment, theme, defaultBackground)
             def paintBox(): Unit =
               if boxColor != defaultBackground then
@@ -402,17 +404,18 @@ object OverlaySegmentRowRenderer:
                   boxLeftPx,
                   rowTopPx,
                   boxRightPx - boxLeftPx,
-                  cellMetrics.lineHeight,
+                  heightPx,
                   boxColor
                 )
               paint()
             surface.panelOutlines match
               case Some(outlines) =>
-                outlines.withPixelClip(boxLeftPx, rowTopPx, boxRightPx - boxLeftPx, cellMetrics.lineHeight)(
+                outlines.withPixelClip(boxLeftPx, rowTopPx, boxRightPx - boxLeftPx, heightPx)(
                   paintBox()
                 )
               case None => paintBox()
-          paintFrom(rest, offsetPx + textPx + spacePx)
+          val gapPx = if rest.headOption.exists(_.joined) then 0.0 else spacePx
+          paintFrom(rest, offsetPx + textPx + gapPx)
     if cellPx > 0 then paintFrom(row.segments, 0.0)
 
   private def segmentBackground(segment: OverlaySegment, theme: Theme, defaultBackground: RenderColor): RenderColor =
@@ -424,11 +427,21 @@ object OverlaySegmentRowRenderer:
       )
 
   /** The longest start of `text` whose measured width fits `roomPx`. */
-  private def fittingPrefix(text: String, roomPx: Double, font: FontSpec, advances: MeasuredTextAdvances): String =
-    @tailrec def shorten(length: Int): Int =
-      if length <= 0 || advances.advanceOf(text.substring(0, length), font) <= roomPx then math.max(0, length)
-      else shorten(length - 1)
-    if roomPx <= 0 then "" else text.substring(0, shorten(text.length))
+  private[renderer] def fittingPrefix(
+    text: String,
+    roomPx: Double,
+    font: FontSpec,
+    advances: MeasuredTextAdvances
+  ): String =
+    def fits(length: Int): Boolean = advances.advanceOf(text.substring(0, length), font) <= roomPx
+    @tailrec def longest(fitting: Int, tooLong: Int): Int =
+      if tooLong - fitting <= 1 then fitting
+      else
+        val middle = (fitting + tooLong) / 2
+        if fits(middle) then longest(middle, tooLong) else longest(fitting, middle)
+    if roomPx <= 0 then ""
+    else if fits(text.length) then text
+    else text.substring(0, longest(0, text.length))
 
   def renderSegmentCell(
     surface: RenderSurface,

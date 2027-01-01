@@ -650,6 +650,24 @@ Add both packages to the `paths` list of the launcher script above, or to the `n
 Caution, here be imagine dragons: the library names are from the laptop's failed launches; the package names are the
 nixpkgs packages that ship those libraries, and this combination has not been run as written.
 
+**SDL3 on Wayland on NixOS.** SDL looks for its Wayland libraries by name when it starts, so `libSDL3.so.0` itself loads
+without them, but SDL cannot use Wayland. On the NixOS desktop (Hyprland, #2489) the library path also needed the
+libraries of these packages:
+
+| Library | Package (nixpkgs) | Without it |
+| --- | --- | --- |
+| `libwayland-client.so.0` | `wayland` | no Wayland window |
+| `libxkbcommon.so.0` | `libxkbcommon` | no Wayland window |
+| `libdecor-0.so.0` | `libdecor` | no title bar where the compositor draws none |
+| `libdbus-1.so.3` | `dbus.lib` | no desktop services such as the system theme |
+
+Add them to the `paths` list or the `nix-shell -p` line above to run anything that opens an SDL window, such as the
+`com.serenity.perf` programs with `-Dserenity.sdl3.driver=wayland`.
+
+Caution, here be imagine dragons: the four packages were needed together on that desktop. Which library each one
+provides, and what is lost without it, comes from what SDL asks for (`ci/sdl3/build-sdl3.sh`), not from leaving them out
+one at a time.
+
 #### Comparing the renderers
 
 `serenity --render-benchmark` opens a window of its own for each renderer (the Skia layer, then Skia's CPU

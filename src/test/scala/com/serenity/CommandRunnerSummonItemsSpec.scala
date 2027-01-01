@@ -33,7 +33,7 @@ class CommandRunnerSummonItemsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show the chord that is configured" in {
-    items().map(_.currentValue) shouldBe List("alt+shift", "space", "l", "s", "t", "b", "h")
+    items().map(_.currentValue) shouldBe List("Alt+Shift", "Space", "l", "s", "t", "b", "h")
 
     val custom = AppConfig.default.withSummon(
       SummonConfig(
@@ -42,13 +42,13 @@ class CommandRunnerSummonItemsSpec extends AnyFlatSpec with Matchers:
       )
         .withLetter(ChromeElement.Scrollbar, None)
     )
-    items(custom).map(_.currentValue) shouldBe List("ctrl+alt", "enter", "l", "s", "t", "off", "h")
+    items(custom).map(_.currentValue) shouldBe List("Ctrl+Alt", "Enter", "l", "s", "t", "off", "h")
   }
 
   it should "offer the shipped chord as each row's default" in {
     items().map(_.defaultValue) shouldBe List(
-      Some("alt+shift"),
-      Some("space"),
+      Some("Alt+Shift"),
+      Some("Space"),
       Some("l"),
       Some("s"),
       Some("t"),

@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.{HotkeyTrigger, ModalKeyAction}
+import com.serenity.config.{HotkeyTrigger, ModalKeyAction, shown}
 import com.serenity.state.models.{ArrangementSection, PanelArrangement, PanelId, PanelRegistry}
 
 /** The Arrange Panels list: a title, each edge's heading with its panels indented under it, the hidden panels last, and
@@ -68,9 +68,9 @@ object PanelArrangementComposition:
     modalBindings: Map[ModalKeyAction, List[HotkeyTrigger]],
     wrap: ModalWrap
   ): List[(String, OverlayTone, Option[PanelId])] =
-    def key(action: ModalKeyAction) = modalBindings.get(action).flatMap(_.headOption).map(_.render).getOrElse("unbound")
+    def key(action: ModalKeyAction) = modalBindings.get(action).flatMap(_.headOption).map(_.shown).getOrElse("unbound")
     wrap
       .lines(
-        s"${key(ModalKeyAction.MoveItemUp)}/${key(ModalKeyAction.MoveItemDown)} move · enter show/hide · esc close"
+        s"${key(ModalKeyAction.MoveItemUp)}/${key(ModalKeyAction.MoveItemDown)} move · Enter show/hide · Esc close"
       )
       .map((_, OverlayTone.Muted, None))

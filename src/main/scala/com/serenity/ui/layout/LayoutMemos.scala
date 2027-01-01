@@ -4,7 +4,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicLong
 
 import com.serenity.state.manager.ScrollCountExecutor
-import com.serenity.ui.renderer.FontSpec
+import com.serenity.ui.renderer.{FontSpec, MeasuredTextAdvances}
 
 /** The font-keyed measurements layout and painting share, kept by whoever owns the wraps they were made for: the ascent
   * and descent of a font, the width and fit of a drop cap glyph, and the break iterators text is wrapped with. Each is
@@ -49,6 +49,10 @@ final private[serenity] class LayoutMemos(
   val boundaries: BoundaryScratch = BoundaryScratch()
 
   private[serenity] val uiRows: UiRows = UiRows(this)
+
+  /** The widths of the text layout fits to pixels. */
+  private[layout] lazy val advances: MeasuredTextAdvances =
+    MeasuredTextAdvances(MeasuredTextAdvances.DefaultCapacity, this)
 
   lazy val dropCapWidths: DropCapWidths =
     DropCapWidths((font, text) => measurer.fold(0.0f)(_.glyphWidthPx(font, text)))

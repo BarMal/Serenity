@@ -147,5 +147,5 @@ class NoticeStripGridSpec extends AnyFlatSpec with Matchers:
     val reference = render(stateWith(wide, Notice(NoticeLevel.Info, "Saved."), dismissable), wide)
     val focused   = render(NoticeReducer.focusToggled(stateWith(wide, question)), wide)
 
-    rightEdge(focused, "left/right choose, enter confirm, esc dismiss") shouldBe rightEdge(reference, "+1 more")
+    rightEdge(focused, "Left/Right choose, Enter confirm, Esc dismiss") shouldBe rightEdge(reference, "+1 more")
   }

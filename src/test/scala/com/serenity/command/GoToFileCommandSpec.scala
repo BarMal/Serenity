@@ -50,7 +50,7 @@ class GoToFileCommandSpec extends AnyFlatSpec with Matchers:
       .hotkeyConverter(config)
       .lift(KeyStrokeInfo(InputKey.Character, Some('e'), Set(Modifier.Ctrl))) shouldBe
       Some(GoToFile)
-    CommandRunner.commandBindings(config).get("go-to-file") shouldBe Some("ctrl+e")
+    CommandRunner.commandBindings(config).get("go-to-file") shouldBe Some("Ctrl+E")
   }
 
   it should "run the command when its event arrives" in {

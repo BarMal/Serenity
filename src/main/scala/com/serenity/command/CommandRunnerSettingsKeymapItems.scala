@@ -16,7 +16,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-global-${action.configKey}",
         if action == HotkeyAction.OpenFile then "Open Document" else keymapLabel(action.configKey),
-        config.hotkeyConfig.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.hotkeyConfig.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetGlobalHotkey(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetGlobalHotkey(action))
       )
@@ -24,7 +24,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-editor-${action.configKey}",
         keymapLabel(action.configKey),
-        config.focusedKeymapConfig.editor.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.focusedKeymapConfig.editor.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetEditorKeyBinding(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetEditorKeyBinding(action))
       )
@@ -32,7 +32,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-command-runner-${action.configKey}",
         keymapLabel(action.configKey),
-        config.focusedKeymapConfig.commandRunner.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.focusedKeymapConfig.commandRunner.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetCommandRunnerKeyBinding(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetCommandRunnerKeyBinding(action))
       )
@@ -40,7 +40,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-modal-${action.configKey}",
         keymapLabel(action.configKey),
-        config.focusedKeymapConfig.modal.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.focusedKeymapConfig.modal.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetModalKeyBinding(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetModalKeyBinding(action))
       )
@@ -48,7 +48,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-panel-${action.configKey}",
         keymapLabel(action.configKey),
-        config.focusedKeymapConfig.panel.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.focusedKeymapConfig.panel.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetPanelKeyBinding(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetPanelKeyBinding(action))
       )
@@ -56,7 +56,7 @@ private[command] object CommandRunnerSettingsKeymapItems:
       bindingInputItem(
         s"keymap-peek-${action.configKey}",
         keymapLabel(action.configKey),
-        config.focusedKeymapConfig.peek.bindingsFor(action).map(_.render).reduceOption(_ + ", " + _),
+        config.focusedKeymapConfig.peek.bindingsFor(action).map(_.shown).reduceOption(_ + ", " + _),
         binding => CommandIntent.Keybindings(KeybindingsIntent.SetPeekKeyBinding(action, binding)),
         CommandIntent.Keybindings(KeybindingsIntent.ResetPeekKeyBinding(action))
       )
