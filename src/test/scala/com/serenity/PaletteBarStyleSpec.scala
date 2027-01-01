@@ -240,7 +240,7 @@ class PaletteBarStyleSpec extends AnyFlatSpec with Matchers:
     val listed = interfaceLayoutOption(AppConfig.conventional, "palette-inline-completion")
     val ownOff = listed.selectedOption
 
-    barred.disabledReason shouldBe Some("The bar style always completes inline")
+    barred.disabledReason shouldBe Some("Always on with the bar style")
     barred.selectedOption shouldBe ownOff
     barred.selectedIntent shouldBe None
     listed.disabledReason shouldBe None

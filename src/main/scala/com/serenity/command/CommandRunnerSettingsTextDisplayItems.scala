@@ -237,7 +237,7 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
       )
       .copy(disabledReason =
         Option.when(optionSelections.get("palette-style").contains(PaletteStyle.values.indexOf(PaletteStyle.Bar)))(
-          "The bar style always completes inline"
+          "Always on with the bar style"
         )
       )
 
@@ -253,5 +253,5 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
       options = List(option("List", PaletteStyle.List), option("Bar", PaletteStyle.Bar)),
       selectedIndex = optionSelections.getOrElse("palette-style", 0),
       category = CommandCategory.Settings,
-      hint = Some("List the palette's results under its query, or show the query alone, completing what Enter runs")
+      hint = Some("Show results in a list, or only the search row")
     )
