@@ -177,14 +177,17 @@ reconciled with.
 
 **Decided:** the palette and Settings share one header, and what is typed comes first. The field is the top row, larger
 than the rows below and with the count of results at its right; no title or heading stands above it. In Settings the path
-is a second row under it (`Settings › Look`), its last part in the accent colour. Path and field on one row is the other
-option. What is typed, and where it is typed, are never muted.
+is a second row under it (`Settings › Look`), its last part bold in the accent colour. What is typed, and where it is
+typed, are never muted. The path above the field, as it was, and both on one row are the other options.
 
 **Decided:** the palette's corners are rounded, and the selected row is highlighted across its whole width, from edge to
-edge.
+edge. A highlight set in from the edges is the other option.
 
-The look to follow is the palette on the "Serenity visual directions" canvas: a field with a rule beneath it, small
-section headings, matched letters underlined.
+**Decided:** the bar style of the palette is this same field row on its own, in the same rounded panel.
+
+The look is the palette on the "Serenity visual directions" canvas: a hairline beneath the field and above the key
+hints, small section headings in capitals, matched letters underlined. Nothing needs a new colour. On a terminal the
+order is the same, in whole cells and at one text size.
 
 A search result has its name as the title and its path as the muted line beneath. Keys read as the menus have them
 (`Ctrl+G`). Settings opens where the palette was and shrinks to its results, as the palette does.
