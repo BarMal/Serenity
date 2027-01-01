@@ -288,14 +288,16 @@ final private[manager] class StateManagerOperationBoundary private (
     */
   private def previewLaidOut(request: FindSearchRequest, matches: FindMatches): IO[Unit] =
     Deferred[IO, Option[AppState]].flatMap { landed =>
-      val land = modelCommit.applyResult(
-        EffectResult.FindSearchCompleted(request, matches),
-        state => landed.complete(Some(state)).void
-      ) >> landed.complete(None).void
+      // Completed whatever happens, so a landing that changed nothing or failed does not leave the lane waiting.
+      val land = modelCommit
+        .applyResult(EffectResult.FindSearchCompleted(request, matches), state => landed.complete(Some(state)).void)
+        .guarantee(landed.complete(None).void)
       dispatcher.post(land) >> landed.get.flatMap(_.traverse_ { state =>
         ModalEventReducer.shownFindMatch(state).traverse_ { shown =>
           IO.blocking(wrapAhead.layOut(FindViewport.showingMatch(state, request.bufferId, wrapCache))) >>
-            postResult(EffectResult.FindPreviewLaidOut(request, shown))
+            state.persisted.buffers
+              .get(request.bufferId)
+              .traverse_(buffer => postResult(EffectResult.FindPreviewLaidOut(request, shown, buffer.viewport)))
         }
       })
     }

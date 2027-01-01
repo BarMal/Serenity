@@ -28,6 +28,7 @@ import com.serenity.state.models.{
   SpellCheckCacheEntry,
   SpellCheckFingerprint,
   SurfaceId,
+  Viewport,
   WritingDays
 }
 import com.serenity.state.reducers.{
@@ -52,10 +53,10 @@ import com.serenity.ui.theme.Theme
 private[manager] enum EffectResult:
   case FindSearchCompleted(request: FindSearchRequest, matches: FindMatches)
 
-  /** The page a preview of `request` takes the view to has been laid out, for the match `shown`: the view goes there if
-    * find still shows that match.
+  /** The page a preview of `request` takes the view to has been laid out, for the match `shown` and from the view
+    * `from` the preview landed in: the view goes there if find still shows that match and the view is still `from`.
     */
-  case FindPreviewLaidOut(request: FindSearchRequest, shown: FindResult)
+  case FindPreviewLaidOut(request: FindSearchRequest, shown: FindResult, from: Viewport)
 
   /** The outline of `bufferId` as of `contentVersion`, for docked outline panels. */
   case OutlineRefreshed(
@@ -195,11 +196,13 @@ private[manager] object EffectResult:
         // A preview's view waits for its page to be laid out (`FindPreviewLaidOut`).
         if request.purpose != FindSearchPurpose.Seed || found.eq(state) then shown
         else FindViewport.showingMatch(shown, request.bufferId, wrapCache)
-      case FindPreviewLaidOut(request, shown) =>
-        if ModalEventReducer
-              .findRequestStillCurrent(state, request) && ModalEventReducer.shownFindMatch(state).contains(shown)
-        then FindViewport.showingMatch(state, request.bufferId, wrapCache)
-        else state
+      case FindPreviewLaidOut(request, shown, from) =>
+        // A view the writer moved while the page was laid out stays where they put it.
+        val unmoved = state.persisted.buffers.get(request.bufferId).exists(_.viewport == from)
+        val current =
+          ModalEventReducer.findRequestStillCurrent(state, request) &&
+            ModalEventReducer.shownFindMatch(state).contains(shown)
+        if unmoved && current then FindViewport.showingMatch(state, request.bufferId, wrapCache) else state
       case OutlineRefreshed(bufferId, contentVersion, symbols, scope) =>
         PanelContentSync.withRefreshedOutline(state, bufferId, contentVersion, symbols, scope)
       case BookOutlineRead(folder, book) => ManuscriptProjectSync.withBook(state, folder, book)

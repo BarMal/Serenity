@@ -61,13 +61,17 @@ class FindAsYouTypeSpec extends AnyFlatSpec with Matchers with FindModalFixtures
     val matches = FindSearch.search(asked.content, asked.query, asked.options, asked.anchor, limit)
     asked -> EffectResult.applyIfCurrent(state, EffectResult.FindSearchCompleted(asked, matches))
 
+  /** The result the search posts once the page `landed` would show for `shown` has been laid out. */
+  private def laidOut(asked: FindSearchRequest, shown: FindResult, landed: AppState): EffectResult =
+    EffectResult.FindPreviewLaidOut(asked, shown, landed.persisted.buffers(bufferId).viewport)
+
   /** A search landing as the effect lands it: a preview's page is laid out before the view goes to it. */
   private def landed(state: AppState, purpose: FindSearchPurpose): AppState =
     val (asked, found) = searched(state, purpose)
     ModalEventReducer
       .shownFindMatch(found)
       .filter(_ => purpose == FindSearchPurpose.Preview)
-      .fold(found)(shown => EffectResult.applyIfCurrent(found, EffectResult.FindPreviewLaidOut(asked, shown)))
+      .fold(found)(shown => EffectResult.applyIfCurrent(found, laidOut(asked, shown, found)))
 
   private def modal(state: AppState): Modal.Find =
     activeFindModal(state) match
@@ -119,7 +123,7 @@ class FindAsYouTypeSpec extends AnyFlatSpec with Matchers with FindModalFixtures
     val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
 
     landed.persisted.buffers(bufferId).viewport shouldBe typedState.persisted.buffers(bufferId).viewport
-    showing(EffectResult.applyIfCurrent(landed, EffectResult.FindPreviewLaidOut(asked, shown)), 60) shouldBe true
+    showing(EffectResult.applyIfCurrent(landed, laidOut(asked, shown, landed)), 60) shouldBe true
   }
 
   it should "drop a laid-out page whose match find no longer shows" in {
@@ -127,7 +131,20 @@ class FindAsYouTypeSpec extends AnyFlatSpec with Matchers with FindModalFixtures
     val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
     val retyped         = typed(landed, "x")
 
-    EffectResult.applyIfCurrent(retyped, EffectResult.FindPreviewLaidOut(asked, shown)) shouldBe retyped
+    EffectResult.applyIfCurrent(retyped, laidOut(asked, shown, landed)) shouldBe retyped
+  }
+
+  it should "leave a view the writer moved while the page was laid out where they put it" in {
+    val (asked, landed) = searched(typed(opened, "needle"), FindSearchPurpose.Preview)
+    val shown           = ModalEventReducer.shownFindMatch(landed).getOrElse(fail("no match shown"))
+    val buffer          = landed.persisted.buffers(bufferId)
+    val scrolled = landed.copy(persisted =
+      landed.persisted.copy(buffers =
+        landed.persisted.buffers + (bufferId -> buffer.copy(viewport = buffer.viewport.copy(topLine = 30)))
+      )
+    )
+
+    EffectResult.applyIfCurrent(scrolled, laidOut(asked, shown, landed)) shouldBe scrolled
   }
 
   it should "wrap to the first match when none lies ahead of the caret" in {
