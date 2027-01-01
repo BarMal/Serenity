@@ -14,9 +14,8 @@ import com.serenity.testkit.StateManagerOwner
   * session. Beside each row is the same typing once that check has finished, so the pair's difference is what the check
   * costs the keys.
   *
-  * A key's commit schedules a fresh check, which cancels the running one, but a check's work cannot be interrupted once
-  * begun and runs on. One key can therefore miss the cost, so the burst rows type on at a typing cadence and report the
-  * worst key.
+  * The burst rows type on at a typing cadence and report the worst key, so a cost that lands on a later key than the
+  * first is not missed.
   */
 private[perf] object FirstCheckTypingBenchmarks:
 
