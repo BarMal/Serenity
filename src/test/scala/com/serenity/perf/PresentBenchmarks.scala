@@ -12,7 +12,7 @@ import scala.util.Using
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
 import com.serenity.diagnostics.{FrameCounter, FrameCounts}
-import com.serenity.keystroke.events.ScrollDown
+import com.serenity.keystroke.events.{ModalInsertChar, ScrollDown, ToggleCommandRunner}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, StateManager}
 import com.serenity.state.models.{AppState, Damage}
@@ -211,6 +211,15 @@ private[perf] object PresentBenchmarks:
     val proseFull: AppState           = scrolled()
     val scrollCycle: Vector[AppState] = Vector(afterTyping, proseFull, scrolled())
 
+    /** The palette over the last of those, its text a letter longer in each state, then shortened again. */
+    val paletteCycle: Vector[AppState] =
+      prose.applyEvent(ToggleCommandRunner).unsafeRunSync()
+      "sav".toVector.map { letter =>
+        prose.applyEvent(ModalInsertChar(letter)).unsafeRunSync()
+        prose.runtimeLifecycle.awaitEffects.unsafeRunSync()
+        prose.getCurrentState.unsafeRunSync()
+      }
+
   /** The `scroll_frame` row's frames on `factory`, for a spec to count what each one draws. */
   private[perf] def scrollCycle(factory: FrameSurfaceFactory, widthPx: Int, heightPx: Int, scale: Double)(using
     IORuntime
@@ -255,6 +264,7 @@ private[perf] object PresentBenchmarks:
     private def window() = Window(factory, widthPx, heightPx, scale, grid)
     val typing           = Cycling.typing(window(), states.typedAndDeleted)
     val scroll           = Cycling(window(), states.scrollCycle)
+    val palette          = Cycling(window(), states.paletteCycle)
     val proseWin         = window()
     val codeWin          = window()
     val _                = proseWin.render(proseFull, Damage.Everything)
@@ -355,7 +365,18 @@ private[perf] object PresentBenchmarks:
     val label     = s"${heightPx}p_${scale.toInt}x"
     val factory   = factoryFor(backend).fold(message => throw IllegalArgumentException(message), identity)
     val scenarios = Scenarios(factory, widthPx, heightPx, scale)
-    import scenarios.{codeFull, codeWin, longShown, longWindow, proseFull, proseWin, scroll, scrollDown, typing}
+    import scenarios.{
+      codeFull,
+      codeWin,
+      longShown,
+      longWindow,
+      palette,
+      proseFull,
+      proseWin,
+      scroll,
+      scrollDown,
+      typing
+    }
 
     def named(name: String): String = s"render.present.$label.$name"
 
@@ -367,6 +388,17 @@ private[perf] object PresentBenchmarks:
     ): (BenchmarkRunner.Benchmark, (String, PhaseLog)) =
       val log = PhaseLog(source)
       BenchmarkRunner.Benchmark(named(name), 3, 20, verify, log.timing(run), settleJit = true) -> (named(name) -> log)
+
+    def cyclingRow(name: String, cycling: Cycling) =
+      row(
+        name,
+        PhaseSource.of(cycling),
+        () =>
+          assert(cycling.forwardDamage != Damage.Everything, s"$name damaged the whole frame")
+          assert(cycling.drew(cycling.next()), s"$name drew nothing")
+        ,
+        () => cycling.next()
+      )
 
     if sys.props.contains("present.diag") then scenarios.printCounters()
 
@@ -386,25 +418,10 @@ private[perf] object PresentBenchmarks:
       ) -> (named("scroll_down_frame") -> log)
 
     val rows = List(
-      row(
-        "typing_frame",
-        PhaseSource.of(typing),
-        () =>
-          assert(typing.forwardDamage != Damage.Everything, "typing damaged the whole frame")
-          assert(typing.drew(typing.next()), "typing frame drew nothing")
-        ,
-        () => typing.next()
-      ),
-      row(
-        "scroll_frame",
-        PhaseSource.of(scroll),
-        () =>
-          assert(scroll.forwardDamage != Damage.Everything, "scrolling damaged the whole frame")
-          assert(scroll.drew(scroll.next()), "scroll frame drew nothing")
-        ,
-        () => scroll.next()
-      ),
+      cyclingRow("typing_frame", typing),
+      cyclingRow("scroll_frame", scroll),
       scrollDownRow,
+      cyclingRow("palette_key_frame", palette),
       row(
         "full_prose_frame",
         PhaseSource.of(proseWin),

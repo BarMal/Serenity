@@ -48,6 +48,7 @@ object StatusLineText:
         s"~${TextStatistics.of(buffer.document.content).readingTimeMinutes} min read"
       case StatusSegment.WordGoal =>
         BookProgress.of(state).fold(documentGoal(state, buffer))(bookGoal(state, _))
+      case StatusSegment.WordsToday  => wordsToday(state)
       case StatusSegment.LineEnding  => lineEnding(buffer.document)
       case StatusSegment.Indentation => buffer.effectiveIndentation(state.persisted.config.indentation).statusLabel
 
@@ -71,6 +72,16 @@ object StatusLineText:
 
   // Grouped as the outline's counts are (`WordCountLabel`, a layer above this one), the same in every locale.
   private def grouped(words: Int): String = NumberFormat.getIntegerInstance(Locale.ROOT).format(words.toLong)
+
+  private def wordsToday(state: AppState): String =
+    WritingDays.today(state) match
+      case None => "Save to count today's words"
+      case Some(words) =>
+        val signed = if words < 0 then s"-${grouped(-words)}" else s"+${grouped(words)}"
+        state.runtime.bookOutline
+          .filter(_ => BookProgress.of(state).isDefined)
+          .flatMap(_.dailyGoal)
+          .fold(s"$signed today")(goal => s"$signed / ${grouped(goal)} today")
 
   private def percentOf(words: Int, goal: Int): Int = if goal <= 0 then 0 else math.min(100, words * 100 / goal)
 

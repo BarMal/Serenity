@@ -12,6 +12,7 @@ import scala.util.Try
 import com.serenity.state.models.PointerShape
 import com.serenity.ui.renderer.{CaretPaint, LayerDrawStats, ThumbPaint}
 import com.serenity.ui.terminal.PointerCursorSync
+import org.jetbrains.skia.gpu.ganesh.ContextExtensionsKt
 import org.jetbrains.skia.{Canvas, Paint, Picture, PixelGeometry}
 import org.jetbrains.skiko.{
   GraphicsApi,
@@ -101,7 +102,7 @@ final class SkiaLayerHost private (
     val caretWaited = Some(caretSetAt.getAndSet(0L)).filter(_ != 0L).map(started - _)
     surface.clear(0xff000000)
     val version    = publishes.get()
-    val hasContext = Option(surface.getRecordingContext).isDefined
+    val hasContext = Option(ContextExtensionsKt.getRecordingContext(surface)).isDefined
     val drawn = slot.drawLatest {
       case LayerFrame.Recorded(picture) => SkiaLayerHost.addPicture(surface, picture)
       case LayerFrame.Rasterized(image) => image.draw(surface)
@@ -112,7 +113,7 @@ final class SkiaLayerHost private (
     SkiaThumbInk.draw(surface, thumbs.get(), scale.toDouble, scale.toDouble)
     SkiaCaretInk.draw(surface, carets.get(), scale)
     val inked = System.nanoTime()
-    val synced = syncGpu && Option(surface.getRecordingContext).fold(false) { context =>
+    val synced = syncGpu && Option(ContextExtensionsKt.getRecordingContext(surface)).fold(false) { context =>
       val _ = context.flush()
       context.submit(true)
       true

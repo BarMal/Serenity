@@ -55,7 +55,7 @@ class WindowMultiClickSpec extends AnyFlatSpec with Matchers with ReleasesStateM
             router <- InputRouter.create[IO, Event](new TextEntryTranslator)
             input <- host.inputHandler(
               router,
-              InputSettings(() => metrics, () => metrics, wheelScrollLines = 3, FrameTimings(), None)
+              InputSettings(() => metrics, () => metrics, wheelScrollLines = () => 3, FrameTimings(), None)
             )
             at   <- IO.blocking(editor.point(0.8))
             word <- IO.blocking(editor.characterUnder(at))
