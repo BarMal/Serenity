@@ -129,6 +129,7 @@ class StateManagerSurfacePopupEffectsSpec extends AnyFlatSpec with Matchers:
       case List(SurfaceContent.ModalWorkflow(Modal.ListPicker(picker))) =>
         picker.items.toOption.toList.flatMap(_.items.map(_.label)) shouldBe
           List("default-light", "default-dark", "dracula")
+        picker.items.toOption.toList.flatMap(_.items.flatMap(_.section)) shouldBe List("Light", "Dark", "Other")
         picker.onDismiss shouldBe Some(ThemeCommands.applyTheme(AppState.initial.persisted.theme.name))
       case other => fail(s"Expected a single theme chooser surface, got $other")
   }
