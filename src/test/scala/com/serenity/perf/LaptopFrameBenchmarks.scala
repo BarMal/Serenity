@@ -27,6 +27,7 @@ import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
 import com.serenity.ui.renderer.{
+  CaretPaint,
   FontSpec,
   FrameOutput,
   FramePlan,
@@ -34,9 +35,11 @@ import com.serenity.ui.renderer.{
   RenderSurface,
   RendererEntryPoints,
   RendererFloatingPanels,
+  RendererCursorOverlay,
   RendererFramePlanner,
   ScreenIdentity
 }
+import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{
   ChromeOn,
@@ -401,8 +404,13 @@ private[perf] object LaptopFrameBenchmarks:
       backend: FrameBackend = SkiaFrames,
       // A session's own caches, so frames find the lines its state manager wrapped ahead, as the app's frames do.
       caches: RenderCaches = TestMeasure.renderCaches(),
-      deviceScale: Double = DeviceScale
+      deviceScale: Double = DeviceScale,
+      // Through the app's own frame path: the raster surface factory, whose flush presents the changed area into the
+      // window's image, then the carets filled over it. Off for the pixel specs, which read the planner's plan.
+      presents: Boolean = false
   ):
+    private val window =
+      Option.when(presents)(HeadlessWindow(cellMetrics, LogicalWidthPx, LogicalHeightPx, deviceScale))
     private val frame  = frameImage(backend, deviceScale)
     private val screen = ScreenIdentity(this)
     private val output = AtomicReference(FrameOutput(screen, new AtomicReference(None)))
@@ -419,7 +427,29 @@ private[perf] object LaptopFrameBenchmarks:
       try work
       finally caches.frameCounters.setEnabled(false)
 
+    /** The carets filled over the latest frame, when frames are presented. */
+    def lastCarets: List[CaretPaint] = window.fold(Nil)(_.lastCarets)
+
     def render(state: AppState, damage: Damage, lifted: Set[SurfaceId] = Set.empty): FramePixels =
+      window.fold(drawn(state, damage, lifted))(presented(state, damage, lifted, _))
+
+    private def presented(state: AppState, damage: Damage, lifted: Set[SurfaceId], window: HeadlessWindow) =
+      require(lifted.isEmpty, "a presented frame has no lifted panels: the window paints those on their own")
+      val _ = RendererCursorOverlay.renderWithCursorOverlay(
+        state,
+        window,
+        codeFont,
+        textFont,
+        uiFont,
+        uiMetrics,
+        cursorColor = None,
+        damage = damage,
+        caches = caches,
+        surfaces = SkiaRasterSurfaceFactory
+      )
+      window.shown
+
+    private def drawn(state: AppState, damage: Damage, lifted: Set[SurfaceId]): FramePixels =
       val surface = surfaceOverFrame()
       val _ = RendererFramePlanner.renderFrame(
         state,
