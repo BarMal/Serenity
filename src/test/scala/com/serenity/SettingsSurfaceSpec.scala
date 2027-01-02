@@ -110,7 +110,7 @@ class SettingsSurfaceSpec extends AnyFlatSpec with Matchers:
     resolved.title shouldBe Some("Settings")
     resolved.header.map(_.plainText) shouldBe Some("Settings > Look > Advanced")
     resolved.rows.exists(_.cursorColumn.nonEmpty) shouldBe true
-    resolved.footer.map(_.plainText).getOrElse(fail("Expected settings footer")) should include("Esc back")
+    resolved.footer.map(_.plainText).getOrElse(fail("Expected settings footer")) should include("Esc cancel")
   }
 
   it should "describe the selected group, option, and input action in its footer" in {
@@ -128,16 +128,13 @@ class SettingsSurfaceSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    footerText(root) should include("Enter open")
-    footerText(option) should include("Enter apply")
-    footerText(input) should include("Enter edit")
-    footerText(editing) should include("Enter save")
-    // One vocabulary for both surfaces: the same words the palette's own footer uses, in the same order.
-    List(root, option, input, editing).foreach { runner =>
-      val footer = footerText(runner)
-      footer should startWith("↑↓ move • Enter ")
-      footer should include(" • Esc back • ")
-    }
+    // One vocabulary for both surfaces: the same words the palette's own footer uses, in the same order. Enter is
+    // left out on a value row not yet typed into, where it does nothing; Esc closes at the root.
+    footerText(root) should startWith("↑↓ move • Enter open • Esc close • ")
+    footerText(option) should startWith("↑↓ move • Enter apply • Esc back • ")
+    footerText(input) should startWith("↑↓ move • Esc back • ")
+    footerText(input) should not include "Enter"
+    footerText(editing) should startWith("↑↓ move • Enter save • Esc cancel • ")
   }
 
   private def footerText(runner: CommandRunner): String =
