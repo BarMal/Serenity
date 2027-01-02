@@ -184,7 +184,7 @@ class SessionStateBufferSpec extends AnyFlatSpec with Matchers:
             RichTextRun("plain ", RichTextStyle.empty),
             RichTextRun("bold", RichTextStyle(marks = Set(InlineMark.Bold)))
           ),
-          alignment = ParagraphAlignment.Center
+          alignment = Some(ParagraphAlignment.Center)
         )
       )
     )

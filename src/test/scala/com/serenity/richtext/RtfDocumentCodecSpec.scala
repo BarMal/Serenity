@@ -17,7 +17,7 @@ class RtfDocumentCodecSpec extends AnyFlatSpec with Matchers:
     val document  = decode(rtf.getBytes(StandardCharsets.UTF_8))
     val paragraph = singleParagraph(document)
 
-    paragraph.alignment shouldBe ParagraphAlignment.Center
+    paragraph.alignment shouldBe Some(ParagraphAlignment.Center)
     paragraph.plainText should include("plain bold italic under")
     marksForText(paragraph, "bold") should contain(InlineMark.Bold)
     marksForText(paragraph, "italic") should contain(InlineMark.Italic)
@@ -32,7 +32,7 @@ class RtfDocumentCodecSpec extends AnyFlatSpec with Matchers:
             RichTextRun("Hello ", RichTextStyle.empty),
             RichTextRun("world", RichTextStyle(marks = Set(InlineMark.Bold, InlineMark.Underline)))
           ),
-          alignment = ParagraphAlignment.Right
+          alignment = Some(ParagraphAlignment.Right)
         )
       )
     )
@@ -40,7 +40,7 @@ class RtfDocumentCodecSpec extends AnyFlatSpec with Matchers:
     val decoded   = decode(RtfDocumentCodec.writeBytes(source))
     val paragraph = singleParagraph(decoded)
 
-    paragraph.alignment shouldBe ParagraphAlignment.Right
+    paragraph.alignment shouldBe Some(ParagraphAlignment.Right)
     paragraph.plainText shouldBe "Hello world"
     marksForText(paragraph, "world") should contain allOf (InlineMark.Bold, InlineMark.Underline)
   }
@@ -288,7 +288,7 @@ class RtfDocumentCodecSpec extends AnyFlatSpec with Matchers:
     document.paragraphs.map(_.role) shouldBe
       List(ParagraphRole.Heading(1), ParagraphRole.Body, ParagraphRole.Body, ParagraphRole.Heading(2)) ++
       List(ParagraphRole.Body, ParagraphRole.Body)
-    document.paragraphs.lift(2).map(_.alignment) shouldBe Some(ParagraphAlignment.Center)
+    document.paragraphs.lift(2).map(_.alignment) shouldBe Some(Some(ParagraphAlignment.Center))
     document.paragraphs.lift(2).flatMap(_.runs.headOption).flatMap(_.style.color) shouldBe Some("#ff0000")
     document.paragraphs.lift(1).map(p => marksForText(p, "bold")) shouldBe Some(Set(InlineMark.Bold))
     document.paragraphs.lift(1).map(p => marksForText(p, "italic")) shouldBe Some(Set(InlineMark.Italic))
@@ -337,7 +337,7 @@ class RtfDocumentCodecSpec extends AnyFlatSpec with Matchers:
             RichTextRun("plain "),
             RichTextRun("red", RichTextStyle(Set(InlineMark.Bold), Some("Georgia"), Some(13.5f), Some("#ff0000")))
           ),
-          ParagraphAlignment.Justify
+          Some(ParagraphAlignment.Justify)
         )
       )
     )

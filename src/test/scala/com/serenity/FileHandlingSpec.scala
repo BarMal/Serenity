@@ -268,7 +268,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
               com.serenity.richtext.RichTextStyle(marks = Set(InlineMark.Bold))
             )
           ),
-          alignment = com.serenity.richtext.ParagraphAlignment.Center
+          alignment = Some(com.serenity.richtext.ParagraphAlignment.Center)
         )
       )
     )
@@ -283,7 +283,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
       val saved       = com.serenity.richtext.OdtDocumentCodec.read(savedFile).unsafeRunSync()
 
       saved.plainText shouldBe "plain bold"
-      saved.paragraphs.headOption.map(_.alignment) shouldBe Some(com.serenity.richtext.ParagraphAlignment.Center)
+      saved.paragraphs.headOption.map(_.alignment) shouldBe Some(Some(com.serenity.richtext.ParagraphAlignment.Center))
       saved.paragraphs.headOption.map(marksForText(_, "bold")) shouldBe Some(Set(InlineMark.Bold))
       savedBuffer.richText.richTextDocument shouldBe Some(document.normalized)
     finally Files.deleteIfExists(savedFile)
@@ -363,7 +363,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
               com.serenity.richtext.RichTextStyle(marks = Set(InlineMark.Bold))
             )
           ),
-          alignment = com.serenity.richtext.ParagraphAlignment.Center
+          alignment = Some(com.serenity.richtext.ParagraphAlignment.Center)
         )
       )
     )
@@ -378,7 +378,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
       val saved       = com.serenity.richtext.DocxDocumentCodec.read(savedFile).unsafeRunSync()
 
       saved.plainText shouldBe "plain bold"
-      saved.paragraphs.headOption.map(_.alignment) shouldBe Some(com.serenity.richtext.ParagraphAlignment.Center)
+      saved.paragraphs.headOption.map(_.alignment) shouldBe Some(Some(com.serenity.richtext.ParagraphAlignment.Center))
       saved.paragraphs.headOption.map(marksForText(_, "bold")) shouldBe Some(Set(InlineMark.Bold))
       savedBuffer.richText.richTextDocument shouldBe Some(document.normalized)
     finally Files.deleteIfExists(savedFile)

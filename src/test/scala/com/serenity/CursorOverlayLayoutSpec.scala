@@ -542,8 +542,10 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  // Five rows -- two fields, the actions, the scope and the status -- of 21 or 27 px and 8 px of padding above and below
+  // them are 121 or 151 px, which take 8 or 10 cells of 16 px.
   it should "size a replace overlay to fit fields, actions, scope, and status" in
-    List(InterfaceDensity.Comfortable, InterfaceDensity.Spacious).foreach { density =>
+    List(InterfaceDensity.Comfortable -> 8, InterfaceDensity.Spacious -> 10).foreach { (density, cells) =>
       val modal = Modal.ReplaceWorkflow(ReplaceWorkflowState(statusMessage = Some("3 matches will be replaced")))
       val base  = baseState()
       val state = base.copy(
@@ -561,8 +563,6 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
       val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
-      layout.belowCursorOverlayRect.map(_.height) shouldBe Some(
-        ModalSurfaceComposition.frameHeight(modal, targetRows = 2, width = 72)
-      )
+      layout.belowCursorOverlayRect.map(_.height) shouldBe Some(cells)
     }
 end CursorOverlayLayoutSpec

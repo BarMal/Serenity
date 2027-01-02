@@ -1,8 +1,7 @@
 package com.serenity.ui.layout
 
-import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextParagraph}
+import com.serenity.richtext.ParagraphAlignment
 import com.serenity.state.models.TextVisualLine
-import com.serenity.ui.theme.HeadingSettings
 
 /** Shifts a logical line's rows by its paragraph's alignment, within the room each row has left of the offset it
   * already carries (the indent a drop cap reserves).
@@ -17,20 +16,11 @@ private[layout] object ParagraphAlignmentLayout:
   ): Vector[TextVisualLine] =
     val alignment = richText.document
       .flatMap(_.paragraphAt(lineIndex))
-      .map(paragraph => paragraphAlignment(paragraph, richText.headings))
+      .map(richText.headings.alignmentOf)
       .getOrElse(ParagraphAlignment.Left)
 
     if alignment == ParagraphAlignment.Left then lines
     else lines.map(line => applyAlignment(line, alignment, panelWidthPx))
-
-  /** A paragraph's own alignment wins; left is what an unaligned paragraph holds, so only then does its heading style
-    * apply.
-    */
-  private def paragraphAlignment(paragraph: RichTextParagraph, headings: HeadingSettings): ParagraphAlignment =
-    paragraph.role match
-      case ParagraphRole.Heading(level) if paragraph.alignment == ParagraphAlignment.Left =>
-        headings.alignment(level).getOrElse(ParagraphAlignment.Left)
-      case _ => paragraph.alignment
 
   private def applyAlignment(
     line: TextVisualLine,

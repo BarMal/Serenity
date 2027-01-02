@@ -114,7 +114,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         expectedBackgrounds = Set(theme.panel.background, theme.selection.background),
         expectedFocusStyle = true,
         expectedSurfaceCount = 1,
-        expectedBorderColor = Some(theme.focus)
+        expectedBorderColor = Some(theme.border)
       )
 
       val settingsDriver =
@@ -139,7 +139,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         expectedForegrounds = Set(theme.panel.foreground),
         expectedBackgrounds = Set(theme.panel.background),
         expectedSurfaceCount = 1,
-        expectedBorderColor = Some(theme.focus)
+        expectedBorderColor = Some(theme.border)
       )
 
       val proseDriver = acquire(UiScenarioDriver.create(s"semantic-$themeName-prose", environment)).unsafeRunSync()

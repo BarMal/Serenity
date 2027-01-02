@@ -1,5 +1,7 @@
 package com.serenity.ui.renderer
 
+import cats.Monoid
+import cats.syntax.all.*
 import com.serenity.state.models.*
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.*
@@ -62,12 +64,12 @@ object RendererFramePlanner:
   ): Option[EditorPaneRenderPlan] =
     surface.hideCursor()
 
-    val editorRenderPlan = state.startPageSurface.flatMap {
-      _.content match
-        case SurfaceContent.StartPage(page) => Some(page)
+    val editorRenderPlan = state.startPageSurface.flatMap { startPage =>
+      startPage.content match
+        case SurfaceContent.StartPage(page) => Some(page -> startPage.id)
         case _                              => None
     } match
-      case Some(page) =>
+      case Some((page, startPageId)) =>
         surface.clearViewport(state.persisted.theme.background)
         forgetPreservedContent(surface, output, caches)
         FrameCounting.planned(caches.frameCounters, None, viewportSize, cellMetrics)
@@ -80,7 +82,9 @@ object RendererFramePlanner:
           uiFont,
           cellMetrics,
           uiMetrics,
-          Option.when(surface.text.measuresText)(caches.measurer).flatten
+          Option.when(surface.text.measuresText)(caches.measurer).flatten,
+          // Its keys go to whatever holds the keyboard, so the page names them only while that is the page itself.
+          showHints = state.persisted.focus == Focus.Surface(startPageId)
         )
         val floatContext =
           RenderContext(
@@ -153,7 +157,7 @@ object RendererFramePlanner:
         val scrollbars    = RendererScrollbars.visualsFor(state, context, editorRenderPlan, panels)
         // The caret passes between the document and a field inside one panel, which reports only that panel's damage.
         val caretMoved  = fieldHadCaret != caches.frameState.fieldCaret.isDefined
-        val frameDamage = if caretMoved then Damage.Everything else damage
+        val frameDamage = if caretMoved then damage |+| documentCarets(state) else damage
         val framePlan =
           planFrame(state, context, editorRenderPlan, viewportSize, output, frameDamage, panels, scrollbars)
         // Recorded *after* `planFrame` (and thus `dirtyRowsFor`) has read this surface's snapshots for this frame, so
@@ -176,6 +180,10 @@ object RendererFramePlanner:
     caches.framePhases.flush(surface.flush())
     FrameCounting.flushed(caches.frameCounters, surface)
     editorRenderPlan
+
+  private def documentCarets(state: AppState): Damage =
+    val shown = state.persisted.layout.editorPanes.values.flatMap(_.bufferId).toList.distinct
+    Monoid[Damage].combineAll(shown.flatMap(state.persisted.buffers.get).flatMap(Damage.caretsIn))
 
   /** Paint one frame's editor content as an explicit, z-ordered stack of layers rather than a hard-coded sequence of
     * calls -- the compositing seam #1100 introduces. Every layer paints directly into the shared `context.surface`

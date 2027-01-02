@@ -229,6 +229,12 @@ class SummarizeJvmDiagTest(unittest.TestCase):
             output = _summarize(Path(directory))
         self.assertNotIn("Linux memory", output)
 
+    def test_reports_what_the_page_cache_warm_up_read(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "warm-page-cache.log").write_text("warm-page-cache: read 450.4 MB from 57 files in 9.2 s\n")
+            output = _summarize(Path(directory))
+        self.assertIn("warm-page-cache: read 450.4 MB from 57 files in 9.2 s", output)
+
     def test_missing_logs_are_reported_not_fatal(self) -> None:
         with tempfile.TemporaryDirectory() as empty:
             output = _summarize(Path(empty))

@@ -71,7 +71,7 @@ object ContextMenuSurfaceComposition:
     plan(rows.bounds, boxesFor(menu, rows)).copy(frame = rows.frame)
 
   private def rowsFor(menu: ContextMenu, frameRect: LayoutRect, state: AppState): PlacedRows =
-    MenuRowHeight.of(state) match
+    UiRowHeight.of(state) match
       case Some(row) => measured(menu, frameRect, row, row.topPx(menu, state))
       case None =>
         val (gapRows, targetRows) = gridRows(menu, state)
@@ -79,7 +79,7 @@ object ContextMenuSurfaceComposition:
 
   /** The cells a frame needs for every row [[forState]] would like to give `menu`. */
   def frameHeightFor(menu: ContextMenu, state: AppState): Int =
-    MenuRowHeight.of(state) match
+    UiRowHeight.of(state) match
       case Some(row) =>
         row.cellsFor(row.topPx(menu, state) + row.frameHeightPx(chrome = 0, menu.items.size))
       case None =>
@@ -95,7 +95,7 @@ object ContextMenuSurfaceComposition:
   /** Rows one under another in a frame that is as tall as they and its padding are, `topPx` down the cells of
     * `frameRect`.
     */
-  private def measured(menu: ContextMenu, frameRect: LayoutRect, row: MenuRowHeight, topPx: Int): PlacedRows =
+  private def measured(menu: ContextMenu, frameRect: LayoutRect, row: UiRowHeight, topPx: Int): PlacedRows =
     val roomPx = frameRect.height * row.gridPx - topPx
     val window = MenuWindow.of(
       menu,

@@ -66,7 +66,7 @@ object MarkdownSourceStyling:
       headings.colourFor(level, markdown = true).resolve(theme)
     else painted
 
-  private def headingLevel(line: String): Option[Int] =
+  private[ui] def headingLevel(line: String): Option[Int] =
     val hashes = line.takeWhile(_ == '#').length
     Option.when(hashes >= 1 && hashes <= 6 && line.length > hashes && line.charAt(hashes).isWhitespace)(hashes)
 

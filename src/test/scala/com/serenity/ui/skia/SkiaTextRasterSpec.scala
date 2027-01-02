@@ -1,5 +1,10 @@
 package com.serenity.ui.skia
 
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import scala.jdk.CollectionConverters.*
+
+import org.jetbrains.skia.{Font, TextLine}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -56,4 +61,22 @@ class SkiaTextRasterSpec extends AnyFlatSpec with Matchers:
 
   it should "make no image for no text" in {
     SkiaTextRaster.render("", style, None) shouldBe None
+  }
+
+  it should "close every line it shapes, the ones only measured and the one drawn" in {
+    val made = ConcurrentLinkedQueue[(TextLine, Font)]()
+    val cut = SkiaTextRaster.renderLines(
+      "A title far too long to fit the room",
+      style,
+      Some(100),
+      (text, font) =>
+        val line = TextLine.Companion.make(text, font)
+        made.add((line, font))
+        line
+    )
+
+    cut.map(_.truncated) shouldBe Some(true)
+    made.size should be > 2
+    made.asScala.filterNot((line, _) => line.isClosed) shouldBe empty
+    made.asScala.filterNot((_, font) => font.isClosed) shouldBe empty
   }

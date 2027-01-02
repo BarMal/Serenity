@@ -3,7 +3,7 @@ package com.serenity.state.reducers
 import com.serenity.config.ThemeFollowConfig
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{ListedTheme, Theme}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -57,7 +57,8 @@ class ThemeStateReducerSpec extends AnyFlatSpec with Matchers:
     }
 
   "PopupSurfaceReducer.openThemePicker" should "open a focused theme list highlighting the current theme" in {
-    val result = PopupSurfaceReducer.openThemePicker(List("light", "dark"), withTheme(Theme.dark))
+    val result =
+      PopupSurfaceReducer.openThemePicker(List("light", "dark").map(ListedTheme(_, None)), withTheme(Theme.dark))
 
     result.flatMap(chooser).flatMap(_.selectedChoice).map(_.label) shouldBe Some("dark")
     result.map(r => r.state.persisted.focus) shouldBe result.flatMap(_.state.modalSurface.map(s => Focus.Surface(s.id)))
@@ -66,7 +67,7 @@ class ThemeStateReducerSpec extends AnyFlatSpec with Matchers:
 
   it should "select the first theme when the current one isn't listed" in {
     PopupSurfaceReducer
-      .openThemePicker(List("a", "b"), withTheme(Theme.dark))
+      .openThemePicker(List("a", "b").map(ListedTheme(_, None)), withTheme(Theme.dark))
       .flatMap(chooser)
       .flatMap(_.selectedChoice)
       .map(_.label) shouldBe Some("a")

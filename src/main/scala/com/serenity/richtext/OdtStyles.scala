@@ -8,9 +8,9 @@ import org.w3c.dom.{Document as XmlDocument, Element}
   * paragraphs sharing both properties into one style, and keeps a drop-cap paragraph and a plain one with the same
   * alignment from colliding onto the same style.
   */
-final private[richtext] case class OdtParagraphStyle(alignment: ParagraphAlignment, dropCapLines: Option[Int]):
+final private[richtext] case class OdtParagraphStyle(alignment: Option[ParagraphAlignment], dropCapLines: Option[Int]):
   /** The form [[RawProperty.modelled]] records, so a rewrite can tell whether the model's value has changed. */
-  def canonical: String = s"$alignment|${dropCapLines.getOrElse(0)}"
+  def canonical: String = s"${alignment.fold("")(_.toString)}|${dropCapLines.getOrElse(0)}"
 
 object OdtParagraphStyle:
 
@@ -70,9 +70,10 @@ private[richtext] object OdtStyles:
     parent: Option[String],
     declarations: String
   ): String =
-    s"""<style:style style:name="$name" style:family="paragraph"${parentAttribute(parent)}$declarations><style:paragraph-properties fo:text-align="${alignmentAttribute(
-        style.alignment
-      )}">${dropCapXml(style.dropCapLines)}</style:paragraph-properties></style:style>"""
+    val textAlign = style.alignment.fold("")(alignment => s""" fo:text-align="${alignmentAttribute(alignment)}"""")
+    s"""<style:style style:name="$name" style:family="paragraph"${parentAttribute(parent)}$declarations><style:paragraph-properties$textAlign>${dropCapXml(
+        style.dropCapLines
+      )}</style:paragraph-properties></style:style>"""
 
   private def parentAttribute(parent: Option[String]): String =
     parent.fold("")(name => s""" style:parent-style-name="${escapeAttribute(name)}"""")
@@ -91,7 +92,7 @@ private[richtext] object OdtStyles:
     Option
       .when(attribute(element, StyleNs, "family").contains("paragraph")) {
         val properties   = childElement(element, StyleNs, "paragraph-properties")
-        val alignment    = properties.flatMap(paragraphAlignmentFromProperties).getOrElse(ParagraphAlignment.Left)
+        val alignment    = properties.flatMap(paragraphAlignmentFromProperties)
         val dropCapLines = properties.flatMap(dropCapLinesFromProperties)
         attribute(element, StyleNs, "name").map(_ -> OdtParagraphStyle(alignment, dropCapLines))
       }

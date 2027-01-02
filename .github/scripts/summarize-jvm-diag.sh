@@ -185,6 +185,12 @@ fi
 
 echo
 
+# warm-page-cache.sh's one line, when the job warmed the page cache in the background.
+if [ -s "$dir/warm-page-cache.log" ]; then
+  cat "$dir/warm-page-cache.log"
+  echo
+fi
+
 mem_log="$dir/os-mem.log"
 if [ -s "$mem_log" ]; then
   # Records are: epoch, page bytes, free pages, compressor pages, swapouts, swap used MB, free memory % (see

@@ -3,8 +3,8 @@ package com.serenity.ui.layout
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{IndentationSettings, MeasuredRow}
-import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.FontSlot
+import com.serenity.text.{PrimitiveArrays, TextEditing}
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling, TextStyle}
@@ -387,8 +387,10 @@ private[layout] object TextCaretMeasurement:
     val remainingLength = line.length - from
     val width           = panelWidthPx.toFloat + givenBackPx
 
+    // Half a character is not shaped in the fonts the whole one is, so a candidate ends between characters.
     @annotation.tailrec
-    def loop(limit: Int): SegmentFit =
+    def loop(candidate: Int): SegmentFit =
+      val limit = TextEditing.nextGraphemeBoundary(line, from + candidate - 1) - from
       val stops = ExactCaretXs.layoutStops(line.substring(from, from + limit), absoluteStartColumn, resolver, measuring)
       // A row fits when its own trailing edge does, which no kerning with the next row's first character moves.
       val edges      = normalizeCollapsedCarets(stops.edges, resolver, absoluteStartColumn)
