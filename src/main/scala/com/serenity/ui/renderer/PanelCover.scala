@@ -46,17 +46,19 @@ final private[renderer] class PanelCover(
     val named = plain.withPanelsOver(damage)(bands(plain))
     def under(bands: List[PixelRect]) = (id: SurfaceId) =>
       painted.get(id).exists(panel => bands.exists(_.intersects(panel)))
-    if steady.isEmpty || !steady.exists(under(bands(plain)(named))) then plain -> named
-    else
-      val disturbed =
-        (bands(this)(withPanelsOver(damage)(bands(this))) ++ changedOverlays).map(PanelCover.withInkBeyond)
-      val onRows = (id: SurfaceId) =>
-        painted.get(id).exists(panel => panes.values.exists(PanelCover.standsOnRows(panel, _)))
-      val still = steady.filter(id => !under(disturbed)(id) && onRows(id))
-      if still.isEmpty then plain -> named
+    val onRows =
+      steady.filter(id => painted.get(id).exists(panel => panes.values.exists(PanelCover.standsOnRows(panel, _))))
+    // A panel that is not steady has rows drawn again under it, and those can run under another beside it.
+    @tailrec
+    def keepingEdgesOf(ids: Set[SurfaceId]): (PanelCover, Damage) =
+      if ids.isEmpty then plain -> named
       else
-        val cover = withSteady(still)
-        cover -> cover.withPanelsOver(damage)(bands(cover))
+        val cover     = withSteady(ids)
+        val covered   = cover.withPanelsOver(damage)(bands(cover))
+        val disturbed = (bands(cover)(covered) ++ changedOverlays).map(PanelCover.withInkBeyond)
+        val still     = ids.filterNot(under(disturbed))
+        if still == ids then cover -> covered else keepingEdgesOf(still)
+    if onRows.exists(under(bands(plain)(named))) then keepingEdgesOf(onRows) else plain -> named
 
   private def withSteady(ids: Set[SurfaceId]): PanelCover =
     PanelCover(before, painted, hidesBetweenEdges, bleed, ids)

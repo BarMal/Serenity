@@ -376,8 +376,6 @@ object RendererFramePlanner:
         }
         context.caches.frameState.rememberRowGhosts(persistenceKey, panes.view.mapValues(_.rowOverlays).toMap)
         val dirtyRowsByPane = redraws.map((paneId, redraw) => paneId -> redraw.dirtyRows)
-        println(
-        )
         val chrome = RendererChromePlan.plan(
           state,
           context,
