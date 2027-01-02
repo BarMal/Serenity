@@ -11,7 +11,7 @@ object PanelMove:
   private val AppearTravelPx  = 14f
   private val LeaveTravelPx   = 7f
   private val ZoomedOut       = 0.985f
-  private val AppearDuration  = 290.millis
+  private val AppearDuration  = 200.millis
   private val LeaveDuration   = 190.millis
   private val AppearFadeShare = 1f / 3f
 

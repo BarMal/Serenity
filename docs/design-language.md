@@ -276,7 +276,7 @@ There are two styles. **Gentle is the default**: a fade and a soft settle into p
 
 | | Gentle | Snappy |
 | --- | --- | --- |
-| Appear | about 290 ms | 180 ms |
+| Appear | about 200 ms | 180 ms |
 | Disappear | about 190 ms | 120 ms |
 | Dock or undock | about 420 ms | 260 ms |
 | Travel | 14 px, with a slight scale-up | 8 px |
