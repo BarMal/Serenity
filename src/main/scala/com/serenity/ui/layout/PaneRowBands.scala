@@ -122,6 +122,9 @@ object PaneRowBands:
   object ReadAhead:
     val None: ReadAhead = ReadAhead(0, 0)
 
+  /** A line whose text the caller has already read from the rope, so its rows are placed from that text. */
+  final case class HeldLine(line: Int, text: String)
+
   def forBuffer(
     buffer: Buffer,
     wrapWidthPx: Int,
@@ -131,7 +134,8 @@ object PaneRowBands:
     wordWrapEnabled: Boolean,
     richText: RichTextContext,
     wrapCache: WrappedLineCache,
-    readAhead: ReadAhead = ReadAhead.None
+    readAhead: ReadAhead = ReadAhead.None,
+    heldLine: Option[HeldLine] = None
   ): PaneRowBands =
     val memos             = wrapCache.layoutMemos
     val cellMetrics       = cellMetricsOverride.getOrElse(TextLayoutSnapshot.cellMetricsOf(font, memos))
@@ -145,9 +149,10 @@ object PaneRowBands:
         .map(_._2)
         .toVector
     def rowsOf(line: Int): Vector[TextVisualLine] =
-      val text =
+      val text = heldLine.filter(_.line == line).map(_.text).getOrElse {
         if readAhead.covers(line) then held.lift(line - readAhead.first).getOrElse("")
         else content.getLine(line).getOrElse("")
+      }
       if wordWrapEnabled then
         LineLayout.placedWrappedLine(
           line,

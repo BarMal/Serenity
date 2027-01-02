@@ -164,7 +164,8 @@ object CursorViewport:
         wordWrapEnabled,
         richText,
         wrapCache,
-        readAhead = readAhead
+        readAhead = readAhead,
+        heldLine = Some(PaneRowBands.HeldLine(cursor.line, lineText))
       )
     val paneHeightPx = paneHeightPxFor(viewport, fontConfig, isTui, wrapCache.layoutMemos)
     val caret        = PaneRowBands.Row(cursor.line, cursorVisualLine)
