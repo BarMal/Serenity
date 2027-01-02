@@ -222,13 +222,36 @@ private[command] object CommandRunnerSettingsTextDisplayItems:
   private[command] def paletteInlineCompletionOptionItem(
     optionSelections: Map[String, Int]
   ): CommandSurfaceItem.OptionItem =
-    CommandRunnerSettingsOptionItemHelpers.enabledOptionItem(
-      id = "palette-inline-completion",
-      label = "Palette Inline Completion",
-      selectedIndex = optionSelections.getOrElse("palette-inline-completion", 0),
-      enabledIntent =
-        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(true))),
-      disabledIntent =
-        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))),
-      hint = "Offer to finish the query as the highlighted result, Tab taking it"
+    CommandRunnerSettingsOptionItemHelpers
+      .enabledOptionItem(
+        id = "palette-inline-completion",
+        label = "Palette Inline Completion",
+        selectedIndex = optionSelections.getOrElse("palette-inline-completion", 0),
+        enabledIntent = CommandIntent.Settings(
+          SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(true))
+        ),
+        disabledIntent = CommandIntent.Settings(
+          SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteInlineCompletion(false))
+        ),
+        hint = "Offer to finish the query as the highlighted result, Tab taking it"
+      )
+      .copy(disabledReason =
+        Option.when(optionSelections.get("palette-style").contains(PaletteStyle.values.indexOf(PaletteStyle.Bar)))(
+          "Always on with the bar style"
+        )
+      )
+
+  private[command] def paletteStyleOptionItem(optionSelections: Map[String, Int]): CommandSurfaceItem.OptionItem =
+    def option(label: String, style: PaletteStyle) =
+      CommandOption(
+        label,
+        CommandIntent.Settings(SettingsIntent.InterfaceChrome(InterfaceChromeIntent.SetPaletteStyle(style)))
+      )
+    CommandSurfaceItem.OptionItem(
+      id = "palette-style",
+      label = "Palette Style",
+      options = List(option("List", PaletteStyle.List), option("Bar", PaletteStyle.Bar)),
+      selectedIndex = optionSelections.getOrElse("palette-style", 0),
+      category = CommandCategory.Settings,
+      hint = Some("Show results in a list, or only the search row")
     )

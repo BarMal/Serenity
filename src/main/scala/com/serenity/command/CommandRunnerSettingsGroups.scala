@@ -189,6 +189,7 @@ object CommandRunnerSettingsGroups:
         Some(CommandRunnerSettingsTextDisplayItems.paletteUnderlineMatchesOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteSectionHeadingsOptionItem(optionSelections)),
         Some(CommandRunnerSettingsTextDisplayItems.paletteInlineCompletionOptionItem(optionSelections)),
+        Some(CommandRunnerSettingsTextDisplayItems.paletteStyleOptionItem(optionSelections)),
         input("palette-recent-count").headOption,
         Some(summonGroup)
       ).flatten

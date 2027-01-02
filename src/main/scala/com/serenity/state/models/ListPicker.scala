@@ -87,7 +87,9 @@ final case class ListPicker(
     // Whether the source kept only its top matches, so the count is the least the query matched.
     countIsLowerBound: Boolean = false,
     // Whether the query offers to finish as the highlighted choice's label (`ui.palette.inline_completion`).
-    inlineCompletion: Boolean = false
+    inlineCompletion: Boolean = false,
+    // Whether it shows as its query row alone, what Enter would run following the caret (`ui.palette.style = bar`).
+    bar: Boolean = false
 ):
   def selectedChoice: Option[ListChoice] = items.toOption.flatMap(_.selectedItem)
 
@@ -102,7 +104,7 @@ final case class ListPicker(
   def completion: Option[String] =
     for
       field  <- query.filter(field => inlineCompletion && field.selection.isEmpty && field.caret == field.text.length)
-      choice <- selectedChoice.filter(_.completable)
+      choice <- selectedChoice.filter(choice => choice.completable && choice.disabledReason.isEmpty)
       if field.text.nonEmpty && choice.label.length > field.text.length &&
         choice.label.regionMatches(true, 0, field.text, 0, field.text.length)
     yield choice.label

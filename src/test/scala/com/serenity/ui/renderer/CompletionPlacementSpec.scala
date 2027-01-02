@@ -24,7 +24,7 @@ class CompletionPlacementSpec extends AnyFlatSpec with Matchers:
       LogicalPixelRect(0, 1, width, 1),
       text = Some("tog"),
       cursorOffset = Some(3),
-      completion = Some("gle Line Numbers")
+      ghost = Some(QueryGhost.Rest("gle Line Numbers"))
     )
 
   private def drawn(box: SurfacePaintBox, measuresText: Boolean): MockRenderSurface =
@@ -60,7 +60,7 @@ class CompletionPlacementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "show one ellipsis, not two, when it cuts a label that ends in its own" in {
-    val ownDots = ghostBox(10).copy(completion = Some(" DOCX..."))
+    val ownDots = ghostBox(10).copy(ghost = Some(QueryGhost.Rest(" DOCX...")))
     val shown   = drawn(ownDots, measuresText = false).putStringCalls.map(_.s).filter(_.contains("DOCX"))
 
     shown shouldBe List(" DOCX" + ListRowLayout.Ellipsis)

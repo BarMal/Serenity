@@ -18,7 +18,9 @@ object CommandSurfaceItem:
       options: List[CommandOption],
       selectedIndex: Int,
       category: CommandCategory,
-      hint: Option[String] = None
+      hint: Option[String] = None,
+      // Why the row cannot be changed; it shows greyed with this reason, and choosing or cycling it does nothing.
+      disabledReason: Option[String] = None
   ) extends CommandSurfaceItem:
     override lazy val searchText: String =
       s"$label ${options.map(option => s"${option.label} ${option.hint.getOrElse("")}").mkString(" ")}"
@@ -30,10 +32,10 @@ object CommandSurfaceItem:
       options.lift(selectedIndex).flatMap(_.hint).orElse(hint)
 
     def selectedIntent: Option[CommandIntent] =
-      options.lift(selectedIndex).map(_.intent)
+      options.lift(selectedIndex).filter(_ => disabledReason.isEmpty).map(_.intent)
 
     def moveSelection(delta: Int): OptionItem =
-      if options.isEmpty then this
+      if options.isEmpty || disabledReason.isDefined then this
       else
         val rawIndex     = (selectedIndex + delta) % options.length
         val wrappedIndex = if rawIndex < 0 then options.length + rawIndex else rawIndex

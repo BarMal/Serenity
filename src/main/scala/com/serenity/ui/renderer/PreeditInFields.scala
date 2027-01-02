@@ -17,7 +17,7 @@ private[renderer] object PreeditInFields:
     preedit: FieldPreedit,
     hiddenFilter: Boolean = false
   ): ResolvedSurfaceComposition =
-    val boxes = composition.paintBoxes.map(_.copy(completion = None))
+    val boxes = composition.paintBoxes.map(_.copy(ghost = None))
     boxes.lastIndexWhere(_.cursorOffset.isDefined) match
       case -1 if hiddenFilter && boxes.nonEmpty =>
         composition.copy(paintBoxes = boxes.updated(0, afterFilterLabel(boxes(0), preedit)))

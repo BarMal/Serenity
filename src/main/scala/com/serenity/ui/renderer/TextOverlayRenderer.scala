@@ -333,7 +333,7 @@ object TextOverlayRenderer:
       selected = box.selected,
       cursorColumn = box.cursorOffset.map(offset => (offset - leftOut).max(0)),
       preedit = box.preedit.map(_.shifted(-leftOut)),
-      ghost = box.completion,
+      ghost = box.ghost,
       segments =
         if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
       layout =

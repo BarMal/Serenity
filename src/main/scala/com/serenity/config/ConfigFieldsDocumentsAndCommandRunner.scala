@@ -223,6 +223,9 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.surfaceConfig.paletteInlineCompletion,
       (config, value) => config.withPaletteInlineCompletion(value)
     ),
+    field("ui.palette.style", "palette.style", "palette_style")(
+      enumerated(PaletteStyle.values, PaletteStyle.fromConfigKey, _.configKey)
+    )(_.surfaceConfig.paletteStyle, (config, value) => config.withPaletteStyle(value)),
     field(
       "ui.palette.recent_count",
       "palette.recent_count",

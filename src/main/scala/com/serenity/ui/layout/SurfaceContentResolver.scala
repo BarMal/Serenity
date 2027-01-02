@@ -104,8 +104,8 @@ final case class OverlayRow(
     // In a surface framed by the pixel, what is on the right of a split row ends at its edge, to the pixel.
     endsByPixel: Boolean = false,
     preedit: Option[ShownPreedit] = None,
-    // An inline completion's untyped rest, drawn muted right after a plain row's text.
-    ghost: Option[String] = None
+    // What a query field shows after its caret, drawn right after a plain row's text.
+    ghost: Option[QueryGhost] = None
 )
 
 object OverlayRow:
