@@ -110,7 +110,7 @@ class SettingsSurfaceSpec extends AnyFlatSpec with Matchers:
     resolved.title shouldBe Some("Settings")
     resolved.header.map(_.plainText) shouldBe Some("Settings > Look > Advanced")
     resolved.rows.exists(_.cursorColumn.nonEmpty) shouldBe true
-    resolved.footer.map(_.plainText).getOrElse(fail("Expected settings footer")) should include("Esc back")
+    resolved.footer.map(_.plainText).getOrElse(fail("Expected settings footer")) should include("Esc cancel")
   }
 
   it should "describe the selected group, option, and input action in its footer" in {
