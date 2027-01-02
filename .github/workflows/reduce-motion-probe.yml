@@ -1,0 +1,56 @@
+name: Reduce-motion probe
+
+on:
+  push:
+    branches: [claude/reduce-motion-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - shell: pwsh
+        run: |
+          Add-Type -Namespace Probe -Name User32 -MemberDefinition @'
+          [DllImport("user32.dll", SetLastError = true)]
+          public static extern bool SystemParametersInfoW(uint action, uint param, ref int value, uint winIni);
+          [DllImport("user32.dll", SetLastError = true, EntryPoint = "SystemParametersInfoW")]
+          public static extern bool SetSystemParametersInfoW(uint action, uint param, System.IntPtr value, uint winIni);
+          '@
+          function Show($when) {
+            $value = -1
+            $ok = [Probe.User32]::SystemParametersInfoW(0x1042, 0, [ref]$value, 0)
+            Write-Host "== $when : SPI_GETCLIENTAREAANIMATION ok=$ok value=$value"
+            reg query "HKCU\Control Panel\Desktop" /v UserPreferencesMask
+            Write-Host "exit $LASTEXITCODE"
+          }
+          Show "as found"
+          Write-Host "off: $([Probe.User32]::SetSystemParametersInfoW(0x1043, 0, [System.IntPtr]::Zero, 3))"
+          Show "animations off"
+          Write-Host "on: $([Probe.User32]::SetSystemParametersInfoW(0x1043, 0, [System.IntPtr]::new(1), 3))"
+          Show "animations on"
+          exit 0
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          set +e
+          sw_vers
+          show() {
+            echo "== $1"
+            echo "defaults: $(defaults read com.apple.universalaccess reduceMotion 2>&1) exit $?"
+            osascript -l JavaScript -e 'ObjC.import("AppKit"); "NSWorkspace: " + $.NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion'
+          }
+          show "as found"
+          defaults write com.apple.universalaccess reduceMotion -bool true; echo "write exit $?"
+          show "on"
+          sudo defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceMotion -bool true; echo "sudo write exit $?"
+          show "on with sudo"
+          defaults write com.apple.universalaccess reduceMotion -bool false; echo "write exit $?"
+          show "off"
+          exit 0
