@@ -53,6 +53,14 @@ class JobLayoutTests(unittest.TestCase):
         self.assertLess(assemble, train)
         self.assertIn("xvfb-run", steps[train])
 
+    def test_the_aot_cache_job_skips_draft_pull_requests_and_runs_everywhere_else(self) -> None:
+        # A draft push is paid for many times over while a worker iterates; the AOT trains still run on a ready pull
+        # request, on the merge train that tests it and on master, so a broken cache is caught before it merges.
+        self.assertIn(
+            "\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n",
+            _job("aot-cache"),
+        )
+
     def test_every_job_has_a_time_limit_so_a_hang_cannot_hold_a_runner_for_six_hours(self) -> None:
         for name in _jobs():
             with self.subTest(job=name):
