@@ -82,7 +82,7 @@ private[spellcheck] object ParagraphSpellCheck:
     )
 
   /** The lines read so far: `line` is the next one to read and `region` the region it opens in. */
-  final private case class Reading(
+  final private[spellcheck] case class Reading(
       line: Int,
       region: ProseRegion,
       changes: Vector[ProseRegionChange],
@@ -103,17 +103,32 @@ private[spellcheck] object ParagraphSpellCheck:
       reading.line > lastEdited && reading.region == regionOpeningAt(oldChanges, reading.line - lineShift)
     if resumes || !lines.hasNext then reading
     else
-      val text          = lines.next()
-      val (next, words) = ProseTokenizer.step(reading.region, text, reading.line)
-      val found         = SpellChecker.lineDiagnostics(ProseLine(reading.line, text, words), dictionary, accepted)
-      val read = Reading(
-        reading.line + 1,
-        next,
-        if next == reading.region then reading.changes
-        else reading.changes :+ ProseRegionChange(reading.line, next),
-        found.reverse ::: reading.words
+      reread(
+        lines,
+        read(reading, lines.next(), dictionary, accepted),
+        lastEdited,
+        oldChanges,
+        lineShift,
+        dictionary,
+        accepted
       )
-      reread(lines, read, lastEdited, oldChanges, lineShift, dictionary, accepted)
+
+  /** `reading` with line `text` read. */
+  private[spellcheck] def read(
+    reading: Reading,
+    text: String,
+    dictionary: DictionaryContext,
+    accepted: String => Boolean
+  ): Reading =
+    val (next, words) = ProseTokenizer.step(reading.region, text, reading.line)
+    val found         = SpellChecker.lineDiagnostics(ProseLine(reading.line, text, words), dictionary, accepted)
+    Reading(
+      reading.line + 1,
+      next,
+      if next == reading.region then reading.changes
+      else reading.changes :+ ProseRegionChange(reading.line, next),
+      found.reverse ::: reading.words
+    )
 
   /** The region `line` opens in: the one the last change before it left behind. */
   private def regionOpeningAt(changes: Vector[ProseRegionChange], line: Int): ProseRegion =

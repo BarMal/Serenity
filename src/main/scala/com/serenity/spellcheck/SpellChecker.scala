@@ -166,7 +166,7 @@ object SpellChecker:
     * has changed since. The same words are flagged as in [[analyzeText]] over the whole text, but a one-character edit
     * reads the line it is on instead of the document.
     */
-  private def analyzedEntry(
+  private[spellcheck] def analyzedEntry(
     buffer: Buffer,
     config: SpellCheckConfig,
     fingerprint: SpellCheckFingerprint,
@@ -456,11 +456,11 @@ object SpellChecker:
   def bufferDiagnosticsUri(bufferId: BufferId): DocumentUri =
     DocumentUri(s"buffer:${bufferId.value}")
 
-  private def shouldCheck(buffer: Buffer, config: AppConfig): Boolean =
+  private[spellcheck] def shouldCheck(buffer: Buffer, config: AppConfig): Boolean =
     config.languageToolsConfig.spellCheck.enabled && buffer.usesTextFont &&
       config.largeFiles.allowsSpellCheck(buffer.document)
 
-  private def dictionaryLoadDiagnostics(failures: List[String]): List[Diagnostic] =
+  private[spellcheck] def dictionaryLoadDiagnostics(failures: List[String]): List[Diagnostic] =
     failures.map { message =>
       Diagnostic(
         range = LspRange(LspPosition(0, 0), LspPosition(0, 0)),
