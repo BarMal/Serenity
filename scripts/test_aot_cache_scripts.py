@@ -64,6 +64,15 @@ elif [[ "$options" =~ -XX:AOTMode=create ]]; then
     for ((key = 0; key < ${FAKE_TABLE_ENTRIES:-3}; key++)); do
       echo "[1.0s][info][aot,map       ] 0x00000007ff960030: @@ Object (0xfff2c006) jdk.internal.util.WeakReferenceKey" >> "$map"
     done
+    # Lines as a real assembly map has them: each archived lambda class's name is a string, which can appear more than
+    # once, beside strings that merely mention lambdas.
+    echo '[1.0s][info][aot,map] 0x00000007ff6d0130: @@ Object (0xffeda026) java.lang.String "$$Lambda"' >> "$map"
+    for ((lambda = 0; lambda < ${FAKE_LAMBDA_CLASSES:-0}; lambda++)); do
+      for copy in 1 2; do
+        printf '[1.0s][info][aot,map] 0x00000007ffafa9c8: @@ Object (0xfff5f539) java.lang.String "com.serenity.ui.Sample$$$Lambda/0x%x"\n' \
+          $((0x800000000 + lambda)) >> "$map"
+      done
+    done
   fi
   [[ "$options" =~ -XX:AOTCache=([^[:space:]]+) ]] || exit 6
   [[ "${FAKE_WRITES_NO_CACHE:-}" == 1 ]] || echo "aot cache" > "${BASH_REMATCH[1]}"
@@ -532,6 +541,42 @@ class CheckAotTrainsTest(unittest.TestCase):
             self.assertIn("5 MethodTypes", result.stdout)
             self.assertIn("32768 slots", result.stdout)
             self.assertIn("24576", result.stdout)
+
+    def test_reports_the_room_left_before_the_table_doubles(self) -> None:
+        # Assembly interns one throwaway MethodType per lambda it links, naming the lambda's own class, and cannot purge
+        # it, so the table doubles once archived MethodTypes plus archived lambda classes reach three quarters of it.
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_TABLE_ENTRIES="5", FAKE_LAMBDA_CLASSES="4")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("4 lambda classes", result.stdout)
+            self.assertIn("Room left: 24567", result.stdout)
+
+    def test_the_model_matches_the_trainings_it_was_measured_on(self) -> None:
+        # Archived MethodTypes and lambda classes from real assembly maps (#3321): master, master with 250 lambdas of
+        # distinct signatures linked ahead of it, and with 1000 of one signature. All three assembled; 375 distinct or
+        # 1500 alike did not, past zero room. The check wants 200, about 100 lambdas, so the second one fails it.
+        recorded = [("15481", "7711", 0, "Room left: 1384"), ("16419", "8118", 1, "Room left: 39"), ("15479", "8710", 0, "Room left: 387")]
+        for entries, lambdas, status, room in recorded:
+            with self.subTest(entries=entries, lambdas=lambdas), tempfile.TemporaryDirectory() as directory:
+                result = _check_trains(directory, FAKE_TABLE_ENTRIES=entries, FAKE_LAMBDA_CLASSES=lambdas)
+                self.assertEqual(result.returncode != 0, bool(status), result.stdout + result.stderr)
+                self.assertIn(room, result.stdout)
+
+    def test_fails_with_less_than_200_of_room_and_names_the_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_TABLE_ENTRIES="16419", FAKE_LAMBDA_CLASSES="7958")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Room left: 199", result.stdout)
+            self.assertIn("fewer than 200", result.stderr)
+            self.assertIn("about 100 more start-up lambdas", result.stderr)
+            self.assertIn("65536 slots", result.stderr)
+            self.assertIn("#3321", result.stderr)
+
+    def test_passes_with_200_of_room(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_TABLE_ENTRIES="16419", FAKE_LAMBDA_CLASSES="7957")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("Room left: 200", result.stdout)
 
     def test_fails_when_the_cache_cannot_be_assembled(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

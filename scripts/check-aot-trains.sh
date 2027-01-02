@@ -8,13 +8,16 @@
 #
 # What usually breaks is the JDK's MethodType intern table. Assembly archives it, and the archive refuses any object of
 # 256 KB or more, which its node array becomes on doubling from 32768 to 65536 slots. It doubles once assembly holds
-# three quarters of its slots at once, counting MethodTypes it made only in passing, which it never clears. Every
-# lambda training reaches adds a few, so the report gives the entries archived against that point to show the margin;
-# the count archived is a floor under the peak that decides it.
+# three quarters of its slots at once, counting MethodTypes it made only in passing, which it never clears. Of those,
+# linking a lambda makes one naming that lambda's own class (InnerClassLambdaMetafactory.buildCallSite's constructor
+# handle), so the peak is the MethodTypes archived plus the lambda classes archived, to within about 40 in the trainings
+# measured (#3321). The check prints the room that leaves and fails below 200, about 100 start-up lambdas.
 set -euo pipefail
 
 jar="${1:?usage: $0 path/to/Serenity.jar [timeout-seconds]}"
 limit="${2:-120}"
+# Room, in MethodTypes, the intern table must still have before it doubles: a start-up lambda costs about two.
+least_room=200
 if [[ ! -f "$jar" ]]; then
   echo "No such jar: $jar" >&2
   exit 1
@@ -55,8 +58,21 @@ if [[ -z "$slots" ]]; then
   echo "The assembly map in $map_log names no MethodType intern table." >&2
   exit 1
 fi
-report="AOT cache trains: ${entries} MethodTypes archived in a ${slots} slots intern table, which doubles past $((slots * 3 / 4)) at once in assembly; 65536 slots cannot be archived."
+lambdas="$({ grep -oE 'java\.lang\.String "[^"]*\$\$Lambda/0x[0-9a-f]+"' "$map_log" || true; } | sort -u | wc -l | tr -d ' ')"
+doubling=$((slots * 3 / 4))
+room=$((doubling - entries - lambdas))
+report="AOT cache trains: ${entries} MethodTypes and ${lambdas} lambda classes archived in a ${slots} slots intern table, which doubles past ${doubling} at once in assembly, counting one passing MethodType per lambda; 65536 slots cannot be archived. Room left: ${room}."
 echo "$report"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   echo "$report" >>"$GITHUB_STEP_SUMMARY"
+fi
+if (( room < least_room )); then
+  cat >&2 <<MESSAGE
+The AOT cache trains, but with fewer than $least_room MethodTypes of room, about 100 more start-up lambdas, before the
+JDK's MethodType intern table doubles to 65536 slots, whose 262160-byte node array the archive cannot hold. The next
+change that adds lambdas to start-up or training would break the packaged builds' start-up cache (#3321). Keep the new
+work out of the recorded training launch (scripts/train-aot-cache.sh, StartupWarmUp), or cut lambdas that start-up
+reaches: each costs about two MethodTypes.
+MESSAGE
+  exit 1
 fi
