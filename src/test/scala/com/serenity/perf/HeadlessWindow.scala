@@ -96,6 +96,15 @@ final private[perf] class HeadlessWindow(
   /** The latest frame as the window shows it, without its carets. */
   def shown: FramePixels = PresentedFrame(published.get().getOrElse(FrameImage(1, 1, opaque = true)))
 
+private[perf] object HeadlessWindow:
+
+  /** The laptop window the presenting frame rows draw into. */
+  def laptop(
+    cellMetrics: CellMetrics = LaptopFrameBenchmarks.cellMetrics,
+    deviceScale: Double = LaptopFrameBenchmarks.DeviceScale
+  ): HeadlessWindow =
+    HeadlessWindow(cellMetrics, LaptopFrameBenchmarks.LogicalWidthPx, LaptopFrameBenchmarks.LogicalHeightPx, deviceScale)
+
 /** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame: an opaque image's
   * alpha bits mean nothing, so they read as opaque, as a Skia frame reads back.
   */

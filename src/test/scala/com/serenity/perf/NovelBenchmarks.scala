@@ -120,11 +120,14 @@ private[perf] object NovelBenchmarks:
     */
   final private class Openings(using IORuntime):
 
+    // One window for every opening: the rows time opening a file, not making the window it shows in.
+    private val window = HeadlessWindow.laptop()
+
     def next()(using owner: StateManagerOwner): Opening =
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
       val fresh = Opening(
         stateManager,
-        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true)
+        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presentsInto = Some(window))
       )
       owner.own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
       fresh

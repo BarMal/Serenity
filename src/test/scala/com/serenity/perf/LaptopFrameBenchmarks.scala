@@ -405,10 +405,12 @@ private[perf] object LaptopFrameBenchmarks:
       deviceScale: Double = DeviceScale,
       // Through the app's own frame path: the raster surface factory, whose flush presents the changed area into the
       // window's image, then the carets filled over it. Off for the pixel specs, which read the planner's plan.
-      presents: Boolean = false
+      presents: Boolean = false,
+      // A window an earlier session presented into, as the app's window outlives the documents opened in it.
+      presentsInto: Option[HeadlessWindow] = None
   ):
     private val window =
-      Option.when(presents)(HeadlessWindow(cellMetrics, LogicalWidthPx, LogicalHeightPx, deviceScale))
+      presentsInto.orElse(Option.when(presents)(HeadlessWindow.laptop(cellMetrics, deviceScale)))
     private val frame  = frameImage(backend, deviceScale)
     private val screen = ScreenIdentity(this)
     private val output = AtomicReference(FrameOutput(screen, new AtomicReference(None)))

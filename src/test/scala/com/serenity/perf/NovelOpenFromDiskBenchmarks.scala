@@ -51,7 +51,7 @@ private[perf] object NovelOpenFromDiskBenchmarks:
     def settle(): Unit = stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
 
   /** A fresh session each time, so every opening is the manuscript's first and looks through every kept document. */
-  private def opening()(using IORuntime, StateManagerOwner): Opening =
+  private def opening(window: HeadlessWindow)(using IORuntime, StateManagerOwner): Opening =
     val sessionRoot = TestTemp.directory("novel-open-from-disk")
     val history     = RevisionHistory.create(sessionRoot.resolve(RevisionHistory.DirectoryName), NoOpLogger[IO])
     val documents   = TestTemp.directory("novel-open-from-disk-docs")
@@ -66,15 +66,17 @@ private[perf] object NovelOpenFromDiskBenchmarks:
     val fresh =
       Opening(
         stateManager,
-        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true),
+        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presentsInto = Some(window)),
         manuscript
       )
     summon[StateManagerOwner].own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
     fresh
 
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
+    // One window for every opening: the row times opening a file, not making the window it shows in.
+    val window = HeadlessWindow.laptop()
     List(
-      BenchmarkRunner.Benchmark.fresh("novel.open.from_disk.first_frame", 2, 8)(opening())(
+      BenchmarkRunner.Benchmark.fresh("novel.open.from_disk.first_frame", 2, 8)(opening(window))(
         verify = fresh =>
           val (state, id, pixels) = fresh.firstFrame()
           assert(
