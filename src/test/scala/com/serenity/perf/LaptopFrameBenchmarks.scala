@@ -26,19 +26,7 @@ import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches,
 import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
-import com.serenity.ui.renderer.{
-  CaretPaint,
-  FontSpec,
-  FrameOutput,
-  FramePlan,
-  RenderContext,
-  RenderSurface,
-  RendererEntryPoints,
-  RendererFloatingPanels,
-  RendererCursorOverlay,
-  RendererFramePlanner,
-  ScreenIdentity
-}
+import com.serenity.ui.renderer.{CaretPaint, FontSpec, FrameOutput, FramePlan, RenderContext, RenderSurface, RendererCursorOverlay, RendererEntryPoints, RendererFloatingPanels, RendererFramePlanner, ScreenIdentity}
 import com.serenity.ui.skia.SkiaRasterSurfaceFactory
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{

@@ -122,7 +122,10 @@ private[perf] object NovelBenchmarks:
 
     def next()(using owner: StateManagerOwner): Opening =
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
-      val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true))
+      val fresh = Opening(
+        stateManager,
+        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true)
+      )
       owner.own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
       fresh
 

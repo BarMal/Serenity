@@ -18,8 +18,8 @@ import com.serenity.ui.skia.SkiaCaretCanvases
 
 /** A window with no window system behind it, for the frame rows to draw through the app's own frame path: it keeps one
   * image and hands it back for every frame, as the window's image pool does at a steady size, and fills the carets as
-  * soon as a base frame has been published, as the window does. It keeps only the latest frame's results, so a row
-  * that draws thousands of frames allocates nothing here per frame beyond what the window itself would.
+  * soon as a base frame has been published, as the window does. It keeps only the latest frame's results, so a row that
+  * draws thousands of frames allocates nothing here per frame beyond what the window itself would.
   */
 final private[perf] class HeadlessWindow(
     val metrics: CellMetrics,
@@ -66,16 +66,16 @@ final private[perf] class HeadlessWindow(
   /** The latest frame as the window shows it, without its carets. */
   def shown: FramePixels = PresentedFrame(published.get().getOrElse(FrameImage(1, 1, opaque = true)))
 
-/** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame: an opaque
-  * image's alpha bits mean nothing, so they read as opaque, as a Skia frame reads back.
+/** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame: an opaque image's
+  * alpha bits mean nothing, so they read as opaque, as a Skia frame reads back.
   */
 final private[perf] case class PresentedFrame(image: FrameImage) extends FramePixels:
-  def widthPx: Int                     = image.widthPx
-  def heightPx: Int                    = image.heightPx
-  def rgbAt(x: Int, y: Int): Int       = Opaque | image.argb(y * image.widthPx + x)
+  def widthPx: Int                          = image.widthPx
+  def heightPx: Int                         = image.heightPx
+  def rgbAt(x: Int, y: Int): Int            = Opaque | image.argb(y * image.widthPx + x)
   def stamp(x: Int, y: Int, rgb: Int): Unit = image.argb(y * image.widthPx + x) = rgb
-  def rgbPixels: Array[Int]            = image.argb.map(Opaque | _)
-  def fill(rgb: Int): Unit             = java.util.Arrays.fill(image.argb, rgb)
+  def rgbPixels: Array[Int]                 = image.argb.map(Opaque | _)
+  def fill(rgb: Int): Unit                  = java.util.Arrays.fill(image.argb, rgb)
 
   private val Opaque = 0xff000000
 

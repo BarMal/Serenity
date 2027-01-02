@@ -85,7 +85,10 @@ private[perf] object FirstCheckTypingBenchmarks:
     if settled then release.complete(()).void.unsafeRunSync()
     armed.set(true).unsafeRunSync()
     val opening =
-      NovelBenchmarks.Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true))
+      NovelBenchmarks.Opening(
+        stateManager,
+        LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true)
+      )
     // Released before the state manager, so no later call shares the machine with this one's check.
     val _              = summon[StateManagerOwner].own(Resource.make(IO.unit)(_ => IO.blocking(opening.settle())))
     val (shown, id, _) = opening.firstFrame()
