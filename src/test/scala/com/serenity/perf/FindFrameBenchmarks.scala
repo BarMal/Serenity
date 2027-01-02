@@ -7,8 +7,8 @@ import com.serenity.state.reducers.ModalStateReducer
 import com.serenity.testkit.StateManagerOwner
 import com.serenity.ui.widget.TextField
 
-/** The frames Find is drawn in over the laptop prose: with nothing to draw, opening and closing, and a letter typed in
-  * it and taken out. `laptop.render.editor_menu.closed_redraw_2x` is the page redrawn with no surface at all.
+/** The frames Find is drawn in over the laptop prose: with nothing to draw, and a letter typed in it and taken out.
+  * [[EditorMenuBenchmarks]] times it opening and closing.
   */
 private[perf] object FindFrameBenchmarks:
 
@@ -43,6 +43,5 @@ private[perf] object FindFrameBenchmarks:
     lazy val open = finding("the")
     List(
       drawing("idle_frame_2x", List(open)),
-      drawing("open_close_2x", List(closed, open)),
       drawing("typed_letter_2x", List(open, typedInto(open, "then")))
     )

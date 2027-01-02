@@ -115,8 +115,10 @@ object FloatingSurfaceLayout:
         // horizontal position, and cursor-anchoring left it pinned near whichever column the caret happened to be in
         // -- often far from center, sometimes hard against an edge. Vertical placement (above/below the cursor,
         // `overlayY` below) is unaffected.
-        case SurfaceContent.CommandPalette(_) | SurfaceContent.ShortcutsHelp(_, _) |
-            SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
+        // Settings opens where the palette is, so it is placed by the palette's own rule, below.
+        case content @ SurfaceContent.CommandPalette(_) if !placedLikePalette(content) =>
+          contentRect.x + math.max(0, (contentRect.width - preferredWidth) / 2)
+        case SurfaceContent.ShortcutsHelp(_, _) | SurfaceContent.ModalWorkflow(Modal.FileWorkflow(_)) =>
           contentRect.x + math.max(0, (contentRect.width - preferredWidth) / 2)
         case _ =>
           math.max(
@@ -130,9 +132,16 @@ object FloatingSurfaceLayout:
       val preferredBelowY = toolbarSelectionEndScreenPosition(surface, buffer, paneId, panes)
         .map(_.y + 1 + gapRows)
         .getOrElse(belowAnchorY)
+      val roomBelow = contentRect.bottom - preferredBelowY
+      val roomAbove = screenPosition.y - gapRows - contentRect.y
+      // The palette and Settings open below when their tallest fits there, or when there is more room below than above,
+      // and fit the side they chose: both decide alike, so they open on the same side and stay there.
+      val paletteBelow = roomBelow >= paletteReferenceHeight(state) || roomBelow >= roomAbove
       val roomOnPreferredSide = surface.presentation match
-        case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => screenPosition.y - gapRows - contentRect.y
-        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => contentRect.bottom - preferredBelowY
+        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) if placedLikePalette(surface.content) =>
+          if paletteBelow then roomBelow else roomAbove
+        case SurfacePresentation.Floating(_, SurfacePlacement.AboveCursor) => roomAbove
+        case SurfacePresentation.Floating(_, SurfacePlacement.BelowCursor) => roomBelow
         case _                                                             => contentRect.height
       val preferredHeight =
         calculateFloatingSurfaceHeight(surface.content, preferredWidth, contentRect.height, state, roomOnPreferredSide)
@@ -151,6 +160,9 @@ object FloatingSurfaceLayout:
           surface.content match
             case SurfaceContent.ContextualToolbar(_) if preferredAboveY >= contentRect.y =>
               preferredAboveY
+            case content if placedLikePalette(content) =>
+              if paletteBelow then preferredBelowY
+              else math.max(contentRect.y, screenPosition.y - finalHeight - gapRows)
             case _ if preferredBelowY + finalHeight <= contentRect.bottom =>
               preferredBelowY
             case _ =>
@@ -199,9 +211,32 @@ object FloatingSurfaceLayout:
 
   private[layout] def floatingCursorGapRows(state: AppState, content: SurfaceContent): Double =
     content match
+      // A cursor gap someone has set moves the palette and Settings alike, so they still line up.
+      case content if placedLikePalette(content) =>
+        state.persisted.config.surfaceConfig.commandRunnerCursorGapRows
+          .fold(floatingStackGapRows(state))(math.max(0.0, _))
       case SurfaceContent.CommandPalette(_) =>
         math.max(0.0, state.effectiveCommandRunnerCursorGapRows)
       case _ => floatingStackGapRows(state)
+
+  /** The command picker, and Settings, which opens where the picker is and is placed by the same rule. */
+  private[layout] def placedLikePalette(content: SurfaceContent): Boolean =
+    content match
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(picker)) => picker.isCommandPicker
+      case SurfaceContent.CommandPalette(runner) =>
+        runner.surface match
+          case _: com.serenity.command.CommandRunnerSurface.Settings => true
+          case _                                                     => false
+      case _ => false
+
+  /** The most rows the palette and Settings list at once: `command_runner.visible_rows` when set, else the picker's. */
+  private[layout] def paletteMaxRows(state: AppState): Int =
+    state.persisted.config.surfaceConfig.commandRunnerVisibleRows
+      .fold(ListPickerComposition.VisibleRows)(AppConfig.clampCommandRunnerVisibleRows)
+
+  /** The height the palette and Settings take at their tallest, which decides the side they open on. */
+  private def paletteReferenceHeight(state: AppState): Int =
+    commandSurfaceFrameHeight(state, paletteMaxRows(state))
 
   private[layout] def floatingStackGapRows(state: AppState): Double =
     Option
@@ -277,7 +312,7 @@ object FloatingSurfaceLayout:
       else rows
     commandSurfaceFrameHeight(state, fitted(1))
 
-  private def commandSurfaceFrameHeight(state: AppState, rows: Int): Int =
+  private[layout] def commandSurfaceFrameHeight(state: AppState, rows: Int): Int =
     val config  = state.persisted.config
     val content = state.commandRunnerSurface.map(_.content)
     SurfaceFrameLayout.frameHeightForItemRows(

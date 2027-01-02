@@ -57,6 +57,14 @@ class FallbackItemiserSpec extends AnyFlatSpec with Matchers:
     itemiseAll("ب!") shouldBe Vector(FallbackRun(0, 1, Arabic), FallbackRun(1, 2, Latin))
   }
 
+  it should "take a space or a digit after an emoji out of the emoji slot, which sets both as wide as an emoji" in {
+    val emojiWithDigits = coverage.copy(
+      coveredBySlot = coverage.coveredBySlot.updated(Emoji.index, cp => isPictographic(cp) || cp == ' ' || cp == '1')
+    )
+    itemiseAll(s"$family 1$family", emojiWithDigits) shouldBe
+      Vector(FallbackRun(0, 8, Emoji), FallbackRun(8, 10, Latin), FallbackRun(10, 18, Emoji))
+  }
+
   it should "give a neutral at the start of the range the first slot that covers it" in {
     itemiseAll(" 中") shouldBe Vector(FallbackRun(0, 1, Latin), FallbackRun(1, 2, Cjk))
   }
