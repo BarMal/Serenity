@@ -17,6 +17,7 @@ import com.serenity.state.models.{
   PaneId
 }
 import com.serenity.state.reducers.{EditorEventReducer, ModalEventReducer}
+import com.serenity.testkit.StateManagerOwner
 
 private[perf] object NovelFindBenchmarks:
 
@@ -26,7 +27,7 @@ private[perf] object NovelFindBenchmarks:
     * every match once the query settles, and the frame of a preview that takes the view to a chapter the session has
     * not shown, the caret left where it was.
     */
-  def apply(typingChapter: Int, farChapter: Int, session: Int => (StateManager, BufferId))(using
+  def apply(typingChapter: Int, farChapter: Int, session: Int => StateManagerOwner ?=> (StateManager, BufferId))(using
     IORuntime
   ): List[BenchmarkRunner.Benchmark] =
     lazy val content       = Rope(NovelManuscript.markdown)
@@ -90,10 +91,10 @@ private[perf] object NovelFindBenchmarks:
   private def previewOnUnseenPage(
     typingChapter: Int,
     farChapter: Int,
-    session: Int => (StateManager, BufferId)
+    session: Int => StateManagerOwner ?=> (StateManager, BufferId)
   )(using IORuntime): BenchmarkRunner.Benchmark =
     lazy val far = NovelManuscript.headingLine(farChapter)
-    def asked(): FindPreview =
+    def asked()(using StateManagerOwner): FindPreview =
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(typingChapter))
       FindPreview(stateManager, bufferId, farChapter)
     BenchmarkRunner.Benchmark.fresh("novel.find.preview_frame.unseen_page", 5, 12)(asked())(
