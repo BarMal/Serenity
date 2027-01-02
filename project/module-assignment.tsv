@@ -82,6 +82,7 @@ spellcheck/EditDistance.scala	base
 spellcheck/HunspellCompoundMatcher.scala	base
 spellcheck/HunspellCompoundTrie.scala	base
 spellcheck/ProseTokenizer.scala	base
+state/manager/AnalysisPosting.scala	render
 state/manager/AutoSave.scala	model
 state/manager/ClipboardHistoryPicker.scala	model
 state/manager/ClosedBufferRetention.scala	render

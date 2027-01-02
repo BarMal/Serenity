@@ -95,6 +95,22 @@ class VisibleFirstSpellSpec extends AnyFlatSpec with Matchers:
     SpellPreview.published(edited, stale) shouldBe edited
   }
 
+  "A document typed into before its first whole check" should "still be previewed, on the text it has now" in {
+    val state = opened(top = 40, visible = 10, caret = 45)
+    val lines = text.collect().split("\n", -1).toVector
+    val typed = IncrementalSpellFixture.edited(state, Rope(lines.updated(45, "the cta sat").mkString("\n")))
+    val dirty = typed.copy(persisted =
+      typed.persisted.copy(buffers =
+        typed.persisted.buffers.updatedWith(bufferId)(
+          _.map(buffer => buffer.copy(document = buffer.document.copy(isDirty = true)))
+        )
+      )
+    )
+    windows(dirty) shouldBe List(30 to 60)
+    marksOn(previewed(dirty), 45 to 45) should not be empty
+    marksOn(previewed(dirty), 30 to 60) shouldBe marksOn(checkedWhole(dirty), 30 to 60)
+  }
+
   "A document already checked" should "be neither previewed nor have a stale preview published over its marks" in {
     val state   = opened(top = 40, visible = 10, caret = 45)
     val stale   = SpellPreview.of(state, dictionary)

@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref}
+import cats.syntax.all.*
 import com.serenity.config.AppConfig
 import com.serenity.rope.Rope
 import com.serenity.spellcheck.{IncrementalSpellFixture, SpellChecker}
@@ -53,7 +54,10 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
       DocumentAnalysisJob(
         source.get.flatten,
         held,
-        result => posted.update(_ :+ result),
+        AnalysisPosting(
+          result => posted.update(_ :+ result),
+          result => posted.update(_ :+ result) >> source.get.flatten
+        ),
         _ => IO.unit,
         IO.unit,
         IO.pure(false),
@@ -64,6 +68,10 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
       source,
       posted
     )
+
+  private def isPreview(result: EffectResult): Boolean = result match
+    case _: EffectResult.SpellPreviewed => true
+    case _                              => false
 
   private def kinds(results: List[EffectResult]): List[String] = results.map(_.getClass.getSimpleName)
 
@@ -162,4 +170,63 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
       .view
       .mapValues(_.diagnostics.map(_.toString))
       .toMap
+  }
+
+  "A preview beaten to its commit by a key" should "be made again on the text the key left, before the whole check" in {
+    val typed = text.insert(text.lineColumnToOffset(1, 0), "teh ").getOrElse(text)
+    def keyed(state: AppState, at: FiniteDuration): AppState =
+      val key = opened(typed, typedAt = Some(at))
+      state.copy(
+        persisted = state.persisted.copy(buffers =
+          state.persisted.buffers.updatedWith(bufferId)(
+            _.map(buffer => buffer.copy(document = buffer.document.copy(content = typed, isDirty = true)))
+          )
+        ),
+        runtime = state.runtime.copy(typingActivity = key.runtime.typingActivity)
+      )
+    val (marked, previews, whole) = TestControl
+      .executeEmbed(
+        for
+          state  <- Ref.of[IO, AppState](opened(text))
+          posted <- Ref.of[IO, List[EffectResult]](Nil)
+          raced  <- Ref.of[IO, Boolean](false)
+          gate   <- Deferred[IO, Unit]
+          held   <- HeldDictionary.create(_ => snapshot)
+          // The first preview's commit finds a key committed just ahead of it.
+          commit = (result: EffectResult) =>
+            (raced.getAndSet(true), IO.monotonic).flatMapN { (already, now) =>
+              val first = !already && isPreview(result)
+              posted.update(_ :+ result) >>
+                state.updateAndGet(current =>
+                  EffectResult.applyIfCurrent(if first then keyed(current, now) else current, result)
+                )
+            }
+          job = DocumentAnalysisJob(
+            state.get,
+            held,
+            AnalysisPosting(result => commit(result).void, commit),
+            _ => IO.unit,
+            IO.unit,
+            IO.pure(false),
+            NoOpLogger.impl[IO],
+            DocumentAnalysisJob.SliceBudget,
+            gate.get
+          )
+          run     <- job.run.start
+          _       <- IO.sleep(DocumentAnalysisJob.GiveWayAfterKey * 4)
+          now     <- state.get
+          results <- posted.get
+          _       <- gate.complete(()) >> run.joinWithNever
+        yield (
+          now.runtime.languageService.diagnosticsState.diagnostics
+            .get(uri)
+            .fold(List.empty[Int])(_.all.map(_.range.start.line)),
+          results.count(isPreview),
+          kinds(results).contains("DocumentAnalysisCompleted")
+        )
+      )
+      .unsafeRunSync()
+    previews shouldBe 2
+    whole shouldBe false
+    marked should contain allOf (0, 1, 30)
   }
