@@ -107,7 +107,8 @@ private[renderer] object RendererChromePlan:
     dirtyRowsByPane: Map[PaneId, Set[Int]],
     geometryChanged: Boolean,
     movedPanes: Set[PaneId],
-    counters: FrameCounterBands
+    counters: FrameCounterBands,
+    regions: List[PixelRect]
   ): ChromeRepaint =
     val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane, counters)
     val before = context.caches.frameState.lineNumberLooksFor(persistenceKey)
@@ -119,7 +120,7 @@ private[renderer] object RendererChromePlan:
       Signals(
         geometryChanged || !context.surface.addressesPixels,
         rowsOverflow(context, renderPlan, panes, persistenceKey),
-        surfacesMayTouch(context, renderPlan, persistenceKey, damage, chromeRegions(context, renderPlan, panes)),
+        surfacesMayTouch(context, renderPlan, persistenceKey, damage, regions),
         lastRowsIfRowCountChanged(context, panes, persistenceKey),
         staleRoomBelowRows(context, renderPlan, panes, persistenceKey),
         Some(paneId => looks.changedRows(before, paneId)),

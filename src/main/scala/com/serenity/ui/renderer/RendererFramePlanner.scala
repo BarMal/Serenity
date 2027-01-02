@@ -386,7 +386,8 @@ object RendererFramePlanner:
           dirtyRowsByPane,
           geometryChanged || DialogRepaint.keepsNoChrome(state),
           redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
-          counters
+          counters,
+          chromeRegions
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
