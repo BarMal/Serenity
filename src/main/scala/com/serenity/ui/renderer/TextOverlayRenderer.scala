@@ -19,11 +19,23 @@ object TextOverlayRenderer:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    window: ViewportSize = CornerRounding.UnboundedWindow
+    window: ViewportSize = CornerRounding.UnboundedWindow,
+    keptEdges: Option[KeptEdges] = None
   ): Unit =
     val offsetPx = FloatingSurfaceGeometry.signedRowOffsetPixels(overlay.verticalOffsetRows, cellMetrics)
     surface.pixels.withPixelTranslation(0.0, offsetPx) {
-      renderAtLogicalPixelOrigin(surface, overlay, theme, config, cursorVisible, font, cellMetrics, advances, window)
+      renderAtLogicalPixelOrigin(
+        surface,
+        overlay,
+        theme,
+        config,
+        cursorVisible,
+        font,
+        cellMetrics,
+        advances,
+        window,
+        keptEdges
+      )
     }
 
   /** Where the overlay's caret is on the window, in logical pixels: the last one, as typing goes to the innermost field
@@ -71,7 +83,8 @@ object TextOverlayRenderer:
     font: FontSpec,
     cellMetrics: CellMetrics,
     advances: MeasuredTextAdvances,
-    window: ViewportSize
+    window: ViewportSize,
+    keptEdges: Option[KeptEdges]
   ): Unit =
     val rect = overlay.rect
 
@@ -115,14 +128,22 @@ object TextOverlayRenderer:
     val radiusPx   = config.scaledUiCornerRadiusPx
     val shapedFill = isQuietLine && corners.any && radiusPx > 0
     val framePx    = overlay.framePx(cellMetrics)
-    withOptionalRoundRectClip(surface, rect, framePx, if shapedFill then RoundedCorners.None else corners, radiusPx) {
+    withOptionalRoundRectClip(
+      surface,
+      rect,
+      keptEdges.map(_.inside).orElse(framePx),
+      if shapedFill || keptEdges.isDefined then RoundedCorners.None else corners,
+      radiusPx
+    ) {
       surface.setForegroundColor(fg)
       surface.setBackgroundColor(bg)
       val filled = shapedFill && surface.panelOutlines.exists(
         _.fillRoundRect(rect.x, rect.y, rect.width, rect.height, corners, radiusPx, bg)
       )
-      framePx match
-        case Some(frame) => surface.pixels.fillPixelRect(frame.xPx, frame.yPx, frame.widthPx, frame.heightPx, bg)
+      def fill(area: PixelRect): Unit =
+        surface.pixels.fillPixelRect(area.xPx, area.yPx, area.widthPx, area.heightPx, bg)
+      keptEdges.map(_.filled).orElse(framePx.map(List(_))) match
+        case Some(areas) => areas.foreach(fill)
         case None if !filled =>
           for y <- rect.y until rect.bottom do surface.putString(rect.x, y, " " * rect.width)
         case None => ()
@@ -153,7 +174,7 @@ object TextOverlayRenderer:
         overlay.composition.foreach(drawDividers(surface, _, theme, cellMetrics))
     }
     // The status row and the tab strip are both quiet single lines, not floating panels: no border.
-    if !isQuietLine then drawBorder(surface, overlay, framePx, theme, config, corners)
+    if !isQuietLine && keptEdges.isEmpty then drawBorder(surface, overlay, framePx, theme, config, corners)
 
     surface.effects.foreach(_.setAlpha(1.0f))
     surface.setForegroundColor(theme.foreground)

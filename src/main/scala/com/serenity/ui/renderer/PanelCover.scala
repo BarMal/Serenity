@@ -18,7 +18,7 @@ final private[renderer] class PanelCover(
     painted: Map[SurfaceId, PixelRect],
     hidesBetweenEdges: SurfaceId => Option[PixelRect],
     bleed: PixelRect => PixelRect,
-    val keptEdges: Map[SurfaceId, List[PixelRect]] = Map.empty
+    val keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 ):
 
   private def hidden(id: SurfaceId): Option[PixelRect] =

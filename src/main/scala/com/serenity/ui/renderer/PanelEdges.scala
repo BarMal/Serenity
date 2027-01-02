@@ -3,6 +3,10 @@ package com.serenity.ui.renderer
 import com.serenity.state.models.{AppState, SurfaceId, UiSurface}
 import com.serenity.ui.layout.{CornerRounding, PixelRect}
 
+/** How a panel is painted again without its edges: what of it is `filled`, and the part its content is kept `inside`.
+  */
+final private[renderer] case class KeptEdges(filled: List[PixelRect], inside: PixelRect)
+
 /** The pixels of a panel that are composited with what is under it: its rounded corners' antialiased arcs, and where a
   * device pixel is not a whole number of logical ones, its edges. Composited twice over the same page they are not what
   * a frame drawn from nothing shows. A panel painted again just where it stands, over a page that stays as it is, has
@@ -22,7 +26,7 @@ private[renderer] object PanelEdges:
     key: SurfaceContentIdentity,
     panels: FramePanels,
     chrome: List[PixelRect]
-  ): Map[SurfaceId, List[PixelRect]] =
+  ): Map[SurfaceId, KeptEdges] =
     if !PreservedPixels.clipsKeptPixels(context.surface) then Map.empty
     else
       val painted  = context.caches.frameState.paintedPanels.of(context.surface)
@@ -56,7 +60,8 @@ private[renderer] object PanelEdges:
           before.cursorVisible,
           site.rect,
           site.bounds
-        ) && was.borderCells == is.borderCells && was.framePx(context.cellMetrics) == is.framePx(context.cellMetrics) &&
+        ) && was.borderCells == is.borderCells &&
+        was.framePx(context.cellMetrics) == is.framePx(context.cellMetrics) &&
         was.alphaMultiplier == is.alphaMultiplier && was.noticeLevel == is.noticeLevel
       case _ => false
 
@@ -65,28 +70,29 @@ private[renderer] object PanelEdges:
     * logical ones an edge can fall inside one, and what is kept of it then reaches a logical pixel either side,
     * whichever way the clip rounds.
     */
-  private def of(panel: PixelRect, state: AppState, context: RenderContext): List[PixelRect] =
+  private def of(panel: PixelRect, state: AppState, context: RenderContext): KeptEdges =
     val radius =
       CornerRounding.effectiveRadiusPx(state.persisted.config.scaledUiCornerRadiusPx, panel.widthPx, panel.heightPx)
     val wholePixels = context.surface.devicePixelScaleX.isWhole && context.surface.devicePixelScaleY.isWhole
     val reachPx     = if wholePixels then 0 else 1
-    val outlinePx   = state.persisted.config.scaledUiOutlineThicknessPx.toDouble
-    val corners = arcSteps(radius, insideRadius = radius - math.ceil(outlinePx / 2) - outlinePx / 2 - 1).flatMap {
-      step =>
-        val width = step.widthPx + 2 * reachPx
-        for
-          y <- List(panel.yPx + step.fromPx - reachPx, panel.bottomPx - step.untilPx - reachPx)
-          x <- List(panel.xPx - reachPx, panel.rightPx - step.widthPx - reachPx)
-        yield PixelRect(x, y, width, step.untilPx - step.fromPx + 2 * reachPx)
+    val thickness   = state.persisted.config.scaledUiOutlineThicknessPx.toDouble
+    val outlinePx   = math.ceil(thickness / 2) + thickness / 2
+    val corners = arcSteps(radius, insideRadius = radius - outlinePx - 1).flatMap { step =>
+      val width = step.widthPx + 2 * reachPx
+      for
+        y <- List(panel.yPx + step.fromPx - reachPx, panel.bottomPx - step.untilPx - reachPx)
+        x <- List(panel.xPx - reachPx, panel.rightPx - step.widthPx - reachPx)
+      yield PixelRect(x, y, width, step.untilPx - step.fromPx + 2 * reachPx)
     }
-    val edgePx = 2 * reachPx
-    val sides = List(
-      PixelRect(panel.xPx - reachPx, panel.yPx - reachPx, panel.widthPx + edgePx, edgePx),
-      PixelRect(panel.xPx - reachPx, panel.bottomPx - reachPx, panel.widthPx + edgePx, edgePx),
-      PixelRect(panel.xPx - reachPx, panel.yPx - reachPx, edgePx, panel.heightPx + edgePx),
-      PixelRect(panel.rightPx - reachPx, panel.yPx - reachPx, edgePx, panel.heightPx + edgePx)
-    )
-    (corners ++ sides).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
+    val insetPx = math.ceil(outlinePx).toInt + reachPx
+    val inside =
+      PixelRect(
+        panel.xPx + insetPx,
+        panel.yPx + insetPx,
+        panel.widthPx - 2 * insetPx,
+        panel.heightPx - 2 * insetPx
+      )
+    KeptEdges(PixelRect.uncoveredWithin(panel, corners ++ PreservedPixels.outside(panel, inside)), inside)
 
   /** Rows `fromPx` until `untilPx` of a corner, counted from the panel's top or bottom, and how far in from its side
     * the arc reaches in them.

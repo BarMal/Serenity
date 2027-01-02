@@ -20,7 +20,7 @@ final case class FramePlan(
     inkModes: Map[PaneId, RowInkMode] = Map.empty,
     columnRails: FrameColumnRails = FrameColumnRails.empty,
     counterBands: FrameCounterBands = FrameCounterBands.empty,
-    keptEdges: Map[SurfaceId, List[PixelRect]] = Map.empty
+    keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan

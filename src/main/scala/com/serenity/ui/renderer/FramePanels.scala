@@ -55,7 +55,7 @@ final private[renderer] case class FramePanels(
     overlays: OverlayViews,
     sites: Map[SurfaceId, PanelSite],
     kept: Set[SurfaceId],
-    keptEdges: Map[SurfaceId, List[PixelRect]] = Map.empty
+    keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 ):
 
   /** Floating overlays in paint order. */
@@ -66,7 +66,7 @@ final private[renderer] case class FramePanels(
   def belowCursorOverlays: List[TextOverlayView] =
     if overlays.belowCursorStack.nonEmpty then overlays.belowCursorStack else overlays.belowCursor.toList
 
-  def keeping(panelIds: Set[SurfaceId], edges: Map[SurfaceId, List[PixelRect]]): FramePanels =
+  def keeping(panelIds: Set[SurfaceId], edges: Map[SurfaceId, KeptEdges]): FramePanels =
     copy(kept = panelIds, keptEdges = edges)
 
   /** Every panel on screen this frame, for dropping the records of those that have gone. */
