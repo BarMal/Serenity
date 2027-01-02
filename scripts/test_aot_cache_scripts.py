@@ -11,10 +11,14 @@ FAKE_* environment variables switch on the failure modes the scripts must catch.
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+from scripts import aot_headroom_pad
 
 _SCRIPTS = Path(__file__).resolve().parent
 
@@ -53,7 +57,7 @@ elif [[ "$options" =~ -XX:AOTMode=record ]]; then
   [[ "${FAKE_RECORD_FAILS:-}" == 1 ]] && exit 4
 elif [[ "$options" =~ -XX:AOTMode=create ]]; then
   [[ "$options" =~ -XX:AOTConfiguration=([^[:space:]]+) ]] && [[ -f "${BASH_REMATCH[1]}" ]] || exit 5
-  if [[ "${FAKE_DUMP_FAILS:-}" == 1 ]]; then
+  if [[ "${FAKE_DUMP_FAILS:-}" == 1 || ( "${FAKE_DUMP_FAILS_WITH_PAD:-}" == 1 && " $* " == *" SerenityAotHeadroomPad "* ) ]]; then
     echo "[2.272s][error][aot,heap] Cannot archive the sub-graph referenced from [Ljava.util.concurrent.ConcurrentHashMap\$Node; object (0x000000070cf6cca8) size 262160, skipped."
     exit 1
   fi
@@ -455,14 +459,34 @@ class CheckAotCacheTest(unittest.TestCase):
             self.assertEqual(int(jar.stat().st_mtime), 1_000_000)
 
 
+_FAKE_JAVAC = """\
+#!/usr/bin/env bash
+# Writes one class file for the source it is given into the -d directory.
+out=""; source=""
+while (( $# )); do
+  case "$1" in -d) out="$2"; shift 2 ;; *) source="$1"; shift ;; esac
+done
+[[ -f "$source" ]] || exit 2
+mkdir -p "$out" && echo "class" > "$out/$(basename "$source" .java).class"
+"""
+
+_FAKE_JAR = """\
+#!/usr/bin/env bash
+# jar cf JAR -C DIR . : writes the jar as a list of what DIR holds.
+[[ "$1" == cf && "$3" == -C ]] || exit 2
+ls "$4" > "$2"
+"""
+
+
 def _fake_jdk(directory: str) -> Path:
     """A JDK whose bin/java is the fake launcher, for scripts that build their own image around a jar."""
     jdk = Path(directory) / "jdk"
     (jdk / "lib" / "app").mkdir(parents=True)
     (jdk / "bin").mkdir()
-    java = jdk / "bin" / "java"
-    java.write_text(_LAUNCHER)
-    java.chmod(0o755)
+    for name, text in (("java", _LAUNCHER), ("javac", _FAKE_JAVAC), ("jar", _FAKE_JAR)):
+        tool = jdk / "bin" / name
+        tool.write_text(text)
+        tool.chmod(0o755)
     return jdk
 
 
@@ -543,6 +567,39 @@ class CheckAotTrainsTest(unittest.TestCase):
             self.assertIn("#3321", result.stderr)
             self.assertIn("-Dserenity.warmup.palette=false", result.stderr)
 
+    def test_passes_when_a_hundred_more_lambdas_still_fit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("100 more start-up lambdas still fit", result.stdout)
+
+    def test_fails_when_a_hundred_more_lambdas_would_not_fit(self) -> None:
+        # The cache still trains, but the next feature that adds a handful of lambdas to start-up would break it: the
+        # count archived is a floor under what decides it, so only training with more linked shows the margin (#3321).
+        with tempfile.TemporaryDirectory() as directory:
+            result = _check_trains(directory, FAKE_DUMP_FAILS_WITH_PAD="1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("fewer than 100", result.stderr)
+            self.assertIn("65536 slots", result.stderr)
+            self.assertIn("#3321", result.stderr)
+            self.assertNotIn("still fit", result.stdout)
+
+    def test_the_padded_training_links_the_pad_before_the_app_in_every_run(self) -> None:
+        # The recording and the assembly must see the same classpath, or the JVM refuses the recording.
+        with tempfile.TemporaryDirectory() as directory:
+            runs = Path(directory) / "runs.log"
+            result = _check_trains(directory, FAKE_RUN_LOG=str(runs))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            lines = runs.read_text().splitlines()
+            padded = [line for line in lines if " SerenityAotHeadroomPad " in line]
+            plain = [line for line in lines if " Main " in line]
+            self.assertEqual(len(padded), 3, runs.read_text())
+            self.assertEqual(len(plain), 3, runs.read_text())
+            classpath = re.compile(r"-cp /\S+/padded/Serenity/lib/app/Serenity\.jar:/\S+/padded/Serenity/lib/app/headroom-pad\.jar SerenityAotHeadroomPad ")
+            self.assertTrue(all(classpath.search(line) for line in padded), runs.read_text())
+            self.assertFalse(any("headroom-pad.jar" in line for line in plain), runs.read_text())
+            self.assertTrue(any("-XX:AOTMode=create" in line for line in padded), runs.read_text())
+
     def test_fails_without_a_jar(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
@@ -551,6 +608,55 @@ class CheckAotTrainsTest(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("missing.jar", result.stderr)
+
+
+class HeadroomPadTest(unittest.TestCase):
+    """The pad scripts/check-aot-trains.sh links ahead of the app to show the intern table still has room (#3321)."""
+
+    def test_has_as_many_lambdas_as_asked_each_with_a_signature_of_its_own(self) -> None:
+        # A lambda whose signature another already has adds few MethodTypes, so it would measure less room than a
+        # feature's lambdas take.
+        source = aot_headroom_pad.source(100)
+        captures = re.findall(r"keep\[\d+\] = \(Function<Object, Object>\) x -> java\.util\.Objects\.hash\(([^)]*)\)", source)
+        self.assertEqual(len(captures), 100)
+        signatures = re.findall(r"\{ ((?:[\w.]+ c\d+_\d+ = \([\w.]+\) zero\(\"[\w.]+\"\); )+)keep", source)
+        kinds = [tuple(re.findall(r"([\w.]+) c\d+_\d+ =", declarations)) for declarations in signatures]
+        self.assertEqual(len(kinds), 100)
+        self.assertEqual(len(set(kinds)), 100)
+
+    def test_refuses_more_lambdas_than_it_has_signatures_for(self) -> None:
+        with self.assertRaises(ValueError):
+            aot_headroom_pad.source(aot_headroom_pad.MAX_LAMBDAS + 1)
+
+    def test_compiles_links_every_lambda_and_hands_the_arguments_to_main(self) -> None:
+        javac = shutil.which("javac", path=str(Path(os.environ["JAVA_HOME"]) / "bin")) if "JAVA_HOME" in os.environ else None
+        javac = javac or shutil.which("javac")
+        self.assertIsNotNone(javac, "a JDK's javac is needed to compile the pad")
+        bin_dir = Path(str(javac)).parent
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "SerenityAotHeadroomPad.java").write_text(aot_headroom_pad.source(100))
+            (work / "Main.java").write_text(
+                'public final class Main { public static void main(String[] a) { System.out.println("main " + String.join(" ", a)); } }\n'
+            )
+            env = {k: v for k, v in os.environ.items() if k not in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS")}
+            compiled = subprocess.run(
+                [str(javac), "-d", str(work / "classes"), str(work / "SerenityAotHeadroomPad.java"), str(work / "Main.java")],
+                capture_output=True, text=True, check=False, env=env,
+            )
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            dumped = subprocess.run(
+                [str(bin_dir / "javap"), "-c", "-p", "-cp", str(work / "classes"), "SerenityAotHeadroomPad"],
+                capture_output=True, text=True, check=False, env=env,
+            )
+            self.assertEqual(dumped.stdout.count("invokedynamic"), 100, dumped.stderr)
+            ran = subprocess.run(
+                [str(bin_dir / "java"), "-cp", str(work / "classes"), "SerenityAotHeadroomPad", "--smoke-test", "x"],
+                capture_output=True, text=True, check=False, env=env,
+            )
+            self.assertEqual(ran.returncode, 0, ran.stderr)
+            self.assertEqual(ran.stdout.strip(), "main --smoke-test x")
+            self.assertEqual(ran.stderr.strip(), "")
 
 
 if __name__ == "__main__":
