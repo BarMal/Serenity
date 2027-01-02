@@ -45,21 +45,5 @@ object CommentsSurfaceComposition extends RowCompositionSupport:
     view: PanelContentResolver.CommentsRowView,
     rect: LogicalPixelRect
   ): SurfacePaintBox =
-    view.symbolIndex match
-      case Some(index) =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          focusId = Some(SurfaceFocusId(s"comments-symbol-$index")),
-          actionId = Some(SurfaceActionId(s"comments-symbol-$index")),
-          semanticLabel = Some(view.row.plainText),
-          selected = view.row.selected
-        )
-      case None =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          selected = view.row.selected
-        )
+    val address = view.symbolIndex.map(index => s"comments-symbol-$index")
+    rowBox(view.row, rect, address.map(SurfaceFocusId(_)), address.map(SurfaceActionId(_)))

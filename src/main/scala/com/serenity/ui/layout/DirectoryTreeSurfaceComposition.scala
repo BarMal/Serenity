@@ -58,13 +58,5 @@ object DirectoryTreeSurfaceComposition extends RowCompositionSupport:
     view: PanelContentResolver.DirectoryTreeRowView,
     rect: LogicalPixelRect
   ): SurfacePaintBox =
-    val pathText = view.path.toString
-    SurfacePaintBox(
-      kind = SurfacePaintKind.Text,
-      rect = rect,
-      text = Some(view.row.plainText),
-      focusId = Some(SurfaceFocusId(s"directory-tree-row-$pathText")),
-      actionId = Some(SurfaceActionId(pathText)),
-      semanticLabel = Some(view.row.plainText),
-      selected = view.row.selected
-    )
+    val path = view.path.toString
+    rowBox(view.row, rect, Some(SurfaceFocusId(s"directory-tree-row-$path")), Some(SurfaceActionId(path)))

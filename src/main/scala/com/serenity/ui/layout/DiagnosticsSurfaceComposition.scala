@@ -46,21 +46,5 @@ object DiagnosticsSurfaceComposition extends RowCompositionSupport:
     view: PanelContentResolver.DiagnosticsRowView,
     rect: LogicalPixelRect
   ): SurfacePaintBox =
-    view.issueIndex match
-      case Some(index) =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          focusId = Some(SurfaceFocusId(s"diagnostics-issue-$index")),
-          actionId = Some(SurfaceActionId(s"diagnostics-issue-$index")),
-          semanticLabel = Some(view.row.plainText),
-          selected = view.row.selected
-        )
-      case None =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          selected = view.row.selected
-        )
+    val address = view.issueIndex.map(index => s"diagnostics-issue-$index")
+    rowBox(view.row, rect, address.map(SurfaceFocusId(_)), address.map(SurfaceActionId(_)))

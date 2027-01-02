@@ -45,28 +45,5 @@ object OutlineSurfaceComposition extends RowCompositionSupport:
     view: PanelContentResolver.OutlineRowView,
     rect: LogicalPixelRect
   ): SurfacePaintBox =
-    view.symbolIndex match
-      case Some(index) =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          focusId = Some(SurfaceFocusId(s"outline-symbol-$index")),
-          actionId = Some(SurfaceActionId(s"outline-symbol-$index")),
-          semanticLabel = Some(view.row.plainText),
-          selected = view.row.selected,
-          segments = view.row.segments,
-          layout = paintLayout(view.row.layout)
-        )
-      case None =>
-        SurfacePaintBox(
-          kind = SurfacePaintKind.Text,
-          rect = rect,
-          text = Some(view.row.plainText),
-          selected = view.row.selected
-        )
-
-  private def paintLayout(layout: OverlayRowLayout): SurfacePaintLayout =
-    layout match
-      case OverlayRowLayout.Split => SurfacePaintLayout.Split
-      case _                      => SurfacePaintLayout.Plain
+    val address = view.symbolIndex.map(index => s"outline-symbol-$index")
+    rowBox(view.row, rect, address.map(SurfaceFocusId(_)), address.map(SurfaceActionId(_)))

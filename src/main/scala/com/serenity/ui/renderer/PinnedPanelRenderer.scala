@@ -7,8 +7,11 @@ import com.serenity.ui.layout.{
   ChromeElement,
   CornerRounding,
   ListRowLayout,
+  OverlayTone,
   ResolvedSurfaceComposition,
   RoundedCorners,
+  SurfacePaintBox,
+  SurfacePaintLayout,
   ViewportSize
 }
 import com.serenity.ui.theme.{TextStyle, Theme}
@@ -145,10 +148,109 @@ object PinnedPanelRenderer:
         if box.selected || (measure.nonEmpty && background != panelBackground) then
           fillRowBackground(surface, cellMetrics, x, y, width, background)
         surface.pixels.withPixelTranslation(textInsetPx, 0.0) {
-          renderText(surface, x, y, width, padded, foreground, cellMetrics, textInsetPx, measure)
+          if box.segments.isEmpty then
+            renderText(surface, x, y, width, padded, foreground, cellMetrics, textInsetPx, measure)
+          else
+            val pen = penFor(surface, x, y, width, box.selected, theme, cellMetrics, textInsetPx, measure)
+            drawSegments(pen, box, theme, foreground, background)
         }
         if box.selected then surface.disableStyle(theme.focusStyle)
       }
+    }
+
+  /** How a row's pieces are set side by side, in the unit it is drawn in: cells, or pixels where text is measured.
+    * `room` is what a name can take and `end` where a piece at the right edge stops, as far in as the name starts.
+    */
+  final private case class RowPen(
+      room: Double,
+      end: Double,
+      gap: Double,
+      widthOf: String => Double,
+      fit: (String, Double) => String,
+      draw: (String, Double, RenderColor, RenderColor) => Unit
+  )
+
+  private def penFor(
+    surface: RenderSurface,
+    x: Int,
+    y: Int,
+    widthCells: Int,
+    selected: Boolean,
+    theme: Theme,
+    cellMetrics: CellMetrics,
+    textInsetPx: Double,
+    measure: Option[PanelTextMeasure]
+  ): RowPen =
+    measuring(surface, measure) match
+      case Some(plain) =>
+        val m = if selected && theme.focusStyle.isBold then plain.copy(font = plain.font.copy(bold = true)) else plain
+        val room = textRoomPx(widthCells, cellMetrics, textInsetPx)
+        val left = cellMetrics.toPixelX(x)
+        RowPen(
+          room = room,
+          end = room - textInsetPx,
+          gap = cellMetrics.charWidth,
+          widthOf = m.advances.advanceOf(_, m.font).toDouble,
+          fit = (text, roomPx) => fitting(text, roomPx.toInt, m),
+          draw = (text, atPx, foreground, background) =>
+            surface.setForegroundColor(foreground)
+            surface.setBackgroundColor(background)
+            if background != theme.panel.background && !selected then
+              surface.pixels.fillPixelRect(
+                math.floor(left + atPx).toInt,
+                cellMetrics.toPixelY(y),
+                math.ceil(m.advances.advanceOf(text, m.font)).toInt,
+                cellMetrics.lineHeight,
+                background
+              )
+            drawRun(surface, (left + atPx).toFloat, y, text, cellMetrics, m)
+        )
+      case None =>
+        surface.putString(x, y, " " * widthCells)
+        RowPen(
+          room = widthCells,
+          end = widthCells,
+          gap = 1,
+          widthOf = _.length.toDouble,
+          fit = (text, roomCells) => text.take(roomCells.toInt),
+          draw = (text, atCells, foreground, background) =>
+            surface.setForegroundColor(foreground)
+            surface.setBackgroundColor(background)
+            text.zipWithIndex.foreach((char, index) =>
+              CharacterRenderer.renderChar(surface, x + atCells.toInt + index, y, char)
+            )
+        )
+
+  /** The row's pieces one right after another, each in its tone; the last of a split row stands at the right edge, or
+    * is left out where the name leaves no room for it, since a number cut short would be a wrong one.
+    */
+  private def drawSegments(
+    pen: RowPen,
+    box: SurfacePaintBox,
+    theme: Theme,
+    foreground: RenderColor,
+    background: RenderColor
+  ): Unit =
+    def draw(text: String, at: Double, tone: OverlayTone): Unit =
+      if text.nonEmpty then
+        if box.selected then pen.draw(text, at, foreground, background)
+        else
+          pen.draw(
+            text,
+            at,
+            OverlaySegmentRowRenderer.toneForeground(tone, theme).getOrElse(foreground),
+            OverlaySegmentRowRenderer.toneBackground(tone, theme).getOrElse(background)
+          )
+    val (named, atEnd) = box.segments match
+      case name :: last :: Nil if box.layout == SurfacePaintLayout.Split => (List(name), Some(last))
+      case all                                                           => (all, None)
+    val namedEnd = named.foldLeft(0.0) { (at, segment) =>
+      draw(pen.fit(segment.text, math.max(0.0, pen.room - at)), at, segment.tone)
+      at + pen.widthOf(segment.text)
+    }
+    atEnd.foreach { segment =>
+      val start = pen.end - pen.widthOf(segment.text)
+      if start >= namedEnd + pen.gap then draw(segment.text, start, segment.tone)
     }
 
   /** Fills one row's full content width with `color`, at its true (un-inset) position -- called only for a selected
@@ -194,17 +296,26 @@ object PinnedPanelRenderer:
       case Some(m) =>
         val availablePx = textRoomPx(widthCells, cellMetrics, textInsetPx)
         val fitted      = fitting(text.stripTrailing(), availablePx, m)
-        if fitted.nonEmpty then
-          surface.text.drawRunPx(
-            cellMetrics.toPixelX(x).toFloat,
-            cellMetrics.toPixelY(y),
-            m.advances.advanceOf(fitted, m.font).max(1.0f),
-            cellMetrics.lineHeight,
-            m.advances.rows.baselinePx(m.font, cellMetrics.lineHeight, cellMetrics.ascent),
-            fitted
-          )
+        if fitted.nonEmpty then drawRun(surface, cellMetrics.toPixelX(x).toFloat, y, fitted, cellMetrics, m)
       case None =>
         text.zipWithIndex.foreach((char, index) => CharacterRenderer.renderChar(surface, x + index, y, char))
+
+  private def drawRun(
+    surface: RenderSurface,
+    leftPx: Float,
+    y: Int,
+    text: String,
+    cellMetrics: CellMetrics,
+    m: PanelTextMeasure
+  ): Unit =
+    surface.text.drawRunPx(
+      leftPx,
+      cellMetrics.toPixelY(y),
+      m.advances.advanceOf(text, m.font).max(1.0f),
+      cellMetrics.lineHeight,
+      m.advances.rows.baselinePx(m.font, cellMetrics.lineHeight, cellMetrics.ascent),
+      text
+    )
 
   /** `measure`, unless `surface` is a terminal, which has no font render context and draws cells, not measured runs. */
   private def measuring(surface: RenderSurface, measure: Option[PanelTextMeasure]): Option[PanelTextMeasure] =
