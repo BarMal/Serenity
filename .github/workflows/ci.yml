@@ -28,6 +28,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A draft is pushed many times while a worker iterates. It runs the SDL3 binding job and the script tests only when
+  # its changes call for them (scripts/draft_changes.py); a ready pull request, every merge train and master run both.
+  draft-changes:
+    name: Look for changes the costlier jobs test
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sdl: ${{ steps.changes.outputs.sdl }}
+      scripts: ${{ steps.changes.outputs.scripts }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Compare with the base branch
+        id: changes
+        run: python3 -m scripts.draft_changes HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+
   # The source checks share one job: each is cheap, and a job slot is what the shared runner cap rations (#2553 item 6).
   # Every check after the first runs even when an earlier one failed, so one red check never hides another.
   checks:
@@ -161,6 +181,8 @@ jobs:
 
   scripts:
     name: Script tests
+    needs: draft-changes
+    if: "!cancelled() && needs.draft-changes.outputs.scripts != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -198,6 +220,7 @@ jobs:
             scripts.test_cross_os_nightly_gate \
             scripts.test_cross_os_workflow \
             scripts.test_desktop_publish_workflow \
+            scripts.test_draft_changes \
             scripts.test_ensure_xvfb \
             scripts.test_footprint_parse \
             scripts.test_hang_dump_script \
@@ -431,6 +454,8 @@ jobs:
 
   sdl-native:
     name: SDL3 binding against the real library
+    needs: draft-changes
+    if: "!cancelled() && needs.draft-changes.outputs.sdl != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -960,7 +985,7 @@ jobs:
   # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
-    needs: [checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
+    needs: [draft-changes, checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
     if: always() && startsWith(github.ref, 'refs/heads/train/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
