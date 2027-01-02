@@ -242,17 +242,7 @@ private[layout] object CommandPaletteContentResolver:
                 .map(_.current.draftText)
             settingsInputRow(item, selected, editingText, runner.listRowShape)
           case item: CommandSurfaceItem.SettingSearchItem =>
-            OverlayRow(
-              plainText = item.label,
-              selected = selected,
-              segments = List(
-                OverlaySegment(item.label),
-                OverlaySegment(item.effectiveValue.getOrElse("")),
-                OverlaySegment(item.sourceScope),
-                OverlaySegment(item.breadcrumb)
-              ).filterNot(_.text.isEmpty),
-              layout = OverlayRowLayout.Columns
-            )
+            settingSearchRow(item, selected, runner.listRowShape)
           case group: CommandSurfaceItem.GroupItem =>
             groupRow(group.label, group.hint, selected, runner.listRowShape)
         if selected then row :: groupPreview else List(row)

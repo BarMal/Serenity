@@ -881,7 +881,8 @@ lazy val app = (project in file("modules/app"))
         " com.serenity.perf.FootprintBenchmarksSpec com.serenity.rope.RopeDiffAllocationSpec" +
           " com.serenity.rope.RopeEqualityAllocationSpec com.serenity.spellcheck.AffixedWordListBuildAllocationSpec" +
           " com.serenity.ui.skia.SkiaAdvancesMemoSpec com.serenity.lsp.LspManagerDocumentRetentionSpec" +
-          " com.serenity.testkit.HangBoundSpec -- -n com.serenity.testkit.HeapMeasurementTest"
+          " com.serenity.testkit.HangBoundSpec com.serenity.SkiaFramePixelReadsSpec" +
+          " -- -n com.serenity.testkit.HeapMeasurementTest"
       )
       .value,
     headlessAwtTest := (Test / testOnly)
