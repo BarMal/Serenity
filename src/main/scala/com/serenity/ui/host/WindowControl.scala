@@ -56,6 +56,11 @@ trait WindowControl:
   def currentPreferredWindowSize: PreferredWindowSize
   def resizeToPreferred(size: PreferredWindowSize): Unit
 
+  /** Where the window is and how large when not maximized, and whether it is maximized, for it to reopen that way
+    * (#3231). None from a window that cannot tell, or has not been shown yet.
+    */
+  def currentPlacement: Option[WindowPlacement] = None
+
   def updateMetrics(codeMetrics: CellMetrics, uiMetrics: CellMetrics): Unit
   def updateChromeTheme(theme: Theme): Unit
   def updatePointerShape(shape: PointerShape): Unit

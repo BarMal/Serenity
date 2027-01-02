@@ -421,7 +421,8 @@ object Main extends IOApp:
             frameTimings,
             startup.plan.windowTitle,
             surfaces.prepare,
-            new serenity(_)
+            new serenity(_),
+            placements = Some(startup.plan.windowPlacementStore(session.rootOverride))
           )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),

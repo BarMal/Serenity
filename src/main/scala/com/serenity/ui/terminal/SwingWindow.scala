@@ -36,11 +36,13 @@ class SwingWindow(
     initialChromeMetrics: CellMetrics,
     frameTimings: FrameTimings = FrameTimings(),
     env: Map[String, String] = sys.env,
-    windowTitle: String = SwingWindow.WindowTitle
+    windowTitle: String = SwingWindow.WindowTitle,
+    initialPlacement: Option[com.serenity.ui.host.WindowPlacement] = None
 ) extends RenderTarget
     with WindowTitling
     with CloseRequestRouting
-    with SwingFullScreen:
+    with SwingFullScreen
+    with SwingWindowPlacing:
 
   private val usesCustomChrome =
     SwingWindow.shouldUseCustomChrome(
@@ -288,6 +290,7 @@ class SwingWindow(
   chromeTitleRef.set(Some(chromeTitleBar.title))
   titleBarRef.set(Some(chromeTitleBar.panel))
   protected def fullScreenParts = (frame, Option.when(usesCustomChrome)(chromeTitleBar.panel))
+  protected def placedFrame     = frame
 
   private val chromeNorth = new JPanel(new BorderLayout)
 
@@ -329,12 +332,10 @@ class SwingWindow(
       val glassPane = new ResizeGlassPane(() => frame, chromeMetricsRef, maximizedRef)
       f.setGlassPane(glassPane)
       glassPane.setVisible(true)
-    f.pack()
-    if usesCustomChrome then
-      val chrome = chromeMetricsRef.get()
-      f.setMinimumSize(new Dimension(chrome.minWidth, chrome.minHeight))
+    val chrome = chromeMetricsRef.get()
+    if usesCustomChrome then f.setMinimumSize(new Dimension(chrome.minWidth, chrome.minHeight))
     else f.setMinimumSize(new Dimension(SwingWindow.BaseMinWidth, SwingWindow.BaseMinHeight))
-    f.setLocationRelativeTo(null)
+    SwingWindowPlacing.placeNew(f, initialPlacement)
     f
 
   def awaitClose: IO[Unit]                               = SwingWindow.awaitCloseLatch(closeLatch)
@@ -405,8 +406,9 @@ class SwingWindow(
   override def installFileDrop(handler: FileDropHandler): Unit =
     SwingUtilities.invokeLater(() => FileDropTarget.install(Seq(frame.getContentPane, canvas), handler))
 
-  def start(): Unit =
+  def start(placement: Option[com.serenity.ui.host.WindowPlacement] = None): Unit =
     val showWindow: Runnable = () =>
+      placeAndFollow(placement)
       frame.setVisible(true)
       if usesNativeThemedChrome then updateNativeChromeTheme(chromePaletteRef.get())
       publishCanvasResize(canvas.getSize())
@@ -431,10 +433,6 @@ class SwingWindow(
     val size  = canvas.getSize
     val scale = SwingCanvasGeometry.deviceScaleOf(canvas)
     (Math.round(size.width * scale.x).toInt, Math.round(size.height * scale.y).toInt)
-
-  def currentPreferredWindowSize: PreferredWindowSize =
-    val d = frame.getSize
-    PreferredWindowSize(d.width, d.height).normalized
 
   override def resizeToPreferred(size: PreferredWindowSize): Unit = resizeToPreferred(size, recentre = true)
 
@@ -581,7 +579,8 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
     chromeMode: WindowChromeMode = WindowChromeMode.Auto,
     preferredWindowSize: Option[PreferredWindowSize] = None,
     frameTimings: FrameTimings = FrameTimings(),
-    title: String = WindowTitle
+    title: String = WindowTitle,
+    placement: Option[com.serenity.ui.host.WindowPlacement] = None
   ): Resource[IO, SwingWindow] =
     Resource.make(
       IO.blocking {
@@ -592,9 +591,10 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
           chromeMode,
           chromeMetrics,
           frameTimings,
-          windowTitle = title
+          windowTitle = title,
+          initialPlacement = placement
         )
-        win.start()
+        win.start(placement)
         win
       }
     )(win => IO.blocking(win.stop()))

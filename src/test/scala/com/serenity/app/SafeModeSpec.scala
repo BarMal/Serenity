@@ -9,6 +9,7 @@ import com.serenity.command.{CommandRegistry, SafeModeCommands}
 import com.serenity.config.AppConfig
 import com.serenity.lsp.config.{LanguageId, LspServerRegistry}
 import com.serenity.state.models.{AppState, ConfirmAction, ConfirmPrompt, Modal, StatusLineText}
+import com.serenity.ui.host.{WindowPlacement, WindowPlacementStore}
 import com.serenity.ui.presets.{UiPreset, UiPresetStore}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -127,6 +128,22 @@ class SafeModeSpec extends AnyFlatSpec with Matchers:
     Files.exists(root.resolve("ui-presets.json")) shouldBe true
     plan.uiPresetStore(Some(root)).list().unsafeRunSync().map(_.name) should contain("Mine")
     plan.uiPresetStore(Some(root)) should not be UiPresetStore.default
+  }
+
+  "StartupRecovery.Plan.windowPlacementStore" should "keep the window's placement beside the scratch session" in {
+    val root = TestTemp.directory("serenity-safe-window")
+    val plan = StartupRecovery.Plan(safeMode = true, notices = Nil)
+
+    plan.windowPlacementStore(Some(root)).write(WindowPlacement(10, 20, 800, 600, maximized = false)).unsafeRunSync()
+
+    Files.exists(root.resolve("window.json")) shouldBe true
+  }
+
+  it should "keep it in ~/.serenity for any other launch, even on a session root of its own" in {
+    val plan = StartupRecovery.Plan(safeMode = false, notices = Nil)
+
+    plan.windowPlacementStore(Some(TestTemp.directory("serenity-own-root"))) shouldBe WindowPlacementStore.default
+    plan.windowPlacementStore(None) shouldBe WindowPlacementStore.default
   }
 
   "The command palette" should "offer Restart in Safe Mode, Restart Normally and Reset Settings" in {

@@ -10,6 +10,7 @@ import com.serenity.diagnostics.{CrashRecord, CrashReport, PreviousRun, RuntimeI
 import com.serenity.state.manager.StartupRecoveryState
 import com.serenity.state.models.AppState
 import com.serenity.state.reducers.FallbackHeaderReducer
+import com.serenity.ui.host.WindowPlacementStore
 import com.serenity.ui.presets.UiPresetStore
 
 /** What this launch does about recovery, decided once from the command line, the crash guard and the resets already
@@ -72,6 +73,14 @@ object StartupRecovery:
       sessionRoot
         .filter(_ => safeMode)
         .fold(UiPresetStore.default)(root => UiPresetStore(root.resolve("ui-presets.json")))
+
+    /** Safe mode keeps the window's placement beside its scratch session too, so a recovery launch neither reopens at
+      * nor overwrites the user's. Any other launch keeps it in `~/.serenity`.
+      */
+    def windowPlacementStore(sessionRoot: Option[Path]): WindowPlacementStore =
+      sessionRoot
+        .filter(_ => safeMode)
+        .fold(WindowPlacementStore.default)(root => WindowPlacementStore(root.resolve("window.json")))
 
     def appliedTo(state: AppState): AppState =
       val applied = StartupRecoveryState.applied(state, safeMode, crashLoopAfter, unexpectedExit, layoutPins)
