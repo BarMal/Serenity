@@ -52,12 +52,12 @@ class SettingsSearchMessagesSpec extends AnyFlatSpec with Matchers:
   }
 
   "The Settings key hints" should "leave out Left/Right on a page where no row can change" in {
-    resolved(runner.openSettings).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back")
+    resolved(runner.openSettings).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc close")
   }
 
   it should "offer Left/Right on a page with a row they change" in {
     val layout =
       runner.openSettingsAt("settings-interface-layout", Some("palette-section-headings"), "section headings")
 
-    resolved(layout).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back • ←→ change")
+    resolved(layout).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter apply • Esc back • ←→ change")
   }
