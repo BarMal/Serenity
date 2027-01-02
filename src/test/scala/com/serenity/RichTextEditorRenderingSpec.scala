@@ -330,7 +330,7 @@ class RichTextEditorRenderingSpec extends AnyFlatSpec with Matchers:
       List(
         com.serenity.richtext.RichTextParagraph.plain(
           "Centered",
-          alignment = ParagraphAlignment.Center
+          alignment = Some(ParagraphAlignment.Center)
         )
       )
     )

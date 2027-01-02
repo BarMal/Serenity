@@ -144,10 +144,10 @@ class ParagraphTreeSpec extends AnyFlatSpec with Matchers:
 
   it should "map every paragraph while preserving shape" in {
     val tree   = ParagraphTree.fromParagraphs(linear(500))
-    val mapped = tree.mapAll(p => p.copy(alignment = ParagraphAlignment.Center))
+    val mapped = tree.mapAll(p => p.copy(alignment = Some(ParagraphAlignment.Center)))
 
     mapped.paragraphCount shouldBe 500
-    mapped.toParagraphs.forall(_.alignment == ParagraphAlignment.Center) shouldBe true
+    mapped.toParagraphs.forall(_.alignment.contains(ParagraphAlignment.Center)) shouldBe true
   }
 
   it should "short circuit existsAny once a match is found" in {

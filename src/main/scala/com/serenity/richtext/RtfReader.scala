@@ -310,7 +310,7 @@ private[richtext] object RtfReader:
     val style   = header.resolvedParagraphStyles.getOrElse(state.paragraphStyle, RtfResolvedStyle.empty)
     val paragraph = RichTextParagraph(
       runs = flushed.runs.toList,
-      alignment = state.alignment.orElse(style.alignment).getOrElse(ParagraphAlignment.Left),
+      alignment = state.alignment.orElse(style.alignment),
       role = role(state, header)
     ).normalized
     flushed.copy(paragraphs = flushed.paragraphs :+ paragraph, runs = Vector.empty)

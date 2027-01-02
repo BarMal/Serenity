@@ -251,7 +251,7 @@ class RichTextFormatCommandSpec extends AnyFlatSpec with Matchers with StateMana
     val buffer = stateManager.getCurrentState.unsafeRunSync().persisted.buffers(bufferId)
     buffer.document.isDirty shouldBe true
     buffer.richText.richTextDocument.map(_.paragraphs.map(_.alignment)) shouldBe Some(
-      List(ParagraphAlignment.Left, ParagraphAlignment.Center, ParagraphAlignment.Center)
+      List(None, Some(ParagraphAlignment.Center), Some(ParagraphAlignment.Center))
     )
   }
 

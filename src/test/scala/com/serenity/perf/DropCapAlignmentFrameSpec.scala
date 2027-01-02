@@ -25,7 +25,7 @@ class DropCapAlignmentFrameSpec extends AnyFlatSpec with Matchers with ColdFrame
     RichTextDocument(
       (1 to 4).toList.flatMap { chapter =>
         List(
-          RichTextParagraph(List(RichTextRun(words(40, s"c$chapter"))), alignment, ParagraphRole.dropCap(lines)),
+          RichTextParagraph(List(RichTextRun(words(40, s"c$chapter"))), Some(alignment), ParagraphRole.dropCap(lines)),
           RichTextParagraph(List(RichTextRun(words(30, s"b$chapter"))))
         )
       }

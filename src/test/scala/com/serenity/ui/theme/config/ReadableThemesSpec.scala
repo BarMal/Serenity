@@ -15,7 +15,22 @@ class ReadableThemesSpec extends AnyFlatSpec with Matchers:
 
   import Theme.contrastRatio
 
-  private val names = List("paper-dark", "harbour-light", "graphite-light", "high-contrast-light")
+  private val families = List(
+    "vellum",
+    "basalt",
+    "pewter",
+    "cinder",
+    "chalk",
+    "loam",
+    "sorbet",
+    "broadsheet",
+    "phosphor",
+    "glasshouse",
+    "voltage"
+  )
+
+  private val names = List("paper-dark", "harbour-light", "graphite-light", "high-contrast-light") ++
+    families.flatMap(family => List(s"$family-light", s"$family-dark"))
 
   /** Graphite leaves strings in the text's colour, in both its forms: their quotation marks show them. */
   private val plainStrings = Set("graphite-light")
@@ -44,6 +59,7 @@ class ReadableThemesSpec extends AnyFlatSpec with Matchers:
     s"The $name theme" should "be offered, and load under its own name" in {
       loader.listBundledThemes.unsafeRunSync() should contain(name)
       theme.name shouldBe name
+      isDark(theme) shouldBe name.endsWith("-dark")
     }
 
     it should "set body text at 10:1 or better, and quiet text at 5.4:1, or 7:1 on a dark page" in {

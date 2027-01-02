@@ -178,12 +178,18 @@ object CommandRunnerSurfaceComposition:
       runner.settingsSurfaceBreadcrumbLabels,
       Option.when(searchTerm.nonEmpty)(searchTerm)
     )
-    val selectedAction = CommandPaletteContentResolver.settingsSurfaceSelectedAction(runner, items.lift(selectedIndex))
     val footer =
       if showKeyHints then runner.statusMessage
       else
         runner.statusMessage.orElse(
-          Some(KeyHintVocabulary.footer(selectedAction.toLowerCase, "back", selectedIndex + 1, items.length))
+          Some(
+            KeyHintVocabulary.footer(
+              CommandPaletteContentResolver.settingsEnterAction(runner, items.lift(selectedIndex)),
+              CommandPaletteContentResolver.settingsEscapeAction(runner),
+              selectedIndex + 1,
+              items.length
+            )
+          )
         )
     val keyHint = Option.when(showKeyHints)(CommandPaletteContentResolver.settingsSurfaceKeyHintText(runner))
 

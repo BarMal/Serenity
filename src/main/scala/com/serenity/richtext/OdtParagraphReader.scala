@@ -35,7 +35,7 @@ private[richtext] object OdtParagraphReader:
   def read(element: Element, blockIndex: Int, context: OdtReadContext): RichTextParagraph =
     val styleName      = attribute(element, TextNs, "style-name")
     val paragraphStyle = styleName.flatMap(context.styles.paragraphStyles.get)
-    val alignment      = paragraphStyle.map(_.alignment).getOrElse(ParagraphAlignment.Left)
+    val alignment      = paragraphStyle.flatMap(_.alignment)
     val role =
       if isElement(element, TextNs, "h") then
         ParagraphRole.Heading(attribute(element, TextNs, "outline-level").flatMap(_.toIntOption).getOrElse(1).max(1))

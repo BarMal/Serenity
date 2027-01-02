@@ -12,6 +12,10 @@ private[command] object CommandRunnerSearch:
 
   private val NonAlphanumericRun: Pattern = Pattern.compile("[^\\p{L}\\p{N}]+")
 
+  /** Settings are searched only from three letters on; a shorter query leaves the groups listed as they were. */
+  private[command] def searchesSettings(term: String): Boolean =
+    normalizedSearchTerm(term).length >= 3
+
   private[command] def normalizedSearchTerm(term: String): String =
     val unquoted = term.trim.stripPrefix("\"").stripSuffix("\"").toLowerCase(Locale.ROOT)
     NonAlphanumericRun.matcher(unquoted).replaceAll(" ").trim

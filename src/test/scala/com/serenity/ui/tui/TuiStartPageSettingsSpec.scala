@@ -12,7 +12,7 @@ class TuiStartPageSettingsSpec extends TuiSpec:
       _ <- TuiScript(_.stateManager.applyEvent(RunCommand("open-settings")))
       _ <- verifyWithoutCaret("settings over the start page") { screen =>
         screen.containsText("Code or prose mode and panels") shouldBe true
-        screen.rowOf("Esc back").isDefined shouldBe true
+        screen.rowOf("Esc close").isDefined shouldBe true
       }
     yield ()
   }
