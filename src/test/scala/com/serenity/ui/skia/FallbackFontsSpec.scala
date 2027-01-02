@@ -109,7 +109,7 @@ class FallbackFontsSpec extends AnyFlatSpec with Matchers:
     val alphabet = Ideographs.take(150) ++ Syllables.take(150) ++ (0x3041 to 0x3096) ++ (0x30a1 to 0x30fa) ++
       Vector(0x1f642, 0x1f680, 0x2502, 0x2192) ++ ('a' to 'z').map(_.toInt) ++ Vector.fill(20)(' '.toInt)
     val shaping  = ShapingFont(new Font(base, 12f), ligatures = true)
-    val byScript = new SkiaShapedTextCache()
+    val byScript = new SkiaShapedTextCache(fallbacks = FallbackFonts.system)
     val oneByOne = new SkiaShapedTextCache(fallbacks = FallbackFonts.askingForEach)
     val different = Vector
       .fill(300)(

@@ -12,6 +12,8 @@ final private[perf] class SurfaceFrames(steps: List[AppState], damage: (AppState
   private val transitions: List[(AppState, Damage)] =
     (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))
 
+  def sameDocument: Boolean = steps.map(_.persisted).map(shown => (shown.buffers, shown.config)).distinct.sizeIs == 1
+
   private val remaining = Iterator.continually(transitions).flatten
   private val _         = steps.lastOption.foreach(frames.render(_, Damage.Everything))
 
