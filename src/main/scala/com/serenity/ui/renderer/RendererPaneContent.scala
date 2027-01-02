@@ -89,6 +89,7 @@ object RendererPaneContent:
                 state.persisted.config,
                 context,
                 placement.snapshot,
+                FindHighlights.currentIn(state, buffer),
                 paintsCursor = TextGeometry.owningColumn(columnPlacements, _).exists(_ eq placement)
               )
             }.toList
@@ -102,7 +103,8 @@ object RendererPaneContent:
                   state.persisted.theme,
                   state.persisted.config,
                   context,
-                  snapshot
+                  snapshot,
+                  FindHighlights.currentIn(state, buffer)
                 )
               )
               .getOrElse(Nil)
@@ -201,7 +203,8 @@ object RendererPaneContent:
               state.persisted.theme,
               state.persisted.config,
               cursorContext,
-              placement.snapshot
+              placement.snapshot,
+              FindHighlights.currentIn(state, buf)
             )
           }
         case (Some(buf), Some(snap)) =>
@@ -211,7 +214,8 @@ object RendererPaneContent:
             state.persisted.theme,
             state.persisted.config,
             cursorContext,
-            snap
+            snap,
+            FindHighlights.currentIn(state, buf)
           )
         case _ => ()
     }
