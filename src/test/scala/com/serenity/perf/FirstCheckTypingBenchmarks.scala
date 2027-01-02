@@ -5,10 +5,11 @@ import scala.concurrent.duration.*
 import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.keystroke.events.InsertChar
-import com.serenity.setCursorPosition
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.models.{AppState, BufferId, PaneId}
+import com.serenity.state.manager.DamageProducer
+import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.testkit.StateManagerOwner
+import com.serenity.{FramePixels, setCursorPosition}
 
 /** Typing into a novel just opened, while its first spell check runs: what a writer meets at the start of every
   * session. Beside each row is the same typing once that check has finished, so the pair's difference is what the check
@@ -18,6 +19,8 @@ import com.serenity.testkit.StateManagerOwner
   * first is not missed.
   */
 private[perf] object FirstCheckTypingBenchmarks:
+
+  given com.serenity.rope.Balance = com.serenity.rope.Balance.default
 
   /** The first narration paragraph, on the first screen. */
   private val CaretLine   = 4
@@ -47,6 +50,14 @@ private[perf] object FirstCheckTypingBenchmarks:
       opening.stateManager.applyEvent(InsertChar(letters.next())).unsafeRunSync()
       (System.nanoTime() - started) / 1e6
 
+    /** Types one letter and draws the 2x frame of what it changed: the span from key to pixels. */
+    def keyWithFrame(): (Damage, FramePixels) =
+      val before = state
+      val _      = key()
+      val after  = state
+      val damage = DamageProducer.forTransition(before, after)
+      (damage, opening.frames.render(after, damage))
+
     /** Types [[BurstKeys]] letters, one every [[Cadence]], and gives the slowest. */
     def burst(): Double =
       val start = System.nanoTime()
@@ -63,7 +74,7 @@ private[perf] object FirstCheckTypingBenchmarks:
     * The check begins as the first frame is presented and takes 50 to 120 ms, so a fixture that merely waited for it to
     * begin would hand over a check already ending, or already over on a cold first call.
     */
-  private def opened(settled: Boolean)(using StateManagerOwner): Typing =
+  private def opened(settled: Boolean, drawn: Boolean = false)(using StateManagerOwner): Typing =
     val begun   = Deferred.unsafe[IO, Unit]
     val release = Deferred.unsafe[IO, Unit]
     val armed   = Ref.unsafe[IO, Boolean](false)
@@ -81,6 +92,10 @@ private[perf] object FirstCheckTypingBenchmarks:
     stateManager
       .setCursorPosition(shown.persisted.layout.activeEditorPaneId.getOrElse(PaneId(0)), CaretLine, CaretColumn)
       .unsafeRunSync()
+    // A row that draws the key's frame starts from the caret drawn where the key lands.
+    if drawn then
+      val placed = stateManager.getCurrentState.unsafeRunSync()
+      val _      = opening.frames.render(placed, DamageProducer.forTransition(shown, placed))
     if settled then opening.settle()
     else (begun.get.timeout(30.seconds) >> release.complete(())).void.unsafeRunSync()
     Typing(opening, id)
@@ -107,10 +122,22 @@ private[perf] object FirstCheckTypingBenchmarks:
       run = _.burst()
     )
 
+  private def keyAndFrame(name: String, settled: Boolean): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh(name, 2, 8)(opened(settled, drawn = true))(
+      verify = verified(name, _, settled, 1) { typing =>
+        val (damage, pixels) = typing.keyWithFrame()
+        assert(damage != Damage.Everything, s"$name: the key damaged the whole frame")
+        assert(LaptopFrameBenchmarks.hasPixels(pixels), s"$name: the key's frame drew nothing")
+      },
+      run = _.keyWithFrame()
+    )
+
   def benchmarks: List[BenchmarkRunner.Benchmark] =
     List(
       oneKey("novel.typing.during_first_check", settled = false),
       burstOfKeys("novel.typing.during_first_check.burst_worst", settled = false),
       oneKey("novel.typing.after_first_check", settled = true),
-      burstOfKeys("novel.typing.after_first_check.burst_worst", settled = true)
+      burstOfKeys("novel.typing.after_first_check.burst_worst", settled = true),
+      keyAndFrame("novel.typing.during_first_check.with_frame", settled = false),
+      keyAndFrame("novel.typing.after_first_check.with_frame", settled = true)
     )

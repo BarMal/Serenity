@@ -12,7 +12,7 @@ import com.serenity.state.reducers.{
   SurfaceEffect,
   ThemeEventReducer
 }
-import com.serenity.ui.theme.Theme
+import com.serenity.ui.theme.{ListedTheme, Theme, ThemeTone}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -23,11 +23,16 @@ class ThemePickerSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val themes = List("light", "dark", "mocha")
+  private val themes =
+    List(
+      ListedTheme("dark", Some(ThemeTone.Dark)),
+      ListedTheme("light", Some(ThemeTone.Light)),
+      ListedTheme("mocha", Some(ThemeTone.Dark))
+    )
 
-  private def opened(names: List[String] = themes, theme: Theme = Theme.dark): ReducerResult =
+  private def opened(listed: List[ListedTheme] = themes, theme: Theme = Theme.dark): ReducerResult =
     val state = AppState.initial.copy(persisted = AppState.initial.persisted.copy(theme = theme))
-    PopupSurfaceReducer.openThemePicker(names, state).getOrElse(fail("expected the theme chooser to open"))
+    PopupSurfaceReducer.openThemePicker(listed, state).getOrElse(fail("expected the theme chooser to open"))
 
   private def shown(state: AppState): ListPicker =
     state.modalSurface
@@ -53,18 +58,80 @@ class ThemePickerSpec extends AnyFlatSpec with Matchers:
 
     picker.title shouldBe "Theme"
     picker.items.toOption.toList.flatMap(_.items) shouldBe List(
-      ListChoice("light", None, ThemeCommands.applyTheme("light"), preview = Some(ThemeCommands.applyTheme("light"))),
+      ListChoice(
+        "light",
+        None,
+        ThemeCommands.applyTheme("light"),
+        preview = Some(ThemeCommands.applyTheme("light")),
+        section = Some("Light")
+      ),
       ListChoice(
         "dark",
         Some("current"),
         ThemeCommands.applyTheme("dark"),
-        preview = Some(ThemeCommands.applyTheme("dark"))
+        preview = Some(ThemeCommands.applyTheme("dark")),
+        section = Some("Dark")
       ),
-      ListChoice("mocha", None, ThemeCommands.applyTheme("mocha"), preview = Some(ThemeCommands.applyTheme("mocha")))
+      ListChoice(
+        "mocha",
+        None,
+        ThemeCommands.applyTheme("mocha"),
+        preview = Some(ThemeCommands.applyTheme("mocha")),
+        section = Some("Dark")
+      )
     )
     picker.selectedChoice.map(_.label) shouldBe Some("dark")
     picker.onDismiss shouldBe Some(ThemeCommands.applyTheme("dark"))
     result.effects shouldBe Nil
+  }
+
+  private def sections(picker: ListPicker): List[(Option[String], List[String])] =
+    picker.items.toOption.toList
+      .flatMap(_.items)
+      .foldLeft(List.empty[(Option[String], List[String])]) {
+        case ((section, names) :: before, choice) if section == choice.section =>
+          (section, names :+ choice.label) :: before
+        case (before, choice) => (choice.section, List(choice.label)) :: before
+      }
+      .reverse
+
+  it should "list light themes then dark ones, each in the order given, and last any it could not read" in {
+    val mixed = List(
+      ListedTheme("ash", Some(ThemeTone.Dark)),
+      ListedTheme("broken", None),
+      ListedTheme("chalk", Some(ThemeTone.Light)),
+      ListedTheme("dusk", Some(ThemeTone.Dark)),
+      ListedTheme("eggshell", Some(ThemeTone.Light))
+    )
+
+    sections(shown(opened(mixed).state)) shouldBe List(
+      Some("Light") -> List("chalk", "eggshell"),
+      Some("Dark")  -> List("ash", "dusk"),
+      Some("Other") -> List("broken")
+    )
+  }
+
+  it should "keep its sections while narrowed, leaving out one with no match" in {
+    val typed = press(InsertChar('k'), opened().state)
+    sections(shown(typed.state)) shouldBe List(Some("Dark") -> List("dark"))
+
+    val both = List("dawn-light" -> ThemeTone.Light, "dawn-dark" -> ThemeTone.Dark, "ember" -> ThemeTone.Dark)
+      .map((name, tone) => ListedTheme(name, Some(tone)))
+    val narrowed = press(InsertChar('w'), opened(both).state)
+    sections(shown(narrowed.state)) shouldBe List(
+      Some("Light") -> List("dawn-light"),
+      Some("Dark")  -> List("dawn-dark")
+    )
+  }
+
+  it should "preview across the two sections in one list, and restore on Escape from either" in {
+    val up = press(MoveUp, opened().state)
+    up.effects shouldBe List(AppEffect.ExecuteCommandUnrecorded(ThemeCommands.applyTheme("light")))
+    shown(up.state).selectedChoice.flatMap(_.section) shouldBe Some("Light")
+
+    val dismissed = press(Escape, up.state)
+    dismissed.effects shouldBe List(AppEffect.ExecuteCommandUnrecorded(ThemeCommands.applyTheme("dark")))
+    dismissed.state.modalSurface shouldBe None
   }
 
   it should "preview each theme it moves onto, without recording it as a use" in {

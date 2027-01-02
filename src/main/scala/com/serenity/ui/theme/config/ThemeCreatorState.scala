@@ -122,6 +122,12 @@ object ThemeCreatorState:
           config => config.ui.activePane.orElse(config.ui.panelBorder).getOrElse(config.ui.border),
           updateUi((ui, value) => ui.copy(activePane = Some(value)))
         ),
+        Descriptor(
+          "ui.focus",
+          "Focus",
+          config => config.ui.focus.getOrElse(config.ui.border),
+          updateUi((ui, value) => ui.copy(focus = Some(value)))
+        ),
         uiToken(
           "ui.text-selection.foreground",
           "Selected Text Foreground",
@@ -134,6 +140,20 @@ object ThemeCreatorState:
           "Selected Text Background",
           ui => ui.textSelection.getOrElse(ui.highlighted),
           (ui, token) => ui.copy(textSelection = Some(token)),
+          foreground = false
+        ),
+        uiToken(
+          "ui.added.foreground",
+          "Added Foreground",
+          addedInUse,
+          (ui, token) => ui.copy(added = Some(token)),
+          foreground = true
+        ),
+        uiToken(
+          "ui.added.background",
+          "Added Background",
+          addedInUse,
+          (ui, token) => ui.copy(added = Some(token)),
           foreground = false
         )
       ) ++
@@ -163,6 +183,13 @@ object ThemeCreatorState:
         optionalSyntax(ThemeFieldSchema.errorField),
         optionalSyntax(ThemeFieldSchema.normalField)
       )
+
+  private def addedInUse(ui: UiColors): UiTokenConfig =
+    ui.added.getOrElse(
+      ThemeConfigWriter.tokenConfig(
+        ColorParser.parseColor(ui.background).fold(_ => Theme.AddedOnDark, Theme.addedFor)
+      )
+    )
 
   private def updateUi(update: (UiColors, String) => UiColors): (ThemeConfig, String) => ThemeConfig =
     (config, value) => config.copy(ui = update(config.ui, normalizeColorInput(value)))

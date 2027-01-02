@@ -3,7 +3,7 @@ package com.serenity.ui.theme.config
 import cats.effect.IO
 import cats.syntax.all.*
 import com.serenity.state.models.AppState
-import com.serenity.ui.theme.{DefaultThemeName, DefaultThemes, Theme}
+import com.serenity.ui.theme.{DefaultThemeName, DefaultThemes, ListedTheme, Theme}
 import org.slf4j.LoggerFactory
 
 /** Application-level theme manager that integrates with AppState */
@@ -46,6 +46,9 @@ class AppThemeManager:
   /** List all available themes */
   def listAvailableThemes: IO[List[String]] =
     configurableManager.listAvailableThemes
+
+  def listed(names: List[String]): IO[List[ListedTheme]] =
+    names.parTraverse(name => configurableManager.toneOf(name).map(ListedTheme(name, _)))
 
   /** Load a specific theme without setting it as current */
   def loadTheme(themeName: String): IO[Theme] =

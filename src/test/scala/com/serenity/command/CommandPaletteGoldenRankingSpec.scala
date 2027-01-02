@@ -117,24 +117,24 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     ),
     "dark" -> List(
       "command:toggle-theme",
+      "setting:settings-follow-system/follow-system-dark",
+      "setting:settings-follow-system/follow-system-theme",
       "group:settings-follow-system",
-      "command:toggle-markdown-preview-panel",
-      "command:markdown-toggle-read",
-      "command:toggle-bookmark"
+      "command:toggle-markdown-preview-panel"
     ),
     "font size" -> List(
       "setting:settings-font-sizes/font-sizes-code",
       "setting:settings-font-sizes/font-sizes-prose",
       "setting:settings-font-sizes/font-sizes-ui",
-      "setting:settings-text-scale/text-scale-mode",
-      "setting:settings-font-sizes/set-all-font-sizes"
+      "setting:settings-export/setting-export.typography.font_size",
+      "setting:settings-font-sizes/undo-font-size-change"
     ),
     "font" -> List(
-      "group:settings-font-sizes",
-      "group:settings-code-font",
-      "group:settings-ui-font",
-      "group:settings-preset-edit",
-      "command:focus-comments-panel"
+      "setting:settings-font-sizes/font-sizes-code",
+      "setting:settings-font-sizes/font-sizes-prose",
+      "setting:settings-font-sizes/font-sizes-ui",
+      "setting:settings-export/setting-export.typography.font_size",
+      "setting:settings-typography/setting-typography.fallback.families"
     ),
     "tab" -> List(
       "setting:settings-keymap-editor/keymap-editor-tab",
@@ -154,23 +154,23 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:split-pane-horizontal",
       "command:split-pane-vertical",
       "command:apply-documentation-preset",
-      "group:settings-document-defaults",
-      "group:settings-keymap-global-navigation"
+      "setting:settings-keymap-global-navigation/keymap-global-split_pane_horizontal",
+      "setting:settings-keymap-global-navigation/keymap-global-split_pane_vertical"
     ),
     "close" -> List(
       "command:close",
       "command:close-all",
       "command:close-others",
       "command:close-pane",
-      "group:settings-keymap-global-navigation"
+      "setting:settings-keymap-global-files/keymap-global-close_tab"
     ),
     // #3225: Go to Heading's description fuzzy-matches this query, ahead of the project commands.
     "undo" -> List(
       "command:undo",
       "setting:settings-keymap-global-editing/keymap-global-undo",
       "command:redo",
-      "command:go-to-heading",
-      "command:project-test"
+      "setting:settings-font-sizes/undo-font-size-change",
+      "command:go-to-heading"
     ),
     "find" -> List(
       "command:find",
@@ -203,7 +203,7 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     "rename" -> List(
       "command:rename-session",
       "command:lsp-rename",
-      "group:settings-preset-edit",
+      "setting:settings-preset-edit/ui-preset-rename",
       "command:restart-safe-mode",
       "command:reopen-with-encoding"
     ),
@@ -217,9 +217,9 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     "key" -> List(
       "command:toggle-shortcuts-help",
       "command:focus-notice",
-      "group:settings-interface-layout",
-      "group:settings-keymap-editor",
-      "group:settings-keymap-command-runner"
+      "setting:settings-keymap-global-view/keymap-global-open_keyword_note",
+      "setting:settings-interface-layout/command-runner-key-hints",
+      "setting:settings-summon/summon-lock"
     ),
     "preset" -> List(
       "command:apply-code-preset",
@@ -230,10 +230,10 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
     ),
     "wrap" -> List(
       "command:toggle-block-comment",
-      "group:settings-text-display",
-      "command:show-build-details",
-      "command:toggle-recent-in-mode",
-      "command:open-settings"
+      "setting:settings-text-display/setting-editor.wrap_column",
+      "setting:settings-text-display/line-wrap",
+      "setting:settings-text-display/visual-line-navigation",
+      "group:settings-text-display"
     ),
     // #3225: Go to Heading's description fuzzy-matches this query too.
     "tgogle theme" -> List(
@@ -277,8 +277,8 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "command:open-chapter-note",
       "command:toggle-chapter-ghosts",
       "command:toggle-notes-pin",
-      "group:settings-keymap-global-view",
-      "command:export-manuscript"
+      "setting:settings-chapter-openings/setting-openings.enabled",
+      "setting:settings-document-defaults/setting-document.chapter_ghosts"
     ),
     "darlings" -> List(
       "command:cut-to-darlings",
@@ -298,15 +298,15 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "setting:settings-font-sizes/font-sizes-code",
       "setting:settings-font-sizes/font-sizes-prose",
       "setting:settings-font-sizes/font-sizes-ui",
-      "setting:settings-text-scale/text-scale-mode",
-      "setting:settings-font-sizes/set-all-font-sizes"
+      "setting:settings-rich-text/rich-text-font-size",
+      "setting:settings-export/setting-export.typography.font_size"
     ),
     "spell" -> List(
       "command:show-spelling-suggestions",
       "group:settings-language-tools",
-      "group:settings-preset-edit",
       "command:ignore-misspelled-word-once",
-      "command:ignore-misspelled-word"
+      "command:ignore-misspelled-word",
+      "command:add-word-to-dictionary"
     ),
     "export" -> List(
       "command:export-manuscript",
