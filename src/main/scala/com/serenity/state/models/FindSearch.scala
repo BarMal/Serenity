@@ -195,7 +195,12 @@ object FindNavigation:
       )
 
 /** One match painted in the text: `current` is the selected one. */
-final case class FindHighlight(start: CursorPosition, end: CursorPosition, current: Boolean)
+final case class FindHighlight(start: CursorPosition, end: CursorPosition, current: Boolean):
+
+  /** Whether a caret at `position` is drawn over the match. One at its end stands beside it. */
+  def covers(position: CursorPosition): Boolean =
+    val order = summon[Ordering[CursorPosition]]
+    order.lteq(start, position) && order.lt(position, end)
 
 object FindHighlights:
 
@@ -216,24 +221,34 @@ object FindHighlights:
     FindPattern.compile(findState.query, findState.options).toOption.fold(none) { pattern =>
       val scan     = FindScan(content, pattern)
       val selected = findState.resultSet.selectedResult
-      val highlights = findState.results.iterator
+      findState.results.iterator
         .filter(result => lines.contains(result.line))
-        .flatMap { result =>
-          val offset = scan.offsetOf(result)
-          scan.spanAt(offset).filter(_ => content.offsetToLineColumn(offset) == (result.line, result.column)).map {
-            span =>
-              val (endLine, endColumn) = content.offsetToLineColumn(span.end)
-              FindHighlight(
-                CursorPosition(result.line, result.column),
-                CursorPosition(endLine, endColumn),
-                selected.contains(result)
-              )
-          }
-        }
-      highlights
+        .flatMap(result => stillMatching(content, scan, result, selected.contains(result)))
         .flatMap(highlight => (highlight.start.line to highlight.end.line).filter(lines.contains).map(_ -> highlight))
         .toList
         .groupMap(_._1)(_._2)
+    }
+
+  /** The selected match in `buffer`, while it is painted. */
+  def currentIn(state: AppState, buffer: Buffer): Option[FindHighlight] =
+    for
+      found    <- paintedFindState(state, buffer.id)
+      selected <- found.resultSet.selectedResult
+      pattern  <- FindPattern.compile(found.query, found.options).toOption
+      content = buffer.document.content
+      current <- stillMatching(content, FindScan(content, pattern), selected, current = true)
+    yield current
+
+  private def stillMatching(
+    content: Rope,
+    scan: FindScan,
+    result: FindResult,
+    current: Boolean
+  ): Option[FindHighlight] =
+    val offset = scan.offsetOf(result)
+    scan.spanAt(offset).filter(_ => content.offsetToLineColumn(offset) == (result.line, result.column)).map { span =>
+      val (endLine, endColumn) = content.offsetToLineColumn(span.end)
+      FindHighlight(CursorPosition(result.line, result.column), CursorPosition(endLine, endColumn), current)
     }
 
   def findSurfaceOpen(state: AppState): Boolean =
