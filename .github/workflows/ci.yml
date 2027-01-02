@@ -243,6 +243,7 @@ jobs:
             scripts.test_desktop_publish_workflow \
             scripts.test_draft_changes \
             scripts.test_ensure_xvfb \
+            scripts.test_first_check_order \
             scripts.test_footprint_parse \
             scripts.test_hang_dump_script \
             scripts.test_hyprland_float \
