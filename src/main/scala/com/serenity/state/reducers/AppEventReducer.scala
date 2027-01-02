@@ -22,10 +22,8 @@ object AppEventReducer:
         ReducerResult.withEffect(state, AppEffect.CompleteQuit)
 
       case ToggleCommandRunner =>
-        if state.startPageSurface.isDefined then openDocumentTo(state, "use the command palette")
-        else
-          val abandoned = SettingsPreviewReducer.revert(state)
-          ReducerResult(toggleCommandRunner(abandoned.state, registry), abandoned.effects)
+        val abandoned = SettingsPreviewReducer.revert(state)
+        ReducerResult(toggleCommandRunner(abandoned.state, registry), abandoned.effects)
 
       case SettingsPreviewAbandoned =>
         ReducerResult.withEffect(state, AppEffect.Settings(SettingsEffect.ReapplyConfig))

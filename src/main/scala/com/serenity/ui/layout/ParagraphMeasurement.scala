@@ -173,7 +173,7 @@ private[layout] object ParagraphMeasurement:
     limit: Int,
     width: Float
   ): Option[SegmentFit] =
-    val firstOver  = edges.indexWhere(_ > width)
+    val firstOver  = PrimitiveArrays.indexWhere(edges)(_ > width)
     val maxFitting = if firstOver < 0 then limit else firstOver - 1
     val nearFit    = maxFitting >= 0 && width - edges(maxFitting) < DecisionGuardPx
     val nearOver   = firstOver >= 0 && edges(firstOver) - width < DecisionGuardPx

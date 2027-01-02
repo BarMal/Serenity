@@ -2,6 +2,7 @@ package com.serenity.ui.renderer
 
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.SemanticToken
+import com.serenity.richtext.ParagraphRole
 import com.serenity.state.models.{AppState, Buffer, TextVisualLine}
 import com.serenity.state.reducers.CompositionPreview
 import com.serenity.ui.layout.TextLayoutSnapshot
@@ -57,21 +58,31 @@ private[renderer] object RendererLineSegments:
       val runs = view.runsOn(visualLine.bufferLine, line)
       if runs.isEmpty then base
       else
-        val segments = base.getOrElse(highlighted(visualLine, theme, buffer, state, context, semanticTokens))
+        // A dimmed heading is restyled in its own colours first, which the dimming then keeps; its hidden markers are
+        // painted in the background and stay hidden.
+        val dimmedHeading = !activeBodyLine(visualLine.bufferLine) && MarkdownSourceStyling.headingLevel(line).isDefined
+        val segments =
+          if dimmedHeading then highlighted(visualLine, theme, buffer, state, context, semanticTokens)
+          else base.getOrElse(highlighted(visualLine, theme, buffer, state, context, semanticTokens))
+        val restyled = MarkdownInlineStyling.restyle(
+          segments,
+          runs,
+          visualLine.startColumn,
+          view.hidesMarkersOn(visualLine.bufferLine),
+          theme,
+          view.baseIsMonospaced,
+          context.fontForBuffer(buffer).sizePt,
+          snapshot.headings,
+          // A table row placed by its stops keeps every column, hidden or not, so the painter can find each one's
+          // glyph and style by its column.
+          onCells = !snapshot.usesMeasuredLayout && !visualLine.row.placedByStops
+        )
         Some(
-          MarkdownInlineStyling.restyle(
-            segments,
-            runs,
-            visualLine.startColumn,
-            view.hidesMarkersOn(visualLine.bufferLine),
-            theme,
-            view.baseIsMonospaced,
-            context.fontForBuffer(buffer).sizePt,
-            snapshot.headings,
-            // A table row placed by its stops keeps every column, hidden or not, so the painter can find each one's
-            // glyph and style by its column.
-            onCells = !snapshot.usesMeasuredLayout && !visualLine.row.placedByStops
-          )
+          if !dimmedHeading then restyled
+          else
+            restyled.map(segment =>
+              if segment.foregroundColor == theme.background then segment else dimmedHeadingSegment(segment, theme)
+            )
         )
 
   /** A row of highlighted Markdown source, cut from its whole logical line: the rows a heading, a quotation or a code
@@ -100,7 +111,9 @@ private[renderer] object RendererLineSegments:
           visualLine.startColumn,
           visualLine.endColumn
         )
-        if activeBodyLine(visualLine.bufferLine) then row else row.map(muted(_, theme))
+        if activeBodyLine(visualLine.bufferLine) then row
+        else if MarkdownSourceStyling.headingLevel(line).isDefined then row.map(dimmedHeadingSegment(_, theme))
+        else row.map(muted(_, theme))
       }
 
   private def highlighted(
@@ -146,7 +159,26 @@ private[renderer] object RendererLineSegments:
     else
       val baseSegments =
         richSegments.getOrElse(List(StyledText(visualLine.text, TextStyle.normal, theme.foreground, theme.background)))
-      Some(baseSegments.map(muted(_, theme)))
+      val heading = snapshot.richTextDocument
+        .flatMap(_.paragraphAt(visualLine.bufferLine))
+        .exists(_.role match
+          case ParagraphRole.Heading(_) => true
+          case _                        => false)
+      Some(baseSegments.map(if heading then dimmedHeadingSegment(_, theme) else muted(_, theme)))
 
   private def muted(segment: StyledText, theme: Theme): StyledText =
     segment.copy(foregroundColor = theme.muted, backgroundColor = theme.background)
+
+  /** How far a dimmed heading's own colour moves toward the muted colour. */
+  private val HeadingDimming = 0.5
+
+  /** A heading outside the focused body keeps its colour, dimmed, so a coloured heading stays recognisable; text in the
+    * plain text colour has no colour of its own to keep and dims as body text does.
+    */
+  private def dimmedHeadingSegment(segment: StyledText, theme: Theme): StyledText =
+    if segment.foregroundColor == theme.foreground then muted(segment, theme)
+    else
+      segment.copy(
+        foregroundColor = segment.foregroundColor.blendToward(theme.muted, HeadingDimming),
+        backgroundColor = theme.background
+      )

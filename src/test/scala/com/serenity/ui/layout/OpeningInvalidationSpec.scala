@@ -124,7 +124,7 @@ class OpeningInvalidationSpec extends AnyFlatSpec with Matchers:
 
   private def paragraphs(specs: (String, ParagraphRole, ParagraphAlignment)*): RichTextDocument =
     RichTextDocument(
-      specs.toList.map((text, role, alignment) => RichTextParagraph.plain(text, alignment, role))
+      specs.toList.map((text, role, alignment) => RichTextParagraph.plain(text, Some(alignment), role))
     ).normalized
 
   private def body(text: String)    = (text, ParagraphRole.Body, ParagraphAlignment.Left)

@@ -15,8 +15,12 @@ object KeyHintVocabulary:
   def completing(hints: String): String = hints + Separator + Complete
 
   def browse(enterAction: String, escapeAction: String, changesOptions: Boolean = false): String =
-    (List(Move, s"Enter $enterAction", s"Esc $escapeAction") ++ Option.when(changesOptions)(Change))
-      .mkString(Separator)
+    browseRow(Some(enterAction), escapeAction, changesOptions)
+
+  /** [[browse]] for a row where Enter may do nothing: then Enter is left out rather than named wrongly. */
+  def browseRow(enterAction: Option[String], escapeAction: String, changesOptions: Boolean): String =
+    (List(Move) ++ enterAction.map(action => s"Enter $action") ++ List(s"Esc $escapeAction") ++
+      Option.when(changesOptions)(Change)).mkString(Separator)
 
   /** What each key does, the keys by the names they are shown by. */
   def keys(hints: List[(String, String)]): String =
@@ -32,5 +36,5 @@ object KeyHintVocabulary:
   val recording: String = "Esc cancel"
 
   /** The transient footer: the same words as [[browse]] plus where the selection sits in the list. */
-  def footer(enterAction: String, escapeAction: String, position: Int, count: Int): String =
-    s"${browse(enterAction, escapeAction)}$Separator$position/${count.max(1)}"
+  def footer(enterAction: Option[String], escapeAction: String, position: Int, count: Int): String =
+    s"${browseRow(enterAction, escapeAction, changesOptions = false)}$Separator$position/${count.max(1)}"

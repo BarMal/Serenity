@@ -1216,7 +1216,6 @@ com.serenity.perf.PresentReportSpec	2	0.018
 com.serenity.state.manager.WorkflowTransitionsSpec	2	0.018
 com.serenity.state.reducers.EditorEventReducerOffsetSpec	2	0.018
 com.serenity.ui.layout.ScrollbarGeometrySpec	2	0.018
-com.serenity.CommandPaletteStateSpec	2	0.017
 com.serenity.PinnedMarkdownPreviewTextSpec	2	0.017
 com.serenity.StatusLineSpec	2	0.017
 com.serenity.diagnostics.FrameCountersSpec	2	0.017

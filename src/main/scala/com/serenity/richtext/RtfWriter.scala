@@ -74,12 +74,13 @@ private[richtext] object RtfWriter:
       case ParagraphRole.Heading(level) => s"\\s${level.max(1)}${outlineWord(level.max(1))}"
       case ParagraphRole.DropCap(lines) => s"\\dropcapli${lines.max(1)}\\dropcapt1"
 
-  private def alignmentWord(alignment: ParagraphAlignment): String =
+  private def alignmentWord(alignment: Option[ParagraphAlignment]): String =
     alignment match
-      case ParagraphAlignment.Left    => ""
-      case ParagraphAlignment.Center  => "\\qc"
-      case ParagraphAlignment.Right   => "\\qr"
-      case ParagraphAlignment.Justify => "\\qj"
+      case None                             => ""
+      case Some(ParagraphAlignment.Left)    => "\\ql"
+      case Some(ParagraphAlignment.Center)  => "\\qc"
+      case Some(ParagraphAlignment.Right)   => "\\qr"
+      case Some(ParagraphAlignment.Justify) => "\\qj"
 
   private def runText(run: RichTextRun, tables: Tables): String =
     val words = styleWords(run.style, tables)

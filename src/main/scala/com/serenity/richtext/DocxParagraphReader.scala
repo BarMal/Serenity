@@ -40,7 +40,6 @@ private[richtext] object DocxParagraphReader:
       .flatMap(childElement(_, WNs, "jc"))
       .flatMap(attribute(_, WNs, "val"))
       .map(alignmentFromValue)
-      .getOrElse(ParagraphAlignment.Left)
     val role = properties
       .flatMap(dropCapRole)
       .orElse(properties.flatMap(childElement(_, WNs, "pStyle")).flatMap(attribute(_, WNs, "val")).flatMap(headingRole))

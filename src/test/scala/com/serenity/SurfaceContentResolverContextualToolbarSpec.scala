@@ -45,7 +45,7 @@ class SurfaceContentResolverContextualToolbarSpec extends AnyFlatSpec with Match
               )
             )
           ),
-          alignment = ParagraphAlignment.Center,
+          alignment = Some(ParagraphAlignment.Center),
           role = ParagraphRole.Heading(1)
         )
       )
