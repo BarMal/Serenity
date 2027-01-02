@@ -114,6 +114,13 @@ class JobLayoutTests(unittest.TestCase):
         self.assertLess(warm, suite)
         self.assertIn("continue-on-error: true", steps[warm])
 
+    def test_the_warm_up_runs_beside_the_compile_not_before_it_and_keeps_its_log(self) -> None:
+        # It took a median of 9.5 s a job on its own (#3435); the compile `sbt -v test` starts with takes minutes, and
+        # the first GL context comes only once the suite runs.
+        line = next(l for l in _step_running(_job("test"), "warm-page-cache.sh gl").splitlines() if "warm-page-cache.sh" in l)
+        self.assertIn("nohup bash .github/scripts/warm-page-cache.sh gl > jvm-diag/warm-page-cache.log", line)
+        self.assertTrue(line.rstrip().endswith("&"))
+
     def test_the_warm_up_tests_run_with_the_other_script_tests(self) -> None:
         self.assertIn("scripts.test_warm_page_cache", _CI)
 

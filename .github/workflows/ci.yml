@@ -342,11 +342,13 @@ jobs:
 
       # The first GL context loads Mesa's software renderer, ~50 MB of libLLVM and libgallium read at random from a cold
       # disk; a JVM thread faulting behind that burst kept a safepoint waiting for up to 3.7 s (#3378). Read once, in
-      # order, beforehand. Read-only; it logs what it read and cannot fail the job.
+      # order, beforehand. Read-only; it cannot fail the job. In the background: on its own it took a median of 9.5 s a
+      # job, while the compile the next step starts with takes minutes before any test opens a GL context. What it read
+      # is in jvm-diag/warm-page-cache.log and the stall summary.
       - name: Warm the GL stack into the page cache
         shell: bash
         continue-on-error: true
-        run: bash .github/scripts/warm-page-cache.sh gl
+        run: nohup bash .github/scripts/warm-page-cache.sh gl > jvm-diag/warm-page-cache.log 2>&1 &
 
       - name: Run tests
         # Fails with a thread dump after 40 minutes instead of holding the runner for 6 hours on a hang. The shard is set

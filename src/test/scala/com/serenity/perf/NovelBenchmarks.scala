@@ -78,8 +78,8 @@ private[perf] object NovelBenchmarks:
     )
 
   /** A session showing an empty buffer, into which the manuscript is opened. */
-  final private class Opening(val stateManager: StateManager, val frames: LaptopFrameBenchmarks.PersistingFrames)(using
-      IORuntime
+  final private[perf] class Opening(val stateManager: StateManager, val frames: LaptopFrameBenchmarks.PersistingFrames)(
+      using IORuntime
   ):
 
     /** The manuscript opened into the pane and its first frame drawn and presented, as the app reports it: what the

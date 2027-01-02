@@ -23,6 +23,7 @@ object RendererCursorGlyphs:
     config: AppConfig,
     context: RenderContext,
     snapshot: TextLayoutSnapshot,
+    currentFindMatch: Option[FindHighlight],
     paintsCursor: CursorPosition => Boolean = _ => true
   ): List[PixelRect] =
 
@@ -41,7 +42,8 @@ object RendererCursorGlyphs:
                 caret.yPx,
                 caret.widthPx,
                 caret.heightPx,
-                cursorColorFor(config, theme, context, isPrimaryCursor),
+                if currentFindMatch.exists(_.covers(cursor.position)) then RendererHighlights.onCurrentFindMatch(theme)
+                else cursorColorFor(config, theme, context, isPrimaryCursor),
                 caretStyleAt(buffer, cursor.position, snapshot)
               )
               List(caret)
