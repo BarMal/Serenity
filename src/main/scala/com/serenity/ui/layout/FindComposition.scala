@@ -22,7 +22,7 @@ private[layout] object FindComposition:
     * settles.
     */
   def frameHeight(find: Modal.Find, wrap: ModalWrap): Int =
-    SurfaceFrameLayout.DefaultBorderCells * 2 + 2 + errorLines(find, wrap).size
+    SurfaceFrameLayout.DefaultBorderCells * 2 + 2 + errorLines(compileError(find), wrap).size
 
   def forFind(
     find: Modal.Find,
@@ -33,10 +33,12 @@ private[layout] object FindComposition:
     val content = SurfaceFrameLayout(frameRect).contentRect
     val bounds  = logicalRect(content.x, content.y, content.width, content.height)
     val labels  = labelCells(List(Label), measure)
-    val errors = errorLines(find, ModalWrap.ofContent(content.width, measure)).zipWithIndex.map { (line, offset) =>
+    val invalid = compileError(find)
+    val lines   = errorLines(invalid, ModalWrap.ofContent(content.width, measure))
+    val errors = lines.zipWithIndex.map { (line, offset) =>
       textBox(
         line,
-        rowRect(bounds, content.height - errorCount(find, content.width, measure) + offset),
+        rowRect(bounds, content.height - lines.size + offset),
         tone = OverlayTone.Error,
         continuesLine = offset > 0
       )
@@ -44,18 +46,18 @@ private[layout] object FindComposition:
     val resultRows = math.max(0, content.height - 2 - errors.size)
     plan(
       bounds,
-      fieldRow(find, rowRect(bounds, 0), labels, measure) ++
+      fieldRow(find, countOf(find, invalid), rowRect(bounds, 0), labels, measure) ++
         optionBoxes(find.options, modalBindings, rowRect(bounds, 1), labels, measure) ++
         resultBoxes(find, bounds, resultRows) ++ errors
     )
 
   private def fieldRow(
     find: Modal.Find,
+    count: Option[String],
     row: LogicalPixelRect,
     labels: Int,
     measure: TextMeasure
   ): List[SurfacePaintBox] =
-    val count      = countOf(find)
     val countCells = count.fold(0.0)(cellsOf(_, measure) + 1.0).min((row.width - labels).max(0.0))
     val field = inputBox(
       Label,
@@ -74,9 +76,9 @@ private[layout] object FindComposition:
       ).copy(fieldInUse = true)
     }
 
-  private def countOf(find: Modal.Find): Option[String] =
+  private def countOf(find: Modal.Find, invalid: Option[String]): Option[String] =
     val results = resultSet(find)
-    Option.when(results.query.nonEmpty && compileError(find).isEmpty)(
+    Option.when(results.query.nonEmpty && invalid.isEmpty)(
       if results.results.nonEmpty then results.selectionSummary
       else find.preview.fold("No matches")(shown => s"Counting… · ${shown.line + 1}:${shown.column + 1}")
     )
@@ -149,8 +151,5 @@ private[layout] object FindComposition:
       .flatMap(_.left.toOption)
       .map(error => s"Invalid regex: ${error.message}")
 
-  private def errorLines(find: Modal.Find, wrap: ModalWrap): List[String] =
-    compileError(find).toList.flatMap(wrap.lines)
-
-  private def errorCount(find: Modal.Find, width: Int, measure: TextMeasure): Int =
-    errorLines(find, ModalWrap.ofContent(width, measure)).size
+  private def errorLines(invalid: Option[String], wrap: ModalWrap): List[String] =
+    invalid.toList.flatMap(wrap.lines)

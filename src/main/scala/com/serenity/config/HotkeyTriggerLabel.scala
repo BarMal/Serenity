@@ -16,7 +16,7 @@ extension (trigger: HotkeyTrigger)
       .mkString("+")
 
   /** The trigger as the person reads it here: [[label]] on the platform this runs on. Use it for every key shown. */
-  def shown: String = trigger.label(HotkeyOverrides.runningOs)
+  def shown: String = trigger.shownHere
 
 /** Modifiers held without a key, such as a summon chord, written as [[label]] writes them on `osName`. */
 def labelModifiers(modifiers: Set[Modifier], osName: String): String =

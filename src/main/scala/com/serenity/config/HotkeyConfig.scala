@@ -111,6 +111,9 @@ final case class HotkeyTrigger(
     modifiers: Set[Modifier]
 ):
 
+  /** What [[shown]] gives, spelled once: an open dialog asks for its keys' names every frame. */
+  private[config] lazy val shownHere: String = this.label(HotkeyOverrides.runningOs)
+
   def matches(info: KeyStrokeInfo): Boolean =
     info.keyType == keyType &&
       info.character == character &&

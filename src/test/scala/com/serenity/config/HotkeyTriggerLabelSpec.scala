@@ -38,3 +38,10 @@ class HotkeyTriggerLabelSpec extends AnyFlatSpec with Matchers:
   it should "render a double-tap of a lone modifier" in {
     label("ctrl+ctrl", "Linux") shouldBe "Ctrl+Ctrl"
   }
+
+  "HotkeyTrigger.shown" should "be spelled once for a key a dialog shows in every frame" in {
+    val key = HotkeyTrigger.parse("alt+c").getOrElse(fail("unparseable binding"))
+
+    key.shown shouldBe key.label(HotkeyOverrides.runningOs)
+    key.shown should be theSameInstanceAs key.shown
+  }
