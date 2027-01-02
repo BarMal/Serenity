@@ -242,7 +242,7 @@ final case class CommandRunner(
     surface match
       case CommandRunnerSurface.Settings(_, Some(drilled)) =>
         filteredPageItems(drilled.current, submenuItems(drilled.current.groupId))
-      case CommandRunnerSurface.Settings(root, None) if root.searchTerm.nonEmpty =>
+      case CommandRunnerSurface.Settings(root, None) if CommandRunnerSearch.searchesSettings(root.searchTerm) =>
         searchResults.settingsResults
       case CommandRunnerSurface.Settings(_, None)   => settingsGroups
       case CommandRunnerSurface.Palette(_)          => Nil

@@ -39,7 +39,7 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
 
   def matchingSettingsResults(term: String): List[CommandSurfaceItem] =
     val lowerTerm = CommandRunnerSearch.normalizedSearchTerm(term)
-    if lowerTerm.length < 3 then Nil
+    if !CommandRunnerSearch.searchesSettings(term) then Nil
     else
       val exactGroup = exactSettingsGroup(lowerTerm).toList
       val groups     = matchingSettingsGroups(lowerTerm).filterNot(exactGroup.contains)
