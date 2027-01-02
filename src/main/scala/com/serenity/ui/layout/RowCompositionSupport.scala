@@ -22,6 +22,27 @@ private[layout] trait RowCompositionSupport:
       math.min(1.0, math.max(0.0, bounds.bottom - bounds.y - row))
     )
 
+  /** `row`'s box, with everything the row says in it: its name, and whatever stands beside that in a tone or at the
+    * right edge. Only a row with a `focusId` can be pointed at.
+    */
+  protected def rowBox(
+    row: OverlayRow,
+    rect: LogicalPixelRect,
+    focusId: Option[SurfaceFocusId] = None,
+    actionId: Option[SurfaceActionId] = None
+  ): SurfacePaintBox =
+    SurfacePaintBox(
+      kind = SurfacePaintKind.Text,
+      rect = rect,
+      text = Some(row.plainText),
+      focusId = focusId,
+      actionId = actionId,
+      semanticLabel = focusId.map(_ => row.plainText),
+      selected = row.selected,
+      segments = row.segments,
+      layout = if row.layout == OverlayRowLayout.Split then SurfacePaintLayout.Split else SurfacePaintLayout.Plain
+    )
+
   /** Clips `boxes` to `bounds` and turns each surviving box that carries a focus id and semantic label into a hit
     * region keyed by that same id -- the shared "one row, one paint box, one hit region" plan every row-list surface
     * but `CommentLensSurfaceComposition` uses.
