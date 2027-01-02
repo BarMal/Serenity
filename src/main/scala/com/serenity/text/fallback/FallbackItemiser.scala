@@ -103,6 +103,10 @@ object FallbackItemiser:
       .orElse(ordered.find(coverage.covers(_, base)))
       .getOrElse(FontSlot.Primary)
 
+  /** Whether the cluster at `[start, end)` is to be drawn by the emoji slot ahead of any other. */
+  private[serenity] def asksForEmoji(text: String, start: Int, end: Int): Boolean =
+    presentationOf(text, start, end, text.codePointAt(start)) == Presentation.Emoji
+
   private def presentationOf(text: String, start: Int, end: Int, base: Int): Presentation =
     val cluster = text.substring(start, end)
     if cluster.indexOf(TextPresentationSelector) >= 0 then Presentation.Text
@@ -120,7 +124,7 @@ object FallbackItemiser:
       (isDefaultIgnorable(codePoint) || coverage.covers(slot, codePoint)) &&
       coversAll(text, index + Character.charCount(codePoint), end, slot, coverage)
 
-  private def isDefaultIgnorable(codePoint: Int): Boolean =
+  private[serenity] def isDefaultIgnorable(codePoint: Int): Boolean =
     UCharacter.hasBinaryProperty(codePoint, UProperty.DEFAULT_IGNORABLE_CODE_POINT)
 
   private def isNeutral(codePoint: Int): Boolean =
