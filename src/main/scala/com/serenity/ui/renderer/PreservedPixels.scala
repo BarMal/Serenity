@@ -53,15 +53,7 @@ final class PreservedPixels private (
 object PreservedPixels:
 
   /** The parts of `rect` outside `hole`: above, below and either side of it. */
-  private[renderer] def outside(rect: PixelRect, hole: PixelRect): List[PixelRect] =
-    rect.intersection(hole).fold(List(rect)) { cut =>
-      List(
-        PixelRect(rect.xPx, rect.yPx, rect.widthPx, cut.yPx - rect.yPx),
-        PixelRect(rect.xPx, cut.bottomPx, rect.widthPx, rect.bottomPx - cut.bottomPx),
-        PixelRect(rect.xPx, cut.yPx, cut.xPx - rect.xPx, cut.heightPx),
-        PixelRect(cut.rightPx, cut.yPx, rect.rightPx - cut.rightPx, cut.heightPx)
-      ).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
-    }
+  private[renderer] def outside(rect: PixelRect, hole: PixelRect): List[PixelRect] = rect.outside(hole)
 
   private def clipper(surface: RenderSurface): Option[PanelOutlineDrawing] =
     surface.panelOutlines.filter(_.keepsOffPixels).filter(_ => surface.addressesPixels)

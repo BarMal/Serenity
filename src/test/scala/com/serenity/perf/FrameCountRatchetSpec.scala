@@ -48,6 +48,17 @@ class FrameCountRatchetSpec extends AnyFlatSpec with Matchers:
     counts(idle + "rows-preserved") shouldBe counts("first_frame.rows-drawn")
   }
 
+  "A panel opening" should "draw one row of the page at most, no chrome, and leave the rest on screen, whatever the baseline says" in {
+    val counts = measured.toMap
+    List("find", "palette", "menu").foreach { panel =>
+      withClue(s"$panel: ") {
+        counts(s"${panel}_opens.rows-drawn") should be <= 1L
+        counts(s"${panel}_opens.chrome-painted") shouldBe 0L
+        counts(s"${panel}_opens.present-px") should be < counts("first_frame.present-px") / 2
+      }
+    }
+  }
+
   "The baseline" should "round-trip through its file format" in {
     val entries = Vector("first_frame.rows-drawn" -> 41L, "idle_frame.runs" -> 0L)
 
