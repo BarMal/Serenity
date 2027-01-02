@@ -83,6 +83,34 @@ jobs:
             sbt -v assembly "Test / assembly"
           fi
 
+      # The ref's own libSDL3.so.0, built by the ref's own script from the pin its binding was written against, so a
+      # machine running the bundle needs no SDL build of its own (#2380). The packages cover both the Wayland-only build
+      # and the one with X11. A ref from before the SDL binding has no script and ships no SDL.
+      - name: Restore the ref's libSDL3
+        id: sdl3-cache
+        if: hashFiles('serenity/ci/sdl3/build-sdl3.sh') != ''
+        uses: actions/cache@v4
+        with:
+          path: sdl3-natives
+          key: bench-sdl3-linux-${{ runner.arch }}-${{ hashFiles('serenity/ci/sdl3/pins.env', 'serenity/ci/sdl3/build-sdl3.sh') }}
+
+      - name: Build the ref's libSDL3 in ubuntu:22.04
+        if: hashFiles('serenity/ci/sdl3/build-sdl3.sh') != '' && steps.sdl3-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$GITHUB_WORKSPACE:/w" -w /w/serenity ubuntu:22.04 bash -c '
+            set -euo pipefail
+            apt-get update -q
+            apt-get install -y -q --no-install-recommends ca-certificates git cmake ninja-build gcc g++ pkg-config \
+              libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libdecor-0-dev libdbus-1-dev libudev-dev binutils \
+              libx11-dev libxext-dev libxrandr-dev libxi-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev \
+              libibus-1.0-dev
+            ci/sdl3/build-sdl3.sh /w/sdl3-work /w/sdl3-natives
+            rm -rf /w/sdl3-work
+            chown -R "$(stat -c %u:%g /w)" /w/sdl3-natives
+          '
+
       - name: Build serenity-spike.jar
         if: inputs.spike_ref != ''
         working-directory: spike-src
@@ -111,6 +139,13 @@ jobs:
           cp serenity/target/scala-*/Serenity.jar "$OUT/Serenity.jar"
           cp serenity/target/scala-*/serenity-perf.jar "$OUT/serenity-perf.jar"
           find serenity/bench -maxdepth 1 -type f -exec cp {} "$OUT/bench/" \;
+
+          SDL_TAG=""
+          if [ -f sdl3-natives/libSDL3.so.0 ]; then
+            mkdir -p "$OUT/natives"
+            cp sdl3-natives/libSDL3.so.0 sdl3-natives/LICENSE-SDL.txt "$OUT/natives/"
+            SDL_TAG="$(sed -n 's/^SDL_TAG=//p' serenity/ci/sdl3/pins.env)"
+          fi
 
           SPIKE_SHA=""
           if [ -n "$INPUT_SPIKE_REF" ]; then
@@ -142,6 +177,12 @@ jobs:
             echo "# In-process benchmarks (needs a display; filter by name prefix)"
             echo "java -cp serenity-perf.jar com.serenity.perf.PerformanceBenchmarks laptop."
             echo
+            if [ -n "$SDL_TAG" ]; then
+              echo "# SDL3 window (natives/libSDL3.so.0, built from $SDL_TAG by the ref's ci/sdl3/build-sdl3.sh)"
+              echo "SDL3_LIB_DIR=\"\$PWD/natives\""
+              echo "java --enable-native-access=ALL-UNNAMED -Dserenity.sdl3.library.path=\"\$SDL3_LIB_DIR\" -jar Serenity.jar --window-host=sdl3"
+              echo
+            fi
             echo "# JFR typing profile"
             echo "java -XX:StartFlightRecording:filename=typing_random.jfr,settings=profile,jdk.ExecutionSample#period=1ms \\"
             echo "  -cp serenity-perf.jar com.serenity.perf.TypingProfile typing_random 30"
