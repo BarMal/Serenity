@@ -1,8 +1,12 @@
 package com.serenity.ui.layout
 
+import scala.annotation.tailrec
+
+import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.{FallbackRun, FontSlot}
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.layout.TextCaretMeasurement.{ColumnFontRun, LineFontResolver}
+import com.serenity.ui.renderer.FontSpec
 
 /** Cuts a line's [[LineFontResolver]] where its own fonts have no glyph, so the missing glyphs are measured, and by the
   * same runs painted, in the fallback fonts: fallback becomes more [[ColumnFontRun]]s, each in the font its column
@@ -22,33 +26,54 @@ private[layout] object FallbackResolution:
     if itemised.forall(_.slot == FontSlot.Primary) then resolver
     else resolver.copy(runs = cut(resolver, itemised, firstColumn, fallback), fallbackFamilies = fallback.slotFamilies)
 
+  /** `itemised` is in order, so it is walked once alongside the cuts: a line with an emoji in every word has as many of
+    * the one as of the other.
+    */
   private def cut(
     resolver: LineFontResolver,
     itemised: Vector[FallbackRun],
     firstColumn: Int,
     fallback: FontFallback
   ): Vector[ColumnFontRun] =
-    val fallbackRuns = itemised.collect {
-      case FallbackRun(from, until, slot) if slot != FontSlot.Primary => (firstColumn + from, firstColumn + until, slot)
-    }
-    val cuts =
-      (resolver.runs.flatMap(run => Vector(run.startColumn, run.endColumn)) ++
-        fallbackRuns.flatMap((from, until, _) => Vector(from, until))).distinct.sorted
+    val cuts     = cutsOf(resolver, itemised, firstColumn)
+    val baseSlot = Vector.tabulate(fallback.slotCount)(slot => fallback.specFor(FontSlot(slot), resolver.baseFont))
+    val runs     = Vector.newBuilder[ColumnFontRun]
 
-    def originalAt(column: Int): Option[ColumnFontRun] =
-      resolver.runs.find(run => column >= run.startColumn && column < run.endColumn)
+    def drawnIn(slot: FontSlot, styled: FontSpec): FontSpec =
+      if (styled eq resolver.baseFont) && slot.index < baseSlot.length then baseSlot(slot.index)
+      else fallback.specFor(slot, styled)
 
-    def slotAt(column: Int): FontSlot =
-      fallbackRuns
-        .collectFirst { case (from, until, slot) if column >= from && column < until => slot }
-        .getOrElse(FontSlot.Primary)
+    @tailrec
+    def from(cut: Int, item: Int): Unit =
+      if cut + 1 < cuts.length then
+        val start = cuts(cut)
+        val end   = cuts(cut + 1)
+        if item < itemised.length && firstColumn + itemised(item).until <= start then from(cut, item + 1)
+        else
+          val slot =
+            if item < itemised.length && firstColumn + itemised(item).from <= start then itemised(item).slot
+            else FontSlot.Primary
+          val original = resolver.runAt(start)
+          if slot == FontSlot.Primary then
+            original.foreach(run => runs += run.copy(startColumn = start, endColumn = end))
+          else
+            val styled = original.fold(resolver.baseFont)(_.font)
+            runs += ColumnFontRun(start, end, drawnIn(slot, styled), original.exists(_.hidden), slot)
+          from(cut + 1, item)
+    from(0, 0)
+    runs.result()
 
-    cuts.zip(cuts.drop(1)).flatMap { (from, until) =>
-      val original = originalAt(from)
-      val slot     = slotAt(from)
-      if slot == FontSlot.Primary then original.map(_.copy(startColumn = from, endColumn = until))
-      else
-        val styled  = original.map(_.font).getOrElse(resolver.baseFont)
-        val drawnIn = fallback.specFor(slot, styled)
-        Some(ColumnFontRun(from, until, drawnIn, original.exists(_.hidden), slot))
-    }
+  private def cutsOf(resolver: LineFontResolver, itemised: Vector[FallbackRun], firstColumn: Int): IArray[Int] =
+    val own   = TextCaretMeasurement.edgesOf(resolver.runs)
+    val edges = java.util.Arrays.copyOf(own, own.length + 2 * itemised.count(_.slot != FontSlot.Primary))
+    @tailrec
+    def fill(item: Int, at: Int): Unit =
+      if item < itemised.length then
+        val run = itemised(item)
+        if run.slot == FontSlot.Primary then fill(item + 1, at)
+        else
+          edges(at) = firstColumn + run.from
+          edges(at + 1) = firstColumn + run.until
+          fill(item + 1, at + 2)
+    fill(0, own.length)
+    PrimitiveArrays.sortedDistinct(edges)

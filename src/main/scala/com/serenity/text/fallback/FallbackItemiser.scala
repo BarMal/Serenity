@@ -58,23 +58,19 @@ object FallbackItemiser:
     coverage: GlyphCoverage,
     stickyNeutrals: Boolean
   ): Vector[FallbackRun] =
+    val runs = Vector.newBuilder[FallbackRun]
     @annotation.tailrec
-    def loop(
-      clusterStart: Int,
-      runStart: Int,
-      runSlot: Option[FontSlot],
-      runs: Vector[FallbackRun]
-    ): Vector[FallbackRun] =
-      if clusterStart >= end then runSlot.fold(runs)(slot => runs :+ FallbackRun(runStart, end, slot))
+    def loop(clusterStart: Int, runStart: Int, runSlot: Option[FontSlot]): Unit =
+      if clusterStart >= end then runSlot.foreach(slot => runs += FallbackRun(runStart, end, slot))
       else
         val clusterEnd = math.min(end, TextEditing.nextGraphemeBoundary(text, clusterStart))
         val slot       = slotFor(text, clusterStart, clusterEnd, runSlot, coverage, stickyNeutrals)
-        runSlot match
-          case Some(current) if current == slot => loop(clusterEnd, runStart, runSlot, runs)
-          case Some(current) =>
-            loop(clusterEnd, clusterStart, Some(slot), runs :+ FallbackRun(runStart, clusterStart, current))
-          case None => loop(clusterEnd, clusterStart, Some(slot), runs)
-    loop(start, start, None, Vector.empty)
+        if runSlot.contains(slot) then loop(clusterEnd, runStart, runSlot)
+        else
+          runSlot.foreach(current => runs += FallbackRun(runStart, clusterStart, current))
+          loop(clusterEnd, clusterStart, Some(slot))
+    loop(start, start, None)
+    runs.result()
 
   private def slotFor(
     text: String,
@@ -92,27 +88,32 @@ object FallbackItemiser:
       case Presentation.Emoji => coverage.emojiSlot.filter(coversCluster)
       case Presentation.Text | Presentation.Unspecified =>
         previous.filter(slot => stickyNeutrals && isNeutral(base) && !isEmojiSlot(slot) && coversCluster(slot))
-    val candidates = Vector.tabulate(coverage.slotCount)(FontSlot(_))
-    val ordered = presentation match
-      case Presentation.Text | Presentation.Unspecified =>
-        val (emojiSlots, textSlots) = candidates.partition(isEmojiSlot)
-        textSlots ++ emojiSlots
-      case Presentation.Emoji => candidates
+    def first(holds: FontSlot => Boolean): Option[FontSlot] =
+      if presentation == Presentation.Emoji then firstSlot(coverage)(holds)
+      else firstSlot(coverage)(slot => !isEmojiSlot(slot) && holds(slot)).orElse(coverage.emojiSlot.filter(holds))
     preferred
-      .orElse(ordered.find(coversCluster))
-      .orElse(ordered.find(coverage.covers(_, base)))
+      .orElse(first(coversCluster))
+      .orElse(first(coverage.covers(_, base)))
       .getOrElse(FontSlot.Primary)
+
+  private def firstSlot(coverage: GlyphCoverage)(holds: FontSlot => Boolean): Option[FontSlot] =
+    @annotation.tailrec
+    def from(index: Int): Option[FontSlot] =
+      if index >= coverage.slotCount then None
+      else if holds(FontSlot(index)) then Some(FontSlot(index))
+      else from(index + 1)
+    from(0)
 
   /** Whether the cluster at `[start, end)` is to be drawn by the emoji slot ahead of any other. */
   private[serenity] def asksForEmoji(text: String, start: Int, end: Int): Boolean =
     presentationOf(text, start, end, text.codePointAt(start)) == Presentation.Emoji
 
   private def presentationOf(text: String, start: Int, end: Int, base: Int): Presentation =
-    val cluster = text.substring(start, end)
-    if cluster.indexOf(TextPresentationSelector) >= 0 then Presentation.Text
-    else if cluster.indexOf(EmojiPresentationSelector) >= 0 then Presentation.Emoji
+    def has(codePoint: Int): Boolean = text.indexOf(codePoint, start, end) >= 0
+    if has(TextPresentationSelector) then Presentation.Text
+    else if has(EmojiPresentationSelector) then Presentation.Emoji
     else if UCharacter.hasBinaryProperty(base, UProperty.EMOJI_PRESENTATION) then Presentation.Emoji
-    else if cluster.indexOf(ZeroWidthJoiner) >= 0 && UCharacter.hasBinaryProperty(base, UProperty.EXTENDED_PICTOGRAPHIC)
+    else if has(ZeroWidthJoiner) && UCharacter.hasBinaryProperty(base, UProperty.EXTENDED_PICTOGRAPHIC)
     then Presentation.Emoji
     else Presentation.Unspecified
 

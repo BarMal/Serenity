@@ -32,6 +32,15 @@ private[layout] object TextCaretMeasurement:
       slot: FontSlot = FontSlot.Primary
   )
 
+  /** The columns `runs` start and end at, in the order they are listed. */
+  private[layout] def edgesOf(runs: Vector[ColumnFontRun]): Array[Int] =
+    val edges = new Array[Int](2 * runs.length)
+    runs.indices.foreach { index =>
+      edges(2 * index) = runs(index).startColumn
+      edges(2 * index + 1) = runs(index).endColumn
+    }
+    edges
+
   /** `[startColumn, endColumn)` measured in one `font`, or not at all when `hidden`. */
   final private[layout] case class FontSpan(startColumn: Int, endColumn: Int, font: FontSpec, hidden: Boolean)
 
@@ -64,18 +73,25 @@ private[layout] object TextCaretMeasurement:
       * keep the first-listed-wins scan, so the answer never depends on how the runs happened to be supplied.
       */
     private val bisectable: Boolean =
-      runs.isEmpty || (runs.forall(run => run.startColumn <= run.endColumn) &&
-        runs.zip(runs.drop(1)).forall((earlier, later) => earlier.endColumn <= later.startColumn))
+      @annotation.tailrec
+      def orderedFrom(index: Int): Boolean =
+        index >= runs.length || {
+          val run = runs(index)
+          run.startColumn <= run.endColumn && (index == 0 || runs(index - 1).endColumn <= run.startColumn) &&
+          orderedFrom(index + 1)
+        }
+      orderedFrom(0)
 
     /** Every column a run starts or ends at, ascending: the places a line's font can change. */
-    private val boundaries: Vector[Int] =
-      if runs.isEmpty then Vector.empty
-      else runs.flatMap(run => Vector(run.startColumn, run.endColumn)).distinct.sorted
+    private lazy val boundaries: IArray[Int] = PrimitiveArrays.sortedDistinct(edgesOf(runs))
 
-    private def runAt(column: Int): Option[ColumnFontRun] =
+    private[layout] def runAt(column: Int): Option[ColumnFontRun] =
       if bisectable then
         val latestStart = lastIndexWhere(runs.length)(runs(_).startColumn <= column)
-        runs.lift(latestStart).filter(run => column < run.endColumn)
+        if latestStart < 0 then None
+        else
+          val run = runs(latestStart)
+          Option.when(column < run.endColumn)(run)
       else runs.find(run => column >= run.startColumn && column < run.endColumn)
 
     /** The greatest index below `size` satisfying `holds`, or `-1`, for a predicate that holds on a prefix. */
@@ -96,16 +112,27 @@ private[layout] object TextCaretMeasurement:
 
     /** `[startColumn, endColumn)` cut into maximal ranges of one font each, hidden ranges kept apart. */
     def fontRuns(startColumn: Int, endColumn: Int): Vector[FontSpan] =
-      val firstInside = lastIndexWhere(boundaries.length)(boundaries(_) <= startColumn) + 1
-      val inside      = boundaries.drop(firstInside).takeWhile(_ < endColumn)
-      val cuts        = (inside :+ startColumn :+ endColumn).distinct.sorted
-      cuts.zip(cuts.drop(1)).foldLeft(Vector.empty[FontSpan]) {
-        case (merged :+ previous, (_, cutEnd))
-            if fontAt(cutEnd - 1) == previous.font && runAt(cutEnd - 1).exists(_.hidden) == previous.hidden =>
-          merged :+ previous.copy(endColumn = cutEnd)
-        case (merged, (cutStart, cutEnd)) =>
-          merged :+ FontSpan(cutStart, cutEnd, fontAt(cutStart), runAt(cutStart).exists(_.hidden))
-      }
+      val last  = math.max(startColumn, endColumn)
+      val spans = Vector.newBuilder[FontSpan]
+      @annotation.tailrec
+      def extend(open: FontSpan, edge: Int): Unit =
+        if edge >= boundaries.length || boundaries(edge) >= endColumn then spans += open.copy(endColumn = last)
+        else
+          val cut  = boundaries(edge)
+          val next = spanFrom(cut)
+          if next.font == open.font && next.hidden == open.hidden then extend(open, edge + 1)
+          else
+            spans += open.copy(endColumn = cut)
+            extend(next, edge + 1)
+      if startColumn != endColumn then
+        val firstInside = lastIndexWhere(boundaries.length)(boundaries(_) <= startColumn) + 1
+        extend(spanFrom(math.min(startColumn, endColumn)), firstInside)
+      spans.result()
+
+    private def spanFrom(column: Int): FontSpan =
+      runAt(column).fold(FontSpan(column, column, baseFont, hidden = false))(run =>
+        FontSpan(column, column, run.font, run.hidden)
+      )
 
     /** Which of the `count` columns from `startColumn` are hidden. */
     def hiddenMask(startColumn: Int, count: Int): Array[Boolean] =

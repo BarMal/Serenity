@@ -118,3 +118,11 @@ class FallbackItemiserSpec extends AnyFlatSpec with Matchers:
     val line = "The quick brown fox jumps over the lazy dog. " * 250
     AllocationProbe.allocatedBytes(itemiseAll(line)).foreach(_ should be < 1024L)
   }
+
+  it should "cost little per character of a line that changes font at each of them" in {
+    val line = "😀 中b" * 250
+    AllocationProbe.allocatedBytes(itemiseAll(line)).foreach { bytes =>
+      info(s"${bytes / 1000} bytes a character")
+      bytes / 1000 should be <= 240L
+    }
+  }

@@ -16,7 +16,7 @@ final case class FontFallback(families: Vector[String] = Vector.empty, emojiFami
   def slotCount: Int = slotFamilies.length + 1
 
   /** The family of slots 1 and up, in order. */
-  def slotFamilies: Vector[String] = (families ++ emojiFamily) :+ FontFallback.LastResort
+  val slotFamilies: Vector[String] = (families ++ emojiFamily) :+ FontFallback.LastResort
 
   /** The slot of the emoji face, preferred for clusters that ask for emoji presentation. */
   def emojiSlot: Option[FontSlot] = emojiFamily.map(_ => FontSlot(families.length + 1))
