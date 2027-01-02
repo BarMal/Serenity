@@ -103,7 +103,12 @@ private[perf] object HeadlessWindow:
     cellMetrics: CellMetrics = LaptopFrameBenchmarks.cellMetrics,
     deviceScale: Double = LaptopFrameBenchmarks.DeviceScale
   ): HeadlessWindow =
-    HeadlessWindow(cellMetrics, LaptopFrameBenchmarks.LogicalWidthPx, LaptopFrameBenchmarks.LogicalHeightPx, deviceScale)
+    HeadlessWindow(
+      cellMetrics,
+      LaptopFrameBenchmarks.LogicalWidthPx,
+      LaptopFrameBenchmarks.LogicalHeightPx,
+      deviceScale
+    )
 
 /** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame: an opaque image's
   * alpha bits mean nothing, so they read as opaque, as a Skia frame reads back.

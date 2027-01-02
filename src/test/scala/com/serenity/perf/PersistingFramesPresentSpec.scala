@@ -66,9 +66,9 @@ class PersistingFramesPresentSpec extends AnyFlatSpec with Matchers with Release
     val reused = later.render(afterTyping, Damage.Everything)
     val shown  = fresh.render(afterTyping, Damage.Everything).rgbPixels.map(_ & Rgb)
 
-    withClue("the later row drew into a new image, not the window's: ")(imageOf(reused).exists(image =>
-      imageOf(first).exists(_ eq image)
-    ) shouldBe true)
+    withClue("the later row drew into a new image, not the window's: ")(
+      imageOf(reused).exists(image => imageOf(first).exists(_ eq image)) shouldBe true
+    )
     val presented = reused.rgbPixels.map(_ & Rgb)
     withClue("pixels differing between the reused and a fresh window: ")(
       presented.indices.count(index => presented(index) != shown(index)) shouldBe 0
