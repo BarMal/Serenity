@@ -4,7 +4,7 @@ import com.serenity.config.*
 import com.serenity.keystroke.Modifier
 import com.serenity.keystroke.events.Direction
 import com.serenity.project.ProjectTaskKind
-import com.serenity.richtext.{InlineMark, ParagraphAlignment, ParagraphRole}
+import com.serenity.richtext.{HeadingProperty, InlineMark, ParagraphAlignment, ParagraphRole, RichTextRange}
 import com.serenity.session.SessionId
 import com.serenity.state.models.{
   BufferId,
@@ -70,6 +70,16 @@ enum RichTextIntent:
     * it still finds the document after the user has moved to another (#2628).
     */
   case ReformatHeadingsIn(bufferId: BufferId)
+
+  /** Frees the headings of `bufferId` in `scope` (the whole document without one), of `levels` (every level without
+    * them), of their own values of `properties`, so a heading style just changed reaches them.
+    */
+  case ReformatHeadingProperties(
+      bufferId: BufferId,
+      scope: Option[RichTextRange],
+      levels: Option[Set[Int]],
+      properties: Set[HeadingProperty]
+  )
 
 enum CommentsIntent:
   case ToggleCommentLens

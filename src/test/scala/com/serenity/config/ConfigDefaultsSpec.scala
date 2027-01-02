@@ -44,11 +44,12 @@ class ConfigDefaultsSpec extends AnyFlatSpec with Matchers:
   it should "ship every heading level automatic, with damping on above a 24pt body" in {
     val headingKeys = ConfigRegistry.writtenKeys.filter(_.startsWith("headings."))
 
-    headingKeys.size shouldBe 63
+    headingKeys.size shouldBe 64
     headingKeys.filter(_.startsWith("headings.h")).flatMap(ConfigRegistry.defaultFor).map(_.rendered).distinct shouldBe
       List("auto")
     ConfigRegistry.defaultFor("headings.damping").map(_.rendered) shouldBe Some("true")
     ConfigRegistry.defaultFor("headings.damping_threshold").map(_.rendered) shouldBe Some("24.0")
+    ConfigRegistry.defaultFor("headings.on_style_change").map(_.rendered) shouldBe Some("ask")
   }
 
   it should "put a single changed setting back without disturbing its neighbours" in {

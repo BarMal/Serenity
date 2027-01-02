@@ -37,7 +37,8 @@ final private[manager] class StateManagerRichTextEffects(
   /** Says what a reformatting of headings did, at the caret of the document it reformatted. */
   private def reportReformat(intent: RichTextIntent, before: AppState, after: AppState): IO[Unit] =
     intent match
-      case RichTextIntent.ReformatHeadings | RichTextIntent.ReformatHeadingsIn(_) =>
+      case RichTextIntent.ReformatHeadings | RichTextIntent.ReformatHeadingsIn(_) |
+          _: RichTextIntent.ReformatHeadingProperties =>
         val report  = RichTextReducer.headingReformatReport(intent, before)
         val message = if report.isEmpty then "No heading has formatting of its own to remove." else reformatted(report)
         showNotice(PeekContent.QuickInfo(message), after.activeCursorPosition.getOrElse(CursorPosition(0, 0)))

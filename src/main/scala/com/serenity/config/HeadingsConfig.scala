@@ -37,13 +37,20 @@ final case class HeadingLevelConfig(
       rule = ruled
     )
 
+/** What happens to headings that keep a value of their own when a heading style changes: asked about, reformatted to
+  * follow it, or left alone.
+  */
+enum HeadingStyleChangeMode:
+  case Ask, Apply, Never
+
 /** The `headings.*` settings: per-level overrides, and the damping that stops a large body producing enormous headings.
   */
 final case class HeadingsConfig(
     levels: Vector[HeadingLevelConfig] = Vector.fill(HeadingStyle.LevelCount)(HeadingLevelConfig()),
     colour: Option[HeadingColour] = None,
     damping: Boolean = true,
-    dampingThresholdPt: Float = HeadingScale.DefaultDampingThresholdPt
+    dampingThresholdPt: Float = HeadingScale.DefaultDampingThresholdPt,
+    onStyleChange: HeadingStyleChangeMode = HeadingStyleChangeMode.Ask
 ):
 
   def withLevel(level: Int)(update: HeadingLevelConfig => HeadingLevelConfig): HeadingsConfig =

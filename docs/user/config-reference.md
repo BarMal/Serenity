@@ -213,6 +213,7 @@ Headings: every setting is auto (the default look) unless set. Bold, italic, und
 | `headings.colour` | `auto` | Colour of every heading: auto (rich-text headings in the text colour, Markdown headings in the heading colour), text, heading, accent, secondary or muted, for both kinds of document |
 | `headings.damping` | `true` | Grow heading sizes more slowly above a body of damping_threshold points |
 | `headings.damping_threshold` | `24.0` | Body size, in points before any device scale, above which damping starts |
+| `headings.on_style_change` | `ask` | When a heading style changes and headings keep a different value of their own: ask (offer to bring them along), apply (bring them along at once) or never |
 
 Chapter openings: the first paragraph after each chapter title (and, per scene_break, after a scene break) can be set off. A document can override every one of these
 

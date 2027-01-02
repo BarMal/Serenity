@@ -417,17 +417,22 @@ final class RichTextDocument private (
     updateParagraphs(range)(_.copy(alignment = Some(alignment)))
 
   /** The headings in `scope`, or in the whole document without one, freed of the direct formatting their text carries
-    * as a whole (see [[HeadingReformat]]). A scope reaches from the paragraph holding its start to the one holding its
-    * end, as it does for every other paragraph edit. A document with nothing to remove is returned as it is.
+    * as a whole (see [[HeadingReformat]]): of `properties` only, and only headings of `levels` when given. A scope
+    * reaches from the paragraph holding its start to the one holding its end, as it does for every other paragraph
+    * edit. A document with nothing to remove is returned as it is.
     */
-  def reformatHeadings(scope: Option[RichTextRange] = None): HeadingReformat.Result =
+  def reformatHeadings(
+    scope: Option[RichTextRange] = None,
+    levels: Option[Set[Int]] = None,
+    properties: Set[HeadingProperty] = HeadingProperty.all
+  ): HeadingReformat.Result =
     if tree.paragraphCount == 0 then HeadingReformat.Result(this, HeadingReformat.Report.none)
     else
       val (first, last) = scope.fold((0, tree.paragraphCount - 1))(paragraphSpan)
       val changes = headingParagraphs
-        .filter((index, _) => index >= first && index <= last)
+        .filter((index, paragraph) => index >= first && index <= last && atLevel(paragraph, levels))
         .flatMap { (index, paragraph) =>
-          val (reformatted, removed) = HeadingReformat.reformat(paragraph)
+          val (reformatted, removed) = HeadingReformat.reformat(paragraph, properties)
           Option.when(removed > 0)((index, reformatted, removed))
         }
       if changes.isEmpty then HeadingReformat.Result(this, HeadingReformat.Report.none)
@@ -438,6 +443,11 @@ final class RichTextDocument private (
           (paragraph, index) => reformattedAt.getOrElse(index, paragraph)
         )
         HeadingReformat.Result(updated, HeadingReformat.Report(changes.size, changes.map(_._3).sum))
+
+  private def atLevel(paragraph: RichTextParagraph, levels: Option[Set[Int]]): Boolean =
+    paragraph.role match
+      case ParagraphRole.Heading(level) => levels.forall(_.contains(level))
+      case _                            => false
 
   /** Replace a document range while preserving inline styles for simple same-paragraph edits. */
   def replaceRange(range: RichTextRange, insertedText: String): RichTextDocument =

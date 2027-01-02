@@ -47,7 +47,8 @@ final private[manager] class StateManagerConfigEffects(
     showNotice: Notice => IO[Unit] = _ => IO.unit,
     configOnDisk: Option[AppConfig] = None,
     loadConfig: java.nio.file.Path => IO[Either[ConfigError, ConfigLoadResult]] = ConfigFileSync.defaultLoad,
-    followSystemAppearance: IO[Unit] = IO.unit
+    followSystemAppearance: IO[Unit] = IO.unit,
+    runCommand: com.serenity.command.Command => IO[Unit] = _ => IO.unit
 ):
 
   private val writes = WriteCoalescer.unsafe
@@ -122,9 +123,13 @@ final private[manager] class StateManagerConfigEffects(
       case SettingsIntent.Cursor(cursorIntent)           => interpretCursorIntent(cursorIntent)
       case SettingsIntent.TextDisplay(textDisplayIntent) => interpretTextDisplayIntent(textDisplayIntent)
       case SettingsIntent.Headings(headingsIntent) =>
-        applyConfigUpdate(config =>
-          config.withHeadingsConfig(HeadingsConfigEdit(headingsIntent)(config.headingsConfig))
-        ).void
+        for
+          before <- currentState.map(_.persisted.config)
+          after <- applyConfigUpdate(config =>
+            config.withHeadingsConfig(HeadingsConfigEdit(headingsIntent)(config.headingsConfig))
+          )
+          _ <- offerHeadingReformat(before, after)
+        yield ()
       case SettingsIntent.InterfaceChrome(interfaceChromeIntent) =>
         interpretInterfaceChromeIntent(interfaceChromeIntent)
       case SettingsIntent.SpellCheck(spellCheckIntent) => interpretSpellCheckIntent(spellCheckIntent, state)
@@ -537,7 +542,25 @@ final private[manager] class StateManagerConfigEffects(
       after  <- applyConfigUpdate(config => ConfigRegistry.read(config, key, text).getOrElse(config))
       _      <- configApplied(before, after)
       _      <- showConfigNotice(ConfigRestart.notice(ConfigRestart.changed(before, after)).toList)
+      _      <- offerHeadingReformat(before, after)
     yield ()
+
+  /** After a heading style changed in the app, the offer to bring the active document's headings along; an edit of the
+    * config file from outside does not ask, having no document or selection it was made in.
+    */
+  private def offerHeadingReformat(before: AppConfig, after: AppConfig): IO[Unit] =
+    HeadingStyleChangeOffer.changeBetween(before.headingsConfig, after.headingsConfig).fold(IO.unit) { change =>
+      for
+        now   <- IO.monotonic
+        state <- currentState
+        result = HeadingStyleChangeOffer.afterChange(state, change, now.toNanos)
+        _ <- IO.whenA(result.state ne state)(editor.updateModelValidated(model => Some(model.copy(app = result.state))))
+        _ <- result.effects.traverse_ {
+          case com.serenity.state.reducers.AppEffect.ExecuteCommand(command) => runCommand(command)
+          case _                                                             => IO.unit
+        }
+      yield ()
+    }
 
   private def configApplied(before: AppConfig, config: AppConfig): IO[Unit] =
     IO(renderCaches.frameState.configureCacheCapacity(config.surfaceConfig.rendererFrameStateCacheCapacity)) >>

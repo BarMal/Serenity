@@ -47,6 +47,11 @@ private[config] object ConfigFileTextEntries extends ConfigFileEntrySyntax:
     ),
     field("headings.damping", "Grow heading sizes more slowly above a body of damping_threshold points"),
     field("headings.damping_threshold", "Body size, in points before any device scale, above which damping starts"),
+    field(
+      "headings.on_style_change",
+      "When a heading style changes and headings keep a different value of their own: ask (offer to bring them " +
+        "along), apply (bring them along at once) or never"
+    ),
     blank,
     section(
       "Chapter openings: the first paragraph after each chapter title (and, per scene_break, after a scene break) " +

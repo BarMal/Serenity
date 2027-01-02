@@ -283,7 +283,8 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
         ),
         colour = Some(HeadingColour.Text),
         damping = false,
-        dampingThresholdPt = 36.0f
+        dampingThresholdPt = 36.0f,
+        onStyleChange = HeadingStyleChangeMode.Never
       )
     )
     .withOpeningsConfig(

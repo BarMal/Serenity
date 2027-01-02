@@ -182,7 +182,8 @@ object ConfigGenerators:
       colour    <- Gen.option(Gen.oneOf(HeadingColour.Text, HeadingColour.Heading))
       damping   <- Gen.oneOf(true, false)
       threshold <- Gen.choose(HeadingsConfig.ThresholdRange._1.toInt, HeadingsConfig.ThresholdRange._2.toInt)
-    yield HeadingsConfig(levels, colour, damping, threshold.toFloat)
+      onChange  <- Gen.oneOf(HeadingStyleChangeMode.values.toSeq)
+    yield HeadingsConfig(levels, colour, damping, threshold.toFloat, onChange)
 
   val genOpeningSettings: Gen[OpeningSettings] =
     for

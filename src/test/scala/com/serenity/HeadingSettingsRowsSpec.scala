@@ -71,8 +71,8 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
     node.label shouldBe "Headings"
     ids.indexOf("settings-headings") shouldBe ids.indexOf("settings-typography") + 1
     node.children.map(_.id) shouldBe
-      List("headings-damping", "headings-damping-threshold") ++ allLevels.map(n => s"settings-heading-h$n") :+
-      "setting-headings.colour"
+      List("headings-damping", "headings-damping-threshold") ++ allLevels.map(n => s"settings-heading-h$n") ++
+      List("setting-headings.colour", "setting-headings.on_style_change")
     allLevels.foreach(n => group(tree, s"settings-heading-h$n").label shouldBe s"H$n")
   }
 

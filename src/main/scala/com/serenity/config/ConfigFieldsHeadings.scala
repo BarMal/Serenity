@@ -40,6 +40,9 @@ private[config] object ConfigFieldsHeadings:
       }
     ).orAuto
 
+  private val styleChangeMode: FieldCodec[HeadingStyleChangeMode] =
+    enumeratedValues(HeadingStyleChangeMode.values, _.toString.toLowerCase(Locale.ROOT))
+
   private def parseColour(text: String): Option[HeadingColour] =
     text.trim.toLowerCase(Locale.ROOT) match
       case "text"      => Some(HeadingColour.Text)
@@ -130,5 +133,9 @@ private[config] object ConfigFieldsHeadings:
       field("headings.damping_threshold")(threshold)(
         _.headingsConfig.dampingThresholdPt,
         (config, value) => config.withHeadingsConfig(config.headingsConfig.copy(dampingThresholdPt = value))
+      ),
+      field("headings.on_style_change")(styleChangeMode)(
+        _.headingsConfig.onStyleChange,
+        (config, value) => config.withHeadingsConfig(config.headingsConfig.copy(onStyleChange = value))
       )
     )

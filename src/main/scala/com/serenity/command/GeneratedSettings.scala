@@ -74,7 +74,10 @@ private[command] object GeneratedSettings:
     "settings-typography" -> List(
       GeneratedSetting("typography.fallback.families", "Fallback Fonts", GuiOnly)
     ),
-    "settings-headings" -> List(setting("headings.colour", "Heading Colour")),
+    "settings-headings" -> List(
+      setting("headings.colour", "Heading Colour"),
+      setting("headings.on_style_change", "When a Heading Style Changes")
+    ),
     "settings-interface-layout" -> List(
       setting("ui.start_page", "Start Page"),
       setting("ui.panel_title_style", "Panel Titles"),

@@ -30,6 +30,10 @@ object RichTextReducer:
         state.persisted.buffers
           .get(bufferId)
           .fold(RichTextRoute.Refuse("That document is no longer open."))(routeFor(RichTextIntent.ReformatHeadings, _))
+      case RichTextIntent.ReformatHeadingProperties(bufferId, _, _, _) =>
+        state.persisted.buffers
+          .get(bufferId)
+          .fold(RichTextRoute.Refuse("That document is no longer open."))(routeFor(RichTextIntent.ReformatHeadings, _))
       case _ => activeEditorBuffer(state).fold(RichTextRoute.Apply)(routeFor(intent, _))
 
   private def routeFor(intent: RichTextIntent, buffer: Buffer): RichTextRoute =
@@ -55,6 +59,9 @@ object RichTextReducer:
       case RichTextIntent.ReformatHeadingsIn(bufferId) =>
         val shown = EditorState.switchToBuffer(state, bufferId)
         withUndoBoundary(shown, reformatHeadings(shown, wholeDocument = true))
+      case properties: RichTextIntent.ReformatHeadingProperties =>
+        val shown = EditorState.switchToBuffer(state, properties.bufferId)
+        withUndoBoundary(shown, reformatHeadingProperties(shown, properties))
       case _ =>
         activeMarkdownBuffer(state) match
           case Some((paneId, buffer)) => MarkdownFormattingReducer.reduce(intent, state, paneId, buffer)
@@ -123,6 +130,8 @@ object RichTextReducer:
         reformatHeadings(state, wholeDocument = false)
       case RichTextIntent.ReformatHeadingsIn(_) =>
         reformatHeadings(state, wholeDocument = true)
+      case properties: RichTextIntent.ReformatHeadingProperties =>
+        reformatHeadingProperties(state, properties)
 
   /** The headings of the active buffer: those of the selection, or of the whole document when nothing is selected or
     * `wholeDocument` says so.
@@ -139,14 +148,38 @@ object RichTextReducer:
         )
     }
 
+  private def reformatHeadingProperties(state: AppState, intent: RichTextIntent.ReformatHeadingProperties): AppState =
+    state.persisted.buffers.get(intent.bufferId).fold(state) { buffer =>
+      val result = headingPropertiesResult(buffer, intent)
+      if result.report.isEmpty then state
+      else
+        withEditedBuffer(
+          state,
+          buffer,
+          buffer.richText.withSyncedDocument(Some(result.document), buffer.document.contentVersion)
+        )
+    }
+
+  private def headingPropertiesResult(
+    buffer: Buffer,
+    intent: RichTextIntent.ReformatHeadingProperties
+  ): HeadingReformat.Result =
+    currentDocument(buffer).reformatHeadings(intent.scope, intent.levels, intent.properties)
+
   /** What `intent`, a reformatting of headings, does to them, so a caller can say so before it applies. */
   def headingReformatReport(intent: RichTextIntent, state: AppState): HeadingReformat.Report =
-    val target = intent match
-      case RichTextIntent.ReformatHeadingsIn(bufferId) => state.persisted.buffers.get(bufferId).map(_ -> true)
-      case _                                           => activeEditorBuffer(state).map(_ -> false)
-    target.fold(HeadingReformat.Report.none)((buffer, wholeDocument) =>
-      reformattedHeadings(buffer, wholeDocument).report
-    )
+    intent match
+      case properties: RichTextIntent.ReformatHeadingProperties =>
+        state.persisted.buffers
+          .get(properties.bufferId)
+          .fold(HeadingReformat.Report.none)(headingPropertiesResult(_, properties).report)
+      case _ =>
+        val target = intent match
+          case RichTextIntent.ReformatHeadingsIn(bufferId) => state.persisted.buffers.get(bufferId).map(_ -> true)
+          case _                                           => activeEditorBuffer(state).map(_ -> false)
+        target.fold(HeadingReformat.Report.none)((buffer, wholeDocument) =>
+          reformattedHeadings(buffer, wholeDocument).report
+        )
 
   private def reformattedHeadings(buffer: Buffer, wholeDocument: Boolean): HeadingReformat.Result =
     val start = HeadingReformat.Result(currentDocument(buffer), HeadingReformat.Report.none)
