@@ -11,7 +11,8 @@ final case class FallbackRun(from: Int, until: Int, slot: FontSlot)
   *     emoji slot when that slot covers it;
   *   - a Common or Inherited cluster (spaces, punctuation, digits) stays on the previous cluster's slot when that slot
   *     covers it, so neutrals inside CJK or Arabic text do not flap back to the primary font, unless `stickyNeutrals`
-  *     is off, as on a monospaced grid where every neutral the primary covers belongs in its cell;
+  *     is off, as on a monospaced grid where every neutral the primary covers belongs in its cell. The emoji slot keeps
+  *     none: its face sets a space and a digit as wide as an emoji;
   *   - otherwise the first slot covering every codepoint, ignoring default-ignorables such as ZWJ and selectors, then
   *     the first slot covering the base, with the emoji slot tried last unless the cluster asks for emoji presentation;
   *   - a cluster no slot covers stays in the primary, whose missing glyph then does not split the run.
@@ -89,9 +90,8 @@ object FallbackItemiser:
     def isEmojiSlot(slot: FontSlot)   = coverage.emojiSlot.contains(slot)
     val preferred: Option[FontSlot] = presentation match
       case Presentation.Emoji => coverage.emojiSlot.filter(coversCluster)
-      case Presentation.Text =>
+      case Presentation.Text | Presentation.Unspecified =>
         previous.filter(slot => stickyNeutrals && isNeutral(base) && !isEmojiSlot(slot) && coversCluster(slot))
-      case Presentation.Unspecified => previous.filter(slot => stickyNeutrals && isNeutral(base) && coversCluster(slot))
     val candidates = Vector.tabulate(coverage.slotCount)(FontSlot(_))
     val ordered = presentation match
       case Presentation.Text | Presentation.Unspecified =>
