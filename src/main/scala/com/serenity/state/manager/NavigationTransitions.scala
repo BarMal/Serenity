@@ -50,9 +50,9 @@ private[manager] object NavigationTransitions:
   ): NavigationOutcome =
     given WrappedLineCache = wrapCache
     intent match
-      case PlaceholderIntent.DeletePlaceholder    => deletePlaceholder(state)
-      case PlaceholderIntent.NextPlaceholder      => navigatePlaceholder(state, DocumentNavigation.nextSymbol)
-      case PlaceholderIntent.PreviousPlaceholder  => navigatePlaceholder(state, DocumentNavigation.previousSymbol)
+      case PlaceholderIntent.DeletePlaceholder   => deletePlaceholder(state)
+      case PlaceholderIntent.NextPlaceholder     => navigatePlaceholder(state, DocumentNavigation.nextSymbol)
+      case PlaceholderIntent.PreviousPlaceholder => navigatePlaceholder(state, DocumentNavigation.previousSymbol)
 
   def navigation(
     intent: NavigationIntent,
