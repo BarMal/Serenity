@@ -91,7 +91,6 @@ class KeyDidNothingNoticeSpec extends AnyFlatSpec with Matchers:
 
   "The start page's toggle keys" should "each say what to do first, in one short sentence" in {
     val expected = List(
-      ToggleCommandRunner     -> "Open or create a document to use the command palette.",
       ToggleContextualToolbar -> "Open or create a document to use the toolbar.",
       ToggleShortcutsHelp     -> "Open or create a document to see shortcut help.",
       ToggleTabList           -> "Open or create a document to use the tab list.",

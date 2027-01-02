@@ -254,8 +254,7 @@ object StateManager:
     projectTasksEnabled: Boolean = true,
     restarter: Option[RestartMode => IO[Unit]] = None,
     dictionaryCache: DictionaryCache = DictionaryCache(),
-    // Runs on the analysis lane ahead of each document analysis; a spec can make one slow to start.
-    beforeDocumentAnalysisJob: IO[Unit] = IO.unit,
+    analysisHooks: AnalysisHooks = AnalysisHooks.none,
     appearanceDetector: OsAppearanceDetector = OsAppearanceDetector.system,
     scrollCounting: ScrollCounting = ScrollCounting.Inline,
     layoutMeasurerFor: BackendCaches => Option[TextMeasurer] = _ => None,
@@ -339,7 +338,7 @@ object StateManager:
       manager <- fromRuntime(
         runtime,
         WrapAhead.both(wrapAhead(runtime.renderCaches.wrappedLines), scenePrefetch(runtime.renderCaches)),
-        beforeDocumentAnalysisJob
+        analysisHooks
       )
     yield manager
 
@@ -349,7 +348,7 @@ object StateManager:
   private[manager] def fromRuntime(
     runtime: StateManagerRuntime,
     wrapAhead: WrapAhead = WrapAhead.none,
-    beforeDocumentAnalysisJob: IO[Unit] = IO.unit
+    analysisHooks: AnalysisHooks = AnalysisHooks.none
   )(using Balance): Resource[IO, StateManager] =
     StateManagerOperationBoundary
       .create(
@@ -368,7 +367,7 @@ object StateManager:
         forgetClosedBuffers = ClosedBufferRetention.forgetRenderCaches(runtime.renderCaches),
         announceModeChange = ModeTransition.announceLsp(runtime.lspQueue),
         dictionaryCache = runtime.dictionaryCache,
-        beforeDocumentAnalysisJob = beforeDocumentAnalysisJob,
+        analysisHooks = analysisHooks,
         wrapAhead = wrapAhead,
         delayClock = runtime.delayClock
       )

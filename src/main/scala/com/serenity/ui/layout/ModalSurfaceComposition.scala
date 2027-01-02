@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.{HotkeyTrigger, ListRowShape, ModalKeyAction}
+import com.serenity.config.{HotkeyTrigger, InterfaceDensity, ListRowShape, ModalKeyAction}
 import com.serenity.state.models.*
 
 /** Declarative composition plans for blocking workflow surfaces. Every [[ConfirmPrompt]] is composed in
@@ -35,13 +35,46 @@ object ModalSurfaceComposition:
         Some(PanelArrangementComposition.forArrangement(arrangement, frameRect, modalBindings, measure))
 
   /** [[forModal]] with the density, keymap and text measure the app's own state calls for -- how painting, hit-testing
-    * and accessibility all read a modal, so they agree on where its wrapped rows and choices are.
+    * and accessibility all read a modal, so they agree on where its wrapped rows and choices are. Its rows are as tall
+    * as the interface font and density make them where text is measured, and whole cells on a grid.
     */
   def forState(modal: Modal, frameRect: LayoutRect, state: AppState): Option[ResolvedSurfaceComposition] =
+    rowHeightFor(modal, state) match
+      case None => onGrid(modal, frameRect, SurfaceFrameLayout.minimumTargetRows(densityOf(state)), state)
+      case Some(row) =>
+        val rows = row.rowsIn(frameRect.height).min(rowsOf(modal, frameRect.width, state))
+        onGrid(modal, frameRect.copy(height = rows + FrameCells), targetRows = 1, state)
+          .map(row.placed(_, frameRect, rows))
+
+  /** None where a dialog's rows are cells: on a grid, and for a list picker, whose rows are of several heights. */
+  private def rowHeightFor(modal: Modal, state: AppState): Option[UiRowHeight] =
+    modal match
+      case Modal.ListPicker(_) => None
+      case _                   => UiRowHeight.of(state)
+
+  private val FrameCells: Int = 2 * SurfaceFrameLayout.DefaultBorderCells
+
+  /** The rows `modal` fills in a frame `width` cells wide. */
+  private def rowsOf(modal: Modal, width: Int, state: AppState): Int =
+    val frame = LayoutRect(0, 0, width, gridHeight(modal, width, targetRows = 1, state))
+    onGrid(modal, frame, targetRows = 1, state).toList
+      .flatMap(_.paintBoxes)
+      .map(_.rect.bottom)
+      .maxOption
+      .fold(1)(bottom => math.ceil(bottom).toInt - SurfaceFrameLayout.DefaultBorderCells)
+
+  private def densityOf(state: AppState): InterfaceDensity = state.persisted.config.interfaceDensity
+
+  private def onGrid(
+    modal: Modal,
+    frameRect: LayoutRect,
+    targetRows: Int,
+    state: AppState
+  ): Option[ResolvedSurfaceComposition] =
     forModal(
       modal,
       frameRect,
-      SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
+      targetRows,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
       TextMeasure.of(state),
       listRowShapeIn(state),
@@ -50,9 +83,14 @@ object ModalSurfaceComposition:
 
   /** [[frameHeight]] for a frame `width` cells wide, as the app's own state sizes it. */
   def frameHeightFor(modal: Modal, width: Int, state: AppState): Int =
+    rowHeightFor(modal, state) match
+      case None      => gridHeight(modal, width, SurfaceFrameLayout.minimumTargetRows(densityOf(state)), state)
+      case Some(row) => row.cellsForRows(rowsOf(modal, width, state))
+
+  private def gridHeight(modal: Modal, width: Int, targetRows: Int, state: AppState): Int =
     frameHeight(
       modal,
-      SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
+      targetRows,
       width,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
       TextMeasure.of(state),
