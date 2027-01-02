@@ -62,6 +62,11 @@ object Damage:
     override def combineAll(as: IterableOnce[Damage]): Damage =
       normalize(as.iterator.flatMap(flatten).toSet)
 
+  def caretsIn(buffer: Buffer): List[Damage] =
+    buffer.editing.cursorPositions.map(caret =>
+      BufferCells(buffer.id, caret.line, caret.column, Some(caret.column + 1))
+    )
+
   /** The rows of `bufferId` that `damage` marks dirty. Coarsening cell-level damage to whole rows is a total function,
     * so this is the one place granularity gets thrown away -- callers that want cell precision read the `Damage` value
     * directly instead of going through this projection.
