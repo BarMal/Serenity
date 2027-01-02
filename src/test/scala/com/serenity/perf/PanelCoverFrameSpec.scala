@@ -61,13 +61,10 @@ class PanelCoverFrameSpec extends AnyFlatSpec with FramesFromNothing:
     s"$name at ${scale}x with corners of $radiusPx px" should
       "draw none of the page for a letter that finds nothing, and look as if drawn from nothing" in {
         val session = Session(scale, withCorners(radiusPx))
-        // At a fractional scale the last row can share a device pixel with the room below it, and is drawn in every frame.
-        val drawnAnyway = session.rowsDrawnBy(identity)
-        if scale.isWhole then drawnAnyway shouldBe 0L
         session.shouldDrawAsFromNothing(opening :: ModalInsertChar('z') :: ModalInsertChar('q') :: Nil)
-        session.countsOf(ModalInsertChar('x'))(FrameCounter.RowsDrawn) shouldBe drawnAnyway
+        session.countsOf(ModalInsertChar('x'))(FrameCounter.RowsDrawn) shouldBe 0L
         session.shouldDrawAsFromNothing(ModalInsertChar('z') :: ModalDeleteBackward :: Nil)
-        session.countsOf(ModalDeleteBackward)(FrameCounter.RowsDrawn) shouldBe drawnAnyway
+        session.countsOf(ModalDeleteBackward)(FrameCounter.RowsDrawn) shouldBe 0L
         session.insertBehind("gjpqy ", 5)
         session.shouldDrawAsFromNothing(ModalInsertChar('x') :: ModalDismiss :: Nil)
       }
