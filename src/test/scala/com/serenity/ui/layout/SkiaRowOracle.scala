@@ -1,7 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.state.models.TextVisualLine
-import com.serenity.ui.fonts.LogicalFontFamilies
+import com.serenity.ui.fonts.{FontDerivation, LogicalFontFamilies}
 import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.shaper.ShapingOptions
 import org.jetbrains.skia.{FontFeature, TextLine}
@@ -21,19 +21,37 @@ trait SkiaRowOracle:
     * another font cache: a row measured in Inter and checked in IPAGothic came 3.4 px apart).
     */
   protected def skiaWidthOf(text: String, font: FontSpec): Option[Float] =
-    Some {
-      val skiaFace = skiaFaces.faceFor(font)
-      val face     = skiaFace.font
-      val options =
-        if skiaFace.ligatures then ShapingOptions.Companion.getDEFAULT()
-        else
-          ShapingOptions.Companion
-            .getDEFAULT()
-            .withFeatures(Array("liga", "clig", "calt").map(new FontFeature(_, false)))
-      val line = TextLine.Companion.make(text, face, options)
-      try line.getWidth
-      finally line.close()
+    Some(stretchesOf(text).map { (stretch, isEmoji) =>
+      lineWidthOf(stretch, if isEmoji then FontDerivation.fallback(font, "Noto Emoji") else font)
+    }.sum)
+
+  /** `text` cut where it goes into and out of emoji, which are set in the bundled emoji face and not in the one Skia's
+    * shaper would choose: that one may lack the joiner of a joined emoji, and measures it as so many empty boxes.
+    */
+  private def stretchesOf(text: String): Vector[(String, Boolean)] =
+    val bounds = graphemeBoundaries(text).toVector.sorted
+    bounds.zip(bounds.drop(1)).map(text.substring(_, _)).foldLeft(Vector.empty[(String, Boolean)]) { (cut, cluster) =>
+      cut.lastOption match
+        case Some((before, kind)) if kind == isEmojiCluster(cluster) => cut.dropRight(1) :+ ((before + cluster, kind))
+        case _                                                       => cut :+ ((cluster, isEmojiCluster(cluster)))
     }
+
+  private def isEmojiCluster(cluster: String): Boolean =
+    val first = cluster.codePointAt(0)
+    Character.isEmojiPresentation(first) || cluster.contains("\ufe0f") ||
+    (Character.isExtendedPictographic(first) && cluster.contains("\u200d"))
+
+  private def lineWidthOf(text: String, font: FontSpec): Float =
+    val skiaFace = skiaFaces.faceFor(font)
+    val options =
+      if skiaFace.ligatures then ShapingOptions.Companion.getDEFAULT()
+      else
+        ShapingOptions.Companion
+          .getDEFAULT()
+          .withFeatures(Array("liga", "clig", "calt").map(new FontFeature(_, false)))
+    val line = TextLine.Companion.make(text, skiaFace.font, options)
+    try line.getWidth
+    finally line.close()
 
   /** How many glyphs Skia's own shaper gives `text` in `font`'s face, with the ligature features on or off: where a
     * ligature forms, fewer with them on.
