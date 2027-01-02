@@ -58,61 +58,69 @@ object FallbackItemiser:
     coverage: GlyphCoverage,
     stickyNeutrals: Boolean
   ): Vector[FallbackRun] =
+    val source = TextEditing.StringCharacterSource(text)
+    val emoji  = coverage.emojiSlot.fold(NoSlot)(_.index)
+    val runs   = Vector.newBuilder[FallbackRun]
     @annotation.tailrec
-    def loop(
-      clusterStart: Int,
-      runStart: Int,
-      runSlot: Option[FontSlot],
-      runs: Vector[FallbackRun]
-    ): Vector[FallbackRun] =
-      if clusterStart >= end then runSlot.fold(runs)(slot => runs :+ FallbackRun(runStart, end, slot))
+    def loop(clusterStart: Int, runStart: Int, runSlot: Int): Unit =
+      if clusterStart >= end then runs += FallbackRun(runStart, end, FontSlot(runSlot))
       else
-        val clusterEnd = math.min(end, TextEditing.nextGraphemeBoundary(text, clusterStart))
-        val slot       = slotFor(text, clusterStart, clusterEnd, runSlot, coverage, stickyNeutrals)
-        runSlot match
-          case Some(current) if current == slot => loop(clusterEnd, runStart, runSlot, runs)
-          case Some(current) =>
-            loop(clusterEnd, clusterStart, Some(slot), runs :+ FallbackRun(runStart, clusterStart, current))
-          case None => loop(clusterEnd, clusterStart, Some(slot), runs)
-    loop(start, start, None, Vector.empty)
+        val clusterEnd = math.min(end, TextEditing.nextGraphemeBoundary(source, clusterStart))
+        val slot       = slotFor(text, clusterStart, clusterEnd, runSlot, emoji, coverage, stickyNeutrals)
+        if slot == runSlot then loop(clusterEnd, runStart, runSlot)
+        else
+          if runSlot != NoSlot then runs += FallbackRun(runStart, clusterStart, FontSlot(runSlot))
+          loop(clusterEnd, clusterStart, slot)
+    loop(start, start, NoSlot)
+    runs.result()
 
+  private val NoSlot = -1
+
+  /** Slots are bare indexes here, [[NoSlot]] for none: this runs for every character of a line with any fallback. */
   private def slotFor(
     text: String,
     start: Int,
     end: Int,
-    previous: Option[FontSlot],
+    previous: Int,
+    emoji: Int,
     coverage: GlyphCoverage,
     stickyNeutrals: Boolean
-  ): FontSlot =
-    val base                          = text.codePointAt(start)
-    val presentation                  = presentationOf(text, start, end, base)
-    def coversCluster(slot: FontSlot) = coversAll(text, start, end, slot, coverage)
-    def isEmojiSlot(slot: FontSlot)   = coverage.emojiSlot.contains(slot)
-    val preferred: Option[FontSlot] = presentation match
-      case Presentation.Emoji => coverage.emojiSlot.filter(coversCluster)
-      case Presentation.Text | Presentation.Unspecified =>
-        previous.filter(slot => stickyNeutrals && isNeutral(base) && !isEmojiSlot(slot) && coversCluster(slot))
-    val candidates = Vector.tabulate(coverage.slotCount)(FontSlot(_))
-    val ordered = presentation match
-      case Presentation.Text | Presentation.Unspecified =>
-        val (emojiSlots, textSlots) = candidates.partition(isEmojiSlot)
-        textSlots ++ emojiSlots
-      case Presentation.Emoji => candidates
-    preferred
-      .orElse(ordered.find(coversCluster))
-      .orElse(ordered.find(coverage.covers(_, base)))
-      .getOrElse(FontSlot.Primary)
+  ): Int =
+    val base                              = text.codePointAt(start)
+    val asksForEmoji                      = presentationOf(text, start, end, base) == Presentation.Emoji
+    val emojiLast                         = emoji != NoSlot && !asksForEmoji
+    def coversCluster(slot: Int): Boolean = coversAll(text, start, end, FontSlot(slot), coverage)
+    def covers(slot: Int, wholeCluster: Boolean): Boolean =
+      if wholeCluster then coversCluster(slot) else coverage.covers(FontSlot(slot), base)
+
+    @annotation.tailrec
+    def first(slot: Int, wholeCluster: Boolean): Int =
+      if slot >= coverage.slotCount then if emojiLast && covers(emoji, wholeCluster) then emoji else NoSlot
+      else if !(emojiLast && slot == emoji) && covers(slot, wholeCluster) then slot
+      else first(slot + 1, wholeCluster)
+
+    def keepsPrevious: Boolean =
+      stickyNeutrals && previous != NoSlot && previous != emoji && isNeutral(base) && coversCluster(previous)
+
+    if asksForEmoji && emoji != NoSlot && coversCluster(emoji) then emoji
+    else if !asksForEmoji && keepsPrevious then previous
+    else
+      val whole = first(0, wholeCluster = true)
+      if whole != NoSlot then whole
+      else
+        val ofBase = first(0, wholeCluster = false)
+        if ofBase != NoSlot then ofBase else FontSlot.Primary.index
 
   /** Whether the cluster at `[start, end)` is to be drawn by the emoji slot ahead of any other. */
   private[serenity] def asksForEmoji(text: String, start: Int, end: Int): Boolean =
     presentationOf(text, start, end, text.codePointAt(start)) == Presentation.Emoji
 
   private def presentationOf(text: String, start: Int, end: Int, base: Int): Presentation =
-    val cluster = text.substring(start, end)
-    if cluster.indexOf(TextPresentationSelector) >= 0 then Presentation.Text
-    else if cluster.indexOf(EmojiPresentationSelector) >= 0 then Presentation.Emoji
+    def has(codePoint: Int): Boolean = text.indexOf(codePoint, start, end) >= 0
+    if has(TextPresentationSelector) then Presentation.Text
+    else if has(EmojiPresentationSelector) then Presentation.Emoji
     else if UCharacter.hasBinaryProperty(base, UProperty.EMOJI_PRESENTATION) then Presentation.Emoji
-    else if cluster.indexOf(ZeroWidthJoiner) >= 0 && UCharacter.hasBinaryProperty(base, UProperty.EXTENDED_PICTOGRAPHIC)
+    else if has(ZeroWidthJoiner) && UCharacter.hasBinaryProperty(base, UProperty.EXTENDED_PICTOGRAPHIC)
     then Presentation.Emoji
     else Presentation.Unspecified
 

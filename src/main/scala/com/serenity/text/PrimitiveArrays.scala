@@ -17,6 +17,19 @@ object PrimitiveArrays:
     fill(0)
     IArray.unsafeFromArray(out)
 
+  /** The different values of `values`, ascending. Sorts the array it is given. */
+  def sortedDistinct(values: Array[Int]): IArray[Int] =
+    java.util.Arrays.sort(values)
+    @annotation.tailrec
+    def compact(index: Int, kept: Int): Int =
+      if index >= values.length then kept
+      else if kept > 0 && values(kept - 1) == values(index) then compact(index + 1, kept)
+      else
+        values(kept) = values(index)
+        compact(index + 1, kept + 1)
+    val kept = compact(0, 0)
+    IArray.unsafeFromArray(if kept == values.length then values else java.util.Arrays.copyOf(values, kept))
+
   def indexWhere(xs: IArray[Float])(holds: Float => Boolean): Int =
     @annotation.tailrec
     def from(index: Int): Int =
