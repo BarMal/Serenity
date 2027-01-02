@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  # ready_for_review re-runs CI when a draft is marked ready, which is what starts Auto Squash Merge.
+  # Not on ready_for_review: a draft's run already proved its commit. With the merge train off, Auto Squash Merge
+  # dispatches the ready run itself (ready-pull-request below), since that run benchmarks the pull request.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - master
@@ -11,6 +12,11 @@ on:
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
+    inputs:
+      ready-pull-request:
+        description: Stands in for the run of a pull request just marked ready (Auto Squash Merge dispatches it)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -212,6 +218,7 @@ jobs:
             scripts.test_perf_nightly_gl \
             scripts.test_present_abba_summary \
             scripts.test_pull_nightly \
+            scripts.test_ready_without_rerun \
             scripts.test_regenerate_base_cds_archive \
             scripts.test_release_images \
             scripts.test_release_jre \
@@ -495,7 +502,7 @@ jobs:
     # The base goes in the same worktree path the shards use, and runner paths are the same from job to job, so the
     # shards restore the archives and zinc finds nothing to rebuild (the Cross-OS Test Shards pattern). One compile alone
     # takes about 400 s (#2618); two side by side on one shard's runner took about 11 minutes.
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
     name: Compile for benchmarks (${{ matrix.side }})
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -763,7 +770,7 @@ jobs:
     # Drafts skip the benchmark shards; marking a pull request ready runs them (owner decision, #2484). Once the merge
     # train is live it benchmarks each batch instead, so a pull request runs them only with the `perf` label, read at
     # its next push (#2553 item 2).
-    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
     name: ${{ matrix.label }}
     needs: perf-compile
     runs-on: ubuntu-latest

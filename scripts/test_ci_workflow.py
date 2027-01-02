@@ -57,7 +57,7 @@ class PerfDraftGateTests(unittest.TestCase):
 # #2618, 2026-11-05).
 _PERF_2X_GATE = (
     "(github.event_name == 'schedule'"
-    " || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/'))"
+    " || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request)"
     " || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))"
 )
 _NIGHTLY_REPORT_STEP = "      - name: Report a failed nightly 2x run\n"
