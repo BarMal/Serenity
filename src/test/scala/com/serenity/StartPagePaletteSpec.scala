@@ -81,7 +81,7 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
       )
       .paintBoxes
     val hint = boxes
-      .find(_.text.exists(_.contains("Esc back")))
+      .find(_.text.exists(_.contains("Esc close")))
       .getOrElse(fail(s"expected a key-hint row among ${boxes.flatMap(_.text)}"))
     (boxes.filter(_.focusId.isDefined), hint)
 
