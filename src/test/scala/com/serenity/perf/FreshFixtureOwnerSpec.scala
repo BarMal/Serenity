@@ -14,7 +14,7 @@ import org.scalatest.matchers.should.Matchers
   */
 class FreshFixtureOwnerSpec extends AnyFlatSpec with Matchers:
 
-  "Every novel row that opens a session for each call" should "open it in the call's own owner, not the suite's" in {
+  "Every novel row that opens a session for each call" should "open it in the call's own owner, not the suite's" in
     StateManagerOwner.scoped {
       val suite      = summon[StateManagerOwner]
       val suiteOwned = AtomicInteger(0)
@@ -34,4 +34,3 @@ class FreshFixtureOwnerSpec extends AnyFlatSpec with Matchers:
       rows should not be empty
       withClue("rows whose fixture the suite's owner kept: ")(kept.map(_.name) shouldBe empty)
     }
-  }
