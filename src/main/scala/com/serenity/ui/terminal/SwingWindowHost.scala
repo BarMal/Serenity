@@ -14,7 +14,7 @@ import com.serenity.input.{InputHandler, InputRouter}
 import com.serenity.io.{FileDialog, FileDialogSelection, SwingFileDialog}
 import com.serenity.keystroke.events.Event
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo}
-import com.serenity.ui.host.{InputSettings, WindowControl, WindowHost}
+import com.serenity.ui.host.{InputSettings, WindowControl, WindowHost, WindowPlacement, WindowPlacementStore}
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.renderer.{PresentationSite, RenderTarget}
 
@@ -83,13 +83,26 @@ object SwingWindowHost:
     frameTimings: FrameTimings,
     title: String,
     prepareSurface: PresentationSite => Unit = _ => (),
-    named: Runnable => Thread = new Thread(_)
+    named: Runnable => Thread = new Thread(_),
+    placements: Option[WindowPlacementStore] = None
   ): Resource[IO, WindowHost] =
     Resource
-      .eval(WindowClass.takeFrom(named))
-      .flatMap(_ => SwingWindow.resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title))
+      .eval(WindowClass.takeFrom(named) >> IO.blocking(savedPlacement(placements)))
+      .flatMap(placement =>
+        SwingWindow.resource(metrics, chromeMetrics, chromeMode, preferredWindowSize, frameTimings, title, placement)
+      )
+      // Released before the window is, while it can still say where it is.
+      .flatTap(window => placements.fold(Resource.unit[IO])(store => Resource.onFinalize(savePlacement(store, window))))
       // As soon as the window is shown, beside the rest of start-up: the first frame finds the surface made.
       .evalTap(window => IO.blocking(prepareSurface(window.presentationSite)).attempt.start)
       .evalMap(window =>
         Deferred[IO, SwingInputHandler[IO, Event]].map(menuInput => new SwingWindowHost(window, menuInput))
       )
+
+  /** The saved placement, moved onto a screen if the one it was on has gone; none when there is none to read. */
+  private def savedPlacement(placements: Option[WindowPlacementStore]): Option[WindowPlacement] =
+    placements.flatMap(_.readBlocking()).flatMap(WindowPlacement.onScreens(_, SwingWindowPlacing.screenAreas()))
+
+  // A window that cannot be placed next time is no reason for a quit to fail.
+  private def savePlacement(store: WindowPlacementStore, window: WindowControl): IO[Unit] =
+    window.currentPlacement.fold(IO.unit)(store.write).handleError(_ => ())

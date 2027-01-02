@@ -40,7 +40,8 @@ class SwingWindow(
 ) extends RenderTarget
     with WindowTitling
     with CloseRequestRouting
-    with SwingFullScreen:
+    with SwingFullScreen
+    with SwingWindowPlacing:
 
   private val usesCustomChrome =
     SwingWindow.shouldUseCustomChrome(
@@ -288,6 +289,7 @@ class SwingWindow(
   chromeTitleRef.set(Some(chromeTitleBar.title))
   titleBarRef.set(Some(chromeTitleBar.panel))
   protected def fullScreenParts = (frame, Option.when(usesCustomChrome)(chromeTitleBar.panel))
+  protected def placedFrame     = frame
 
   private val chromeNorth = new JPanel(new BorderLayout)
 
@@ -431,10 +433,6 @@ class SwingWindow(
     val size  = canvas.getSize
     val scale = SwingCanvasGeometry.deviceScaleOf(canvas)
     (Math.round(size.width * scale.x).toInt, Math.round(size.height * scale.y).toInt)
-
-  def currentPreferredWindowSize: PreferredWindowSize =
-    val d = frame.getSize
-    PreferredWindowSize(d.width, d.height).normalized
 
   override def resizeToPreferred(size: PreferredWindowSize): Unit = resizeToPreferred(size, recentre = true)
 
@@ -581,7 +579,8 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
     chromeMode: WindowChromeMode = WindowChromeMode.Auto,
     preferredWindowSize: Option[PreferredWindowSize] = None,
     frameTimings: FrameTimings = FrameTimings(),
-    title: String = WindowTitle
+    title: String = WindowTitle,
+    placement: Option[com.serenity.ui.host.WindowPlacement] = None
   ): Resource[IO, SwingWindow] =
     Resource.make(
       IO.blocking {
@@ -594,6 +593,7 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
           frameTimings,
           windowTitle = title
         )
+        win.placeAndFollow(placement)
         win.start()
         win
       }
