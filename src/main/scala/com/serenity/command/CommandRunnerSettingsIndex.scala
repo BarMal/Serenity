@@ -62,7 +62,7 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
     def rank(searchable: SearchableGroup): Option[Int] =
       if searchable.label.startsWith(lowerTerm) then Some(0)
-      else if allMatch(searchable.label) then Some(1)
+      else if allMatch(searchable.named) then Some(1)
       else Option.when(searchable.searchText.contains(lowerTerm))(2)
     searchableGroups.zipWithIndex
       .flatMap((searchable, index) =>
@@ -107,6 +107,7 @@ object CommandRunnerSettingsIndex:
   final private case class SearchableGroup(
       group: CommandSurfaceItem.GroupItem,
       label: String,
+      named: String,
       id: String,
       searchText: String
   )
@@ -117,6 +118,7 @@ object CommandRunnerSettingsIndex:
       SearchableGroup(
         group = group,
         label = CommandRunnerSearch.normalizedSearchTerm(group.label),
+        named = CommandRunnerSearch.normalizedSearchTerm(s"${group.label} ${CommandRunnerSearch.keywordsOf(group.id)}"),
         id = CommandRunnerSearch.normalizedSearchTerm(group.id),
         searchText = CommandRunnerSearch.directGroupSearchText(group)
       )
@@ -135,31 +137,40 @@ object CommandRunnerSettingsIndex:
     ancestorLabels: List[String]
   ): List[SettingLeaf] =
     group.children.flatMap {
+      // A value picker given search keywords (Text Font) is listed as the setting row it is in its parent, so the
+      // words for it find the row rather than only its choices, which count only by their exact names.
       case child: CommandSurfaceItem.GroupItem =>
-        leavesOf(child, ancestorIds :+ group.id, ancestorLabels :+ group.label)
-      case child =>
-        val breadcrumb     = (("Settings" :: ancestorLabels) :+ group.label).mkString(" > ")
-        val isPresetScoped = ancestorIds.contains("settings-ui-presets") || group.id == "settings-ui-presets"
-        List(
-          SettingLeaf(
-            item = child,
-            isPresetScoped = isPresetScoped,
-            isPickerChoice = isValuePickerGroup(group),
-            haystack = CommandRunnerSearch.SettingHaystack.of(child, breadcrumb),
-            searchItem = CommandSurfaceItem.SettingSearchItem(
-              id = s"settings-search:${child.id}",
-              targetGroupId = group.id,
-              targetItemId = child.id,
-              label = CommandRunnerSearch.itemLabel(child),
-              breadcrumb = breadcrumb,
-              effectiveValue = CommandRunnerSearch.itemEffectiveValue(child),
-              sourceScope = if isPresetScoped then "Preset" else "Global",
-              category = CommandCategory.Settings,
-              hint = CommandRunnerSearch.itemHint(child)
-            )
-          )
-        )
+        val pickerRow = isValuePickerGroup(child) && CommandRunnerSearch.keywordsOf(child.id).nonEmpty
+        Option.when(pickerRow)(leafOf(group, child, ancestorIds, ancestorLabels)).toList ++
+          leavesOf(child, ancestorIds :+ group.id, ancestorLabels :+ group.label)
+      case child => List(leafOf(group, child, ancestorIds, ancestorLabels))
     }
+
+  private def leafOf(
+    group: CommandSurfaceItem.GroupItem,
+    child: CommandSurfaceItem,
+    ancestorIds: List[String],
+    ancestorLabels: List[String]
+  ): SettingLeaf =
+    val breadcrumb     = (("Settings" :: ancestorLabels) :+ group.label).mkString(" > ")
+    val isPresetScoped = ancestorIds.contains("settings-ui-presets") || group.id == "settings-ui-presets"
+    SettingLeaf(
+      item = child,
+      isPresetScoped = isPresetScoped,
+      isPickerChoice = isValuePickerGroup(group),
+      haystack = CommandRunnerSearch.SettingHaystack.of(child, breadcrumb),
+      searchItem = CommandSurfaceItem.SettingSearchItem(
+        id = s"settings-search:${child.id}",
+        targetGroupId = group.id,
+        targetItemId = child.id,
+        label = CommandRunnerSearch.itemLabel(child),
+        breadcrumb = breadcrumb,
+        effectiveValue = CommandRunnerSearch.itemEffectiveValue(child),
+        sourceScope = if isPresetScoped then "Preset" else "Global",
+        category = CommandCategory.Settings,
+        hint = CommandRunnerSearch.itemHint(child)
+      )
+    )
 
   // A picker's choice (a font family, a buffer language) is one of its row's values: found by its exact name, as
   // "markdown" finds Buffer Language > Markdown, and otherwise only when nothing else is, so "Unifont" never crowds the

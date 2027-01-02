@@ -31,6 +31,7 @@ private[command] object CommandRunnerSearch:
   /** One settings leaf's searchable text, normalised once when the settings index is built rather than per query. */
   final private[command] case class SettingHaystack(
       label: String,
+      named: String,
       id: String,
       idWords: Set[String],
       labelAndHint: String,
@@ -47,6 +48,8 @@ private[command] object CommandRunnerSearch:
 
     def of(item: CommandSurfaceItem, breadcrumb: String): SettingHaystack =
       val label       = normalizedSearchTerm(itemLabel(item))
+      val keywords    = normalizedSearchTerm(keywordsOf(item.id))
+      val named       = s"$label $keywords".trim
       val isGenerated = CommandRunnerSettingsGenerated.isRowId(item.id)
       // A generated row's key is its config path; only the last part, which its name comes from, is ever shown.
       val id    = normalizedSearchTerm(if isGenerated then item.id.split('.').last else item.id)
@@ -54,12 +57,20 @@ private[command] object CommandRunnerSearch:
       val hint  = normalizedSearchTerm(itemHint(item).getOrElse(""))
       SettingHaystack(
         label,
+        named,
         id,
         id.split(' ').toSet,
-        s"$label $hint",
-        s"$label $id $scope $hint",
+        s"$named $hint",
+        s"$named $id $scope $hint",
         isGenerated
       )
+
+  /** Words people use for a setting that neither its label nor its hint does, matched as part of its name. */
+  private val searchKeywords: Map[String, String] =
+    val proseTypeface = "prose body text writing serif typeface"
+    Map("settings-prose-font" -> proseTypeface, "text-font" -> proseTypeface)
+
+  private[command] def keywordsOf(id: String): String = searchKeywords.getOrElse(id, "")
 
   /** `terms` is `term` split on spaces, passed in so a query splits once rather than once per leaf. */
   private[command] def settingSearchRank(haystack: SettingHaystack, term: String, terms: List[String]): Option[Int] =
@@ -80,12 +91,12 @@ private[command] object CommandRunnerSearch:
     // two or more words, and only once one of them is in the name: "look corner" narrows to UI Corner Radius, while
     // "look" alone does not list every setting under Look.
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
-    def narrowedByPath = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
+    def narrowedByPath = terms.sizeIs > 1 && terms.exists(haystack.named.contains) && allMatch(haystack.everything)
     // Whole words only: an id's namespace ("keymap-...") would otherwise answer for "key".
     def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.idWords.contains)
     if haystack.label == term then Some(0)
     else if haystack.label.startsWith(term) then Some(1)
-    else if allMatch(haystack.label) then Some(if haystack.isGenerated then 3 else 2)
+    else if allMatch(haystack.named) then Some(if haystack.isGenerated then 3 else 2)
     else if haystack.id == term then Some(4)
     else if idHasEveryWord then Some(5)
     else if haystack.isGenerated then Option.when(allMatch(haystack.labelAndHint) || narrowedByPath)(LastResortRank)

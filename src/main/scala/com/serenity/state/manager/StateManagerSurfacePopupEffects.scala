@@ -138,9 +138,9 @@ final private[manager] class StateManagerSurfacePopupEffects(
       .handleErrorWith(ex => logger.error(ex)("[THEMES] Failed to reload theme list"))
 
   private[manager] def openThemePickerEffect(state: AppState): IO[Unit] =
-    themeNamesRef.get.flatMap { themeNames =>
-      IO.whenA(PopupSurfaceReducer.openThemePicker(themeNames, state).isDefined)(
-        commitTransition(current => PopupSurfaceReducer.openThemePicker(themeNames, current).fold(current)(_.state))
+    themeNamesRef.get.flatMap(themeManager.listed).flatMap { themes =>
+      IO.whenA(PopupSurfaceReducer.openThemePicker(themes, state).isDefined)(
+        commitTransition(current => PopupSurfaceReducer.openThemePicker(themes, current).fold(current)(_.state))
       )
     }
 
