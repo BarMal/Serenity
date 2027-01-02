@@ -1,0 +1,44 @@
+package com.serenity.ui.sdl
+
+import java.util.concurrent.atomic.AtomicReference
+
+import cats.syntax.all.*
+
+/** What an SDL window can be asked to do from any thread, without waiting for it. */
+private[sdl] trait SdlWindowCommands:
+  def setTitle(title: String): Unit
+
+  /** The size in logical pixels. A compositor that tiles its windows may not grant it. */
+  def setSize(width: Int, height: Int): Unit
+  def setCursor(cursor: SdlLayouts.SystemCursor): Unit
+  def raise(): Unit
+  def hide(): Unit
+  def endComposition(): Unit
+
+private[sdl] object SdlWindowCommands:
+
+  /** Queues each command for the window's SDL thread and gives `report` SDL's reason when it refuses one. */
+  final class Queued(window: SdlGlWindow, report: SdlError => Unit) extends SdlWindowCommands:
+
+    // Made on first use and kept: SDL frees them all when it quits.
+    private val cursors = new AtomicReference(Map.empty[SdlLayouts.SystemCursor, SdlCursor])
+
+    def setTitle(title: String): Unit          = ask(_.setWindowTitle(window.handle, title))
+    def setSize(width: Int, height: Int): Unit = ask(_.setWindowSize(window.handle, width, height))
+    def raise(): Unit                          = ask(_.raiseWindow(window.handle))
+    def hide(): Unit                           = ask(_.hideWindow(window.handle))
+    def endComposition(): Unit                 = ask(_.clearComposition(window.handle))
+
+    def setCursor(cursor: SdlLayouts.SystemCursor): Unit =
+      ask(sdl => cursorOn(sdl, cursor).flatMap(sdl.setCursor))
+
+    private def cursorOn(sdl: Sdl, cursor: SdlLayouts.SystemCursor): Either[SdlError, SdlCursor] =
+      cursors.get.get(cursor).map(_.asRight).getOrElse {
+        sdl.createSystemCursor(cursor).map { made =>
+          val _ = cursors.updateAndGet(_.updated(cursor, made))
+          made
+        }
+      }
+
+    private def ask(command: Sdl => Either[SdlError, Unit]): Unit =
+      window.post(sdl => command(sdl).left.foreach(report))
