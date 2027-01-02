@@ -191,3 +191,23 @@ class StartPagePaletteSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
     tooWide shouldBe Nil
   }
+
+  "Ctrl+P on the start page" should "open the palette, laid out and drawn by the same rule" in {
+    val d = onStartPage()
+    d.dispatch(ToggleCommandRunner).unsafeRunSync()
+
+    val state = d.state.unsafeRunSync()
+    state.commandPickerSurface.map(_.id) shouldBe Some(focusedSurface(state))
+    centredAFifthDown(drawnFocusedRect(d, "start-page-palette"))
+  }
+
+  it should "give the keyboard back to the start page on Esc" in {
+    val d         = onStartPage()
+    val startPage = d.state.unsafeRunSync().startPageSurface.map(_.id).getOrElse(fail("expected the start page"))
+    d.dispatch(ToggleCommandRunner).unsafeRunSync()
+    d.dispatch(Escape).unsafeRunSync()
+
+    val state = d.state.unsafeRunSync()
+    state.commandPickerSurface shouldBe None
+    state.persisted.focus shouldBe Focus.Surface(startPage)
+  }

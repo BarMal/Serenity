@@ -2,7 +2,7 @@ package com.serenity.ui.tui
 
 import com.serenity.keystroke.events.RunCommand
 
-/** File > Settings from the start page draws Settings on the terminal too, rather than taking every key while drawn
+/** File > Settings and Ctrl+P from the start page draw on the terminal too, rather than taking every key while drawn
   * nowhere.
   */
 class TuiStartPageSettingsSpec extends TuiSpec:
@@ -13,6 +13,16 @@ class TuiStartPageSettingsSpec extends TuiSpec:
       _ <- verifyWithoutCaret("settings over the start page") { screen =>
         screen.containsText("Code or prose mode and panels") shouldBe true
         screen.rowOf("Esc close").isDefined shouldBe true
+      }
+    yield ()
+  }
+
+  "Ctrl+P on the start page" should "draw the palette on the terminal" in runTuiStartPage {
+    for
+      _ <- ctrl('p')
+      _ <- verifyWithoutCaret("palette over the start page") { screen =>
+        screen.containsText("Esc close") shouldBe true
+        screen.containsText("Create a new file") shouldBe true
       }
     yield ()
   }
