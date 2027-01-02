@@ -18,7 +18,7 @@ private[renderer] object PanelEdges:
     Set(UiSurface.StatusLineSurfaceId, UiSurface.TabBarSurfaceId, UiSurface.MenuBarSurfaceId)
 
   /** The panels that stand as the pixels `key` names already show them, whatever has changed inside them, clear of the
-    * `chrome` and of each other, and the edges of each.
+    * `chrome` and of each other.
     */
   def steady(
     state: AppState,
@@ -26,8 +26,8 @@ private[renderer] object PanelEdges:
     key: SurfaceContentIdentity,
     panels: FramePanels,
     chrome: List[PixelRect]
-  ): Map[SurfaceId, KeptEdges] =
-    if !PreservedPixels.clipsKeptPixels(context.surface) then Map.empty
+  ): Set[SurfaceId] =
+    if !PreservedPixels.clipsKeptPixels(context.surface) then Set.empty
     else
       val painted  = context.caches.frameState.paintedPanels.of(context.surface)
       val floating = context.caches.frameState.previousFloatingSurfaceRectsFor(key)
@@ -38,8 +38,17 @@ private[renderer] object PanelEdges:
       panels.sites.collect {
         case (id, site)
             if hidesThePage(site, state) && painted.get(id -> key).exists(standsAs(_, site, context)) && alone(site) =>
-          id -> of(site.painted, state, context)
-      }
+          id
+      }.toSet
+
+  /** How each of `steady` is painted again without its edges. */
+  def keptBy(
+    steady: Set[SurfaceId],
+    panels: FramePanels,
+    state: AppState,
+    context: RenderContext
+  ): Map[SurfaceId, KeptEdges] =
+    steady.flatMap(id => panels.sites.get(id).map(site => id -> of(site.painted, state, context))).toMap
 
   /** Whether `site`'s panel lets nothing through but at its edges. The status line, tab strip and menu bar are left
     * out: they have colours of their own and cover no text to spare.

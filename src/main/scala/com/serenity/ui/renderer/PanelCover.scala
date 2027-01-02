@@ -10,23 +10,22 @@ import com.serenity.ui.layout.PixelRect
   * goes on hiding can be kept, though its band holds the panel's pixels: the panel is painted over them, and the row is
   * repainted once the panel leaves it.
   *
-  * `keptEdges` are the edges of the panels whose own are not painted again ([[PanelEdges]]): such a panel hides all it
-  * stands on.
+  * `steady` are the panels whose edges are not painted again ([[PanelEdges]]): such a panel hides all it stands on.
   */
 final private[renderer] class PanelCover(
     before: Map[SurfaceId, PixelRect],
     painted: Map[SurfaceId, PixelRect],
     hidesBetweenEdges: SurfaceId => Option[PixelRect],
     bleed: PixelRect => PixelRect,
-    val keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
+    val steady: Set[SurfaceId] = Set.empty
 ):
 
   private def hidden(id: SurfaceId): Option[PixelRect] =
-    if keptEdges.contains(id) then painted.get(id) else hidesBetweenEdges(id)
+    if steady(id) then painted.get(id) else hidesBetweenEdges(id)
 
-  /** This, and `damage` [[withPanelsOver]], with the edges kept only of panels with nothing but kept text under and
-    * beside them. What is painted there takes the edge with it, and a part of a curve painted again is not smoothed as
-    * the whole is.
+  /** This, and `damage` [[withPanelsOver]], with only those panels steady that would otherwise have rows drawn again
+    * under them, and have nothing but kept text under and beside them. What is painted there takes an edge with it, and
+    * a part of a curve painted again is not smoothed as the whole is.
     */
   def settled(
     damage: Damage,
@@ -38,23 +37,29 @@ final private[renderer] class PanelCover(
         dirtyRows(cover, damage, paneId, record).toList.flatMap(record.rowRects.lift)
       )
     def changedOverlays: List[PixelRect] =
-      panes.toList.flatMap((paneId, record) =>
-        RowOverlays
-          .changedRows(overlaysBefore.getOrElse(paneId, Vector.empty), record.rowOverlays)
-          .toList
-          .flatMap(record.rowRects.lift)
-      )
-    if keptEdges.isEmpty then this -> withPanelsOver(damage)(bands(this))
+      panes.toList.flatMap { (paneId, record) =>
+        val before = overlaysBefore.getOrElse(paneId, Vector.empty)
+        if before.isEmpty && record.rowOverlays.isEmpty then Nil
+        else RowOverlays.changedRows(before, record.rowOverlays).toList.flatMap(record.rowRects.lift)
+      }
+    val plain = if steady.isEmpty then this else withSteady(Set.empty)
+    val named = plain.withPanelsOver(damage)(bands(plain))
+    def under(bands: List[PixelRect]) = (id: SurfaceId) =>
+      painted.get(id).exists(panel => bands.exists(_.intersects(panel)))
+    if steady.isEmpty || !steady.exists(under(bands(plain)(named))) then plain -> named
     else
-      val named     = withPanelsOver(damage)(bands(this))
-      val disturbed = (bands(this)(named) ++ changedOverlays).map(PanelCover.withInkBeyond)
-      def undisturbed(panel: PixelRect): Boolean =
-        !disturbed.exists(_.intersects(panel)) && panes.values.exists(PanelCover.standsOnRows(panel, _))
-      val still = keptEdges.filter((id, _) => painted.get(id).exists(undisturbed))
-      if still.size == keptEdges.size then this -> named
+      val disturbed =
+        (bands(this)(withPanelsOver(damage)(bands(this))) ++ changedOverlays).map(PanelCover.withInkBeyond)
+      val onRows = (id: SurfaceId) =>
+        painted.get(id).exists(panel => panes.values.exists(PanelCover.standsOnRows(panel, _)))
+      val still = steady.filter(id => !under(disturbed)(id) && onRows(id))
+      if still.isEmpty then plain -> named
       else
-        val cover = PanelCover(before, painted, hidesBetweenEdges, bleed, still)
+        val cover = withSteady(still)
         cover -> cover.withPanelsOver(damage)(bands(cover))
+
+  private def withSteady(ids: Set[SurfaceId]): PanelCover =
+    PanelCover(before, painted, hidesBetweenEdges, bleed, ids)
 
   /** The rows of `rowRects` that a panel covered before and does not hide now, in the row or in the pixels beside it
     * that are kept with it. The panel is one `damage` names, or one that has moved since: a change to the text moves a

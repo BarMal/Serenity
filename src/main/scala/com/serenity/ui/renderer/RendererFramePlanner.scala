@@ -480,7 +480,7 @@ object RendererFramePlanner:
           inkModes = inkModes,
           columnRails = rails,
           counterBands = counters,
-          keptEdges = cover.keptEdges
+          keptEdges = PanelEdges.keptBy(cover.steady, panels, state, context)
         )
       }
 
