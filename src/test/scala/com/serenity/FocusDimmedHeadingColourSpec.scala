@@ -18,7 +18,7 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 /** Text Body Focus dims a heading outside the active body toward the muted colour by half rather than replacing its
   * colour, so a coloured heading stays recognisable; a heading in the text colour has no colour of its own to keep and
-  * dims as body text does. Colours are the default theme's (Harbour): accent 0xfff2c94c, muted 0xff8fa1b3.
+  * dims as body text does. Colours are the default theme's (Harbour): accent 0xfff2c94c, muted 0xffa3b5c7.
   */
 class FocusDimmedHeadingColourSpec extends AnyFlatSpec with Matchers:
 
@@ -26,8 +26,8 @@ class FocusDimmedHeadingColourSpec extends AnyFlatSpec with Matchers:
   given Logger[IO] = Slf4jLogger.getLogger[IO]
 
   private val accent: RenderColor       = RenderColor.fromArgb(0xfff2c94c)
-  private val dimmedAccent: RenderColor = RenderColor.fromArgb(0xffc1b580)
-  private val muted: RenderColor        = RenderColor.fromArgb(0xff8fa1b3)
+  private val dimmedAccent: RenderColor = RenderColor.fromArgb(0xffcbbf8a)
+  private val muted: RenderColor        = RenderColor.fromArgb(0xffa3b5c7)
 
   private val names = List("Alpha", "Bravo", "Charlie")
   private val font  = TestFontSpecs.logical("SansSerif", 12f)
