@@ -2,6 +2,7 @@ package com.serenity.perf
 
 import cats.effect.unsafe.IORuntime
 import cats.effect.{ExitCode, IO, IOApp}
+import cats.syntax.all.*
 import com.serenity.config.AppConfig
 import com.serenity.keystroke.events.{InsertChar, ModalDismiss, ModalInsertChar, ToggleCommandRunner}
 import com.serenity.testkit.StateManagerOwner
@@ -13,18 +14,25 @@ import com.serenity.ui.skia.SkiaGlPresenter
   * fade off and on, from handing a changed state to the painter until its swap has returned. The poses are played with
   * nothing waited for between them, so `pose` is what one costs, not how often it comes.
   *
-  * On a window of the laptop's size at 2x, on SDL's `offscreen` driver unless `-Dserenity.sdl3.driver` names another.
-  * Not part of the perf gate; run it as [[SkiaGlPresentBenchmarks]] is, or from the perf jar.
+  * `gpu_done` is until the GPU has finished too, one more present included, off and on alike.
+  *
+  * On SDL's `offscreen` driver the window is the laptop's, 3000x2000 at 2x. `-Dserenity.sdl3.driver` names another and
+  * `-Dserenity.sdl3.window` a size, as for [[SkiaGlPresentBenchmarks]]: with `fullscreen` the header says what it came
+  * to. Not part of the perf gate; run it from the perf jar.
   */
 private[perf] object PaletteFadeBenchmarks extends IOApp:
 
-  private val Scale         = 2
+  private val Offscreen     = "offscreen"
+  private val LaptopScale   = 2
   private val StepsPerRound = 30
   private val Rounds        = 4
   private val Hz            = 60.0
 
   /** What was timed, in the order it was: a row's readings are all of one name. */
   private type Readings = Vector[(String, Double)]
+
+  /** A window's logical width and height, and its scale. */
+  private type Size = (Int, Int, Double)
 
   def run(args: List[String]): IO[ExitCode] =
     for
@@ -33,28 +41,60 @@ private[perf] object PaletteFadeBenchmarks extends IOApp:
     yield ExitCode.Success
 
   private def measured(sdl: Sdl): IO[Readings] =
-    val (width, height) = (LaptopFrameBenchmarks.LogicalWidthPx, LaptopFrameBenchmarks.LogicalHeightPx)
-    val driver          = sys.props.getOrElse("serenity.sdl3.driver", "offscreen")
+    val driver    = sys.props.getOrElse("serenity.sdl3.driver", Offscreen)
+    val request   = WindowRequest.parse(sys.props.toMap)
+    val perPoint  = if driver == Offscreen then LaptopScale else 1
+    val askedSize = WindowRequest.default
     SdlGlWindow
-      .open(sdl, SdlGlWindow.Settings("palette fade", width * Scale, height * Scale, Some(driver), swapInterval = 0))
+      .open(
+        sdl,
+        SdlGlWindow.Settings(
+          SdlPresentWindow.Title,
+          askedSize.width * perPoint,
+          askedSize.height * perPoint,
+          Some(driver),
+          swapInterval = 0
+        )
+      )
       .use {
         case Left(error) => IO.raiseError(new IllegalStateException(error.describe))
         case Right(window) =>
-          SkiaGlPresenter.open(window).use {
-            case Left(error) => IO.raiseError(new IllegalStateException(error.describe))
-            case Right(presenter) =>
-              window.renderer
-                .flatMap(name => IO.println(s"driver=$driver renderer=$name ${width * Scale}x${height * Scale}")) *>
-                IO.blocking(rounds(presenter, width, height))
-          }
+          for
+            size     <- sizeOf(window, driver, request)
+            renderer <- window.renderer
+            pixels   <- window.pixelSize
+            _ <- IO.println(
+              s"palette_fade: driver=$driver renderer=$renderer window=${pixels._1}x${pixels._2}px " +
+                s"laid_out_for=${size._1}x${size._2} scale=${size._3} vsync=${window.vsync}"
+            )
+            readings <- SkiaGlPresenter.open(window).use {
+              case Left(error)      => IO.raiseError(new IllegalStateException(error.describe))
+              case Right(presenter) => IO.blocking(rounds(presenter, size))
+            }
+          yield readings
       }
 
+  /** The logical size and scale to lay out for. The `offscreen` driver knows no scale, so there the window is asked for
+    * in the laptop's pixels and drawn at its scale.
+    */
+  private def sizeOf(window: SdlGlWindow, driver: String, request: WindowRequest): IO[Size] =
+    if driver == Offscreen then
+      IO.pure((WindowRequest.default.width, WindowRequest.default.height, LaptopScale.toDouble))
+    else
+      for
+        expected <- SkiaGlPresentBenchmarks.arrange(window, request)
+        size     <- SkiaGlPresentBenchmarks.settledLogicalSize(window)
+        pixels   <- window.pixelSize
+        notes = expected.notes ++ SdlPresentWindow.sizeNote(expected.logical, pixels, size._3, expected.fix)
+        _ <- notes.traverse_(IO.println)
+      yield size
+
   /** Off and on in turn, the order reversed each round; the first round of each only warms the JVM up. */
-  private def rounds(presenter: SkiaGlPresenter, width: Int, height: Int): Readings =
+  private def rounds(presenter: SkiaGlPresenter, size: Size): Readings =
     val kinds = List("off" -> FadingEditor.still, "on" -> FadingEditor.animated)
     (0 to Rounds).toVector.flatMap { round =>
       val readings = (if round % 2 == 0 then kinds else kinds.reverse).toVector.flatMap((name, config) =>
-        steps(presenter, width, height, config).map((row, ms) => s"$row.$name" -> ms)
+        steps(presenter, size, config).map((row, ms) => s"$row.$name" -> ms)
       )
       if round == 0 then Vector.empty else readings
     }
@@ -64,15 +104,19 @@ private[perf] object PaletteFadeBenchmarks extends IOApp:
     work
     row -> (System.nanoTime() - started) / 1e6
 
-  private def steps(presenter: SkiaGlPresenter, width: Int, height: Int, config: AppConfig): Readings =
+  private def steps(presenter: SkiaGlPresenter, size: Size, config: AppConfig): Readings =
     given IORuntime = IORuntime.global
     StateManagerOwner.scoped {
-      val editor = FadingEditor(presenter, width, height, Scale.toDouble, config)
+      val editor = FadingEditor(presenter, size._1, size._2, size._3, config)
       editor.start()
 
-      def painted(row: String): (String, Double) =
+      def painted(row: String): Readings =
         editor.settle()
-        timed(row)(editor.paintLatest())
+        val started = System.nanoTime()
+        editor.paintLatest()
+        val swapped = System.nanoTime()
+        editor.settle()
+        Vector(row -> (swapped - started) / 1e6, s"$row.gpu_done" -> (System.nanoTime() - started) / 1e6)
 
       def poses(row: String, all: Vector[AnimationPose]): Readings =
         all.map(pose => timed(row)(editor.pose(pose)))
@@ -97,7 +141,7 @@ private[perf] object PaletteFadeBenchmarks extends IOApp:
         val midway = painted("key_while_closing")
         val after  = poses("pose_closing", closing.drop(closing.size / 2))
         if closing.nonEmpty then editor.finish()
-        Vector(typed, opened, first, second, closed, midway) ++ fadedIn ++ before ++ after
+        Vector(typed, opened, first, second, closed, midway).flatten ++ fadedIn ++ before ++ after
       }
       require(editor.reported.isEmpty, editor.reported.mkString("; "))
       readings
