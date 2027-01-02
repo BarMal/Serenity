@@ -6,21 +6,10 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
-import cats.effect.unsafe.implicits.global
-import com.serenity.ChromeOn
-import com.serenity.app.{PanelAnimator, PanelClock, RuntimeDisplayState, SdlFramePainter, SdlGuiWindow}
 import com.serenity.config.AppConfig
-import com.serenity.diagnostics.FrameTimings
-import com.serenity.keystroke.events.{Event, ModalDismiss, ModalInsertChar, ToggleCommandRunner}
-import com.serenity.rope.Balance
-import com.serenity.state.manager.DamageProducer
-import com.serenity.state.models.{AppState, Damage}
-import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest, TestFontSpecs, TestMeasure}
-import com.serenity.ui.animation.{AnimationPose, AnimationSchedule, PanelMove, Transition}
-import com.serenity.ui.display.DisplayScale.DeviceScale
-import com.serenity.ui.display.RefreshRate
-import com.serenity.ui.layout.{CellMetrics, ViewportSize}
-import com.serenity.ui.renderer.{DevicePixels, ScreenIdentity, SurfaceGeometry, SurfaceView}
+import com.serenity.keystroke.events.{ModalDismiss, ModalInsertChar, ToggleCommandRunner}
+import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest}
+import com.serenity.ui.animation.{AnimationPose, PanelMove}
 import com.serenity.ui.sdl.{RotatedBuffers, Sdl, SdlWindow, WindowBuffers}
 import com.serenity.ui.skia.{PresentedPixels, ShownFrames, SkiaGlPresenter, SkiaTextCaches}
 import org.jetbrains.skia.impl.Stats
@@ -34,126 +23,16 @@ import org.scalatest.matchers.should.Matchers
 @DoNotDiscover
 class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames with ReleasesStateManagers:
 
-  private given Balance = Balance.default
-
-  private val metrics  = LaptopFrameBenchmarks.cellMetrics
-  private val uiFont   = TestFontSpecs.logical("SansSerif", 12f)
-  private val animated = ChromeOn.config
-  private val still =
-    animated.withSurfaceConfig(animated.surfaceConfig.copy(panelAnimation = false))
-
-  private val display = RuntimeDisplayState.Snapshot(
-    LaptopFrameBenchmarks.codeFont,
-    LaptopFrameBenchmarks.textFont,
-    uiFont,
-    metrics,
-    metrics,
-    TestMeasure.cellMetrics(uiFont)
-  )
-
-  /** An editor painted into `presenter` by the application's own painter. */
-  final private class Editor(
-      presenter: SkiaGlPresenter,
-      widthPx: Int,
-      heightPx: Int,
-      scale: Double,
-      config: AppConfig = animated
-  ):
-    private val identity = ScreenIdentity(new Object)
-    private val grid     = metrics.viewportSize(widthPx, heightPx)
-
-    private val view = new SurfaceView:
-      def metrics: CellMetrics       = LaptopFrameBenchmarks.cellMetrics
-      def viewportSize: ViewportSize = grid
-      def geometry: SurfaceGeometry =
-        SurfaceGeometry(
-          widthPx,
-          heightPx,
-          DeviceScale(scale, scale),
-          identity,
-          Some(DevicePixels((widthPx * scale).toInt, (heightPx * scale).toInt))
-        )
-
-    private val (manager, _) =
-      LaptopFrameBenchmarks.proseStateManager(paragraphs = 30, config, cursorLine = 2, grid = grid)
-    private val asked    = new AtomicReference(Option.empty[PanelMove])
-    private val posed    = new AtomicReference(Option.empty[AnimationPose])
-    private val failures = new AtomicReference(Vector.empty[String])
-    private val shown    = new AtomicReference(manager.getCurrentState.unsafeRunSync())
-
-    val caches   = TestMeasure.renderCaches()
-    val animator = PanelAnimator(SdlGuiWindow.stageOf(presenter))
-    presenter.panelFrom(() => animator.shown)
-
-    private val painter = SdlFramePainter(
-      presenter,
-      () => view,
-      reason => failures.updateAndGet(_ :+ reason): Unit,
-      FrameTimings(),
-      _ => (),
-      _ => (),
-      animator,
-      new PanelClock:
-        def play(move: PanelMove): Unit = asked.set(Some(move))
-        def stop(): Unit                = asked.set(None)
-    )
-
-    def moves: Option[PanelMove] = asked.get
-
-    def reported: Vector[String] = failures.get
-
-    private def paint(state: AppState, damage: Damage, cursorVisible: Boolean): Unit =
-      painter.paintFull(state, cursorVisible, None, display, damage, caches)
-      await(presenter.drained())
-
-    def start(): Unit = paint(shown.get, Damage.Everything, cursorVisible = true)
-
-    def after(event: Event, cursorVisible: Boolean = true): Unit =
-      manager.applyEvent(event).unsafeRunSync()
-      manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
-      val next   = manager.getCurrentState.unsafeRunSync()
-      val before = shown.getAndSet(next)
-      paint(next, DamageProducer.forTransition(before, next), cursorVisible)
-
-    def blink(cursorVisible: Boolean): Unit =
-      painter.paintCursor(shown.get, cursorVisible, None, display, Damage.Nothing, caches)
-      await(presenter.drained())
-
-    private def transition(): (PanelMove, Transition) =
-      val move = asked.get.getOrElse(fail("no move was asked for"))
-      move -> Transition(posed.get.getOrElse(move.from), move.to, move.duration, fadeShare = move.fadeShare)
-
-    /** Every pose of the move asked for, as the clock ticks them at `hz`. */
-    def poses(hz: Double): Vector[AnimationPose] =
-      val (move, path) = transition()
-      val interval     = AnimationSchedule.frameInterval(RefreshRate(hz, assumed = false))
-      (0L to AnimationSchedule.lastTick(interval, move.duration)).toVector.map(tick =>
-        path.poseAt(AnimationSchedule.timeOf(tick, interval, move.duration))
-      )
-
-    def pose(next: AnimationPose): Unit =
-      posed.set(Some(next))
-      animator.onPose(Some(next)).unsafeRunSync()
-
-    def finish(): Unit =
-      posed.set(None)
-      animator.onPose(None).unsafeRunSync()
-      asked.set(None)
-
-    def play(hz: Double): Int =
-      val all = poses(hz)
-      all.foreach(pose)
-      finish()
-      all.size
+  import FadingEditor.{animated, still}
 
   private val (width, height) = (900, 600)
 
   /** What every swap of `script` showed, on buffers of which `count` go round. */
   private def shownBy(scale: Double, config: AppConfig = animated, count: Int = 2, tellsAge: Boolean = true)(
-    script: Editor => Unit
+    script: FadingEditor => Unit
   ): Run =
     run(count, tellsAge, (width * scale).toInt, (height * scale).toInt) { window =>
-      val editor = Editor(window.presenter, width, height, scale, config)
+      val editor = FadingEditor(window.presenter, width, height, scale, config)
       editor.start()
       script(editor)
       editor.reported shouldBe empty
@@ -200,7 +79,7 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
 
   for count <- List(1, 2, 3) do
     s"Fading over $count buffers" should "show what copying every frame whole does" taggedAs SdlNativeTest in {
-      def script(editor: Editor): Unit =
+      def script(editor: FadingEditor): Unit =
         editor.after(ToggleCommandRunner)
         val opening = editor.poses(60)
         opening.take(6).foreach(editor.pose)
@@ -218,7 +97,7 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
 
   "A palette that zooms as it opens" should "show what copying every frame whole does, and come to rest the same" taggedAs SdlNativeTest in {
     val zooming = animated.withSurfaceConfig(animated.surfaceConfig.copy(openingZoom = true))
-    def script(editor: Editor): Unit =
+    def script(editor: FadingEditor): Unit =
       editor.after(ToggleCommandRunner)
       editor.poses(60).head.scale should be < 1f
       val _ = editor.play(60)
@@ -329,7 +208,7 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
         case Left(error) => IO.raiseError(new AssertionError(error.describe))
         case Right(presenter) =>
           IO.blocking {
-            val editor = Editor(presenter, wide, high, 2.0)
+            val editor = FadingEditor(presenter, wide, high, 2.0)
             editor.start()
             // Every buffer has shown the page before anything moves.
             (0 until buffers).foreach(_ => editor.blink(cursorVisible = true))
