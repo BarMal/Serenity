@@ -48,10 +48,13 @@ private[manager] object SurfaceGeometryKey:
 
   def from(surface: UiSurface): SurfaceGeometryKey =
     val contentKey: Any = surface.content match
-      case SurfaceContent.CommandPalette(_) =>
-        // Verified against every LayoutEngine consumer of CommandPalette content: none read the runner's
-        // fields, only the surface's presence/type, so no runner-derived data belongs in the geometry key.
-        "command-palette"
+      case SurfaceContent.CommandPalette(runner) =>
+        // The runner's own palette is laid out from the surface's presence alone, so its search text stays out of the
+        // key (#932). Settings fits what it lists, so its height follows how many items that is.
+        runner.surface match
+          case _: com.serenity.command.CommandRunnerSurface.Settings =>
+            ("command-palette-settings", runner.settingsSurfaceItems.size)
+          case _ => "command-palette"
       case SurfaceContent.StartPage(_) =>
         // LayoutEngine.calculateFloatingSurfaceHeight/Width for StartPage never read the page's content: height
         // is unconditionally maxHeight and width is content-independent. Without this, the page's selectedIndex
