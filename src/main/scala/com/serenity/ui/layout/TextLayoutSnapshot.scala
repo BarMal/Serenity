@@ -16,6 +16,7 @@ import com.serenity.state.models.{
   TextVisualLine,
   TypographyRole
 }
+import com.serenity.text.PrimitiveArrays
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.SegmentMeasurement.measureSegment
 import com.serenity.ui.layout.TextCaretMeasurement.*
@@ -173,7 +174,7 @@ object TextLayoutSnapshot:
         val xs            = caretXs(lineText, 0, resolver, memos.measuring(measuredLayout), cellMetrics)
         val cursorXPx     = xs(math.min(safeColumn, xs.length - 1))
         val targetLeftXPx = math.max(0.0f, cursorXPx - visibleWidthPx.toFloat + 1.0f)
-        val firstPast     = xs.indexWhere(_ > targetLeftXPx)
+        val firstPast     = PrimitiveArrays.indexWhere(xs)(_ > targetLeftXPx)
         if firstPast < 0 then xs.length - 1 else math.max(0, firstPast - 1)
 
   def visualLineIndexForCursor(

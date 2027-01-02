@@ -172,6 +172,24 @@ class ConfigurableThemeManager(loader: ThemeConfigLoader):
             )
           )
 
+  /** Whether the theme [[loadThemeByName]] would load is light or dark, or `None` for one it would not. A bundled theme
+    * is told by its name, which `ThemeToneSpec` holds to its page: reading every file as the picker opens would hold up
+    * typing by a quarter of a second.
+    */
+  def toneOf(themeName: String): IO[Option[ThemeTone]] =
+    DefaultThemes.allInternal.get(themeName) match
+      case Some(theme) => IO.pure(Some(theme.tone))
+      case None =>
+        val userFile = loader.getUserThemesDirectory.resolve(s"$themeName.conf")
+        IO.blocking(Files.exists(userFile))
+          .ifM(loadThemeFromFile(userFile).map(theme => Some(theme.tone)).handleError(_ => None), IO.pure(None))
+          .flatMap(_.fold(bundledTone(themeName))(tone => IO.pure(Some(tone))))
+
+  private def bundledTone(themeName: String): IO[Option[ThemeTone]] =
+    val isLight = themeName == "light" || themeName.endsWith("-light")
+    IO.blocking(Option(getClass.getResource(s"/${loader.getDefaultThemesResourcePath}/$themeName.conf")))
+      .map(_.as(if isLight then ThemeTone.Light else ThemeTone.Dark))
+
   /** List all available themes (internal + user + bundled) */
   def listAvailableThemes: IO[List[String]] =
     for

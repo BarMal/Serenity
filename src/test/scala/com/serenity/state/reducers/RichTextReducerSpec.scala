@@ -226,7 +226,7 @@ class RichTextReducerSpec extends AnyFlatSpec with Matchers:
 
     val after = validReduce(RichTextIntent.SetRichTextParagraphAlignment(ParagraphAlignment.Center), state)
 
-    documentOf(after).paragraphs.map(_.alignment) shouldBe List.fill(3)(ParagraphAlignment.Center)
+    documentOf(after).paragraphs.map(_.alignment) shouldBe List.fill(3)(Some(ParagraphAlignment.Center))
   }
 
   it should "return the state unchanged when an inline style is requested with no selection" in {

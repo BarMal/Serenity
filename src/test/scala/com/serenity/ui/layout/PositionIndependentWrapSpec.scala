@@ -66,7 +66,7 @@ class PositionIndependentWrapSpec extends AnyFlatSpec with Matchers:
     val panel   = metrics.charWidth * 40
     val cache   = TestMeasure.wrapCache()
     def rowsAligned(alignment: ParagraphAlignment) =
-      visualLines(buffer(List(RichTextParagraph.plain("abcd efgh", alignment = alignment))), cache, panel)
+      visualLines(buffer(List(RichTextParagraph.plain("abcd efgh", alignment = Some(alignment)))), cache, panel)
 
     val left   = rowsAligned(ParagraphAlignment.Left).head
     val center = rowsAligned(ParagraphAlignment.Center).head
@@ -91,7 +91,7 @@ class PositionIndependentWrapSpec extends AnyFlatSpec with Matchers:
     val metrics = TestMeasure.cellMetrics(font)
     val panel   = metrics.charWidth * 40
     val line = visualLines(
-      buffer(List(RichTextParagraph.plain("abcd efgh", alignment = ParagraphAlignment.Right))),
+      buffer(List(RichTextParagraph.plain("abcd efgh", alignment = Some(ParagraphAlignment.Right)))),
       TestMeasure.wrapCache(),
       panel
     ).head
@@ -131,7 +131,7 @@ class PositionIndependentWrapSpec extends AnyFlatSpec with Matchers:
     val metrics     = TestMeasure.cellMetrics(font)
     val panel       = metrics.charWidth * 40
     val dropCap     = RichTextParagraph.plain(prose, role = ParagraphRole.dropCap(lines = 2))
-    val centred     = dropCap.copy(alignment = ParagraphAlignment.Center)
+    val centred     = dropCap.copy(alignment = Some(ParagraphAlignment.Center))
     val cache       = TestMeasure.wrapCache()
     val plainRows   = visualLines(buffer(List(dropCap)), cache, panel)
     val centredRows = visualLines(buffer(List(centred)), cache, panel)

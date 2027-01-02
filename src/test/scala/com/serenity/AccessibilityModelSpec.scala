@@ -278,8 +278,11 @@ class AccessibilityModelSpec extends AnyFlatSpec with Matchers:
             case _                                => AccessibilityRole.Button
         }
         controls.map(_.bounds) shouldBe plan.hitRegions.map { hit =>
-          LayoutRect(hit.rect.x.toInt, hit.rect.y.toInt, hit.rect.width.toInt, hit.rect.height.toInt)
+          val top = math.floor(hit.rect.y).toInt
+          LayoutRect(hit.rect.x.toInt, top, hit.rect.width.toInt, math.ceil(hit.rect.bottom).toInt - top)
         }
+        // A picker's choice is drawn half a cell up from its own, from 5.5 to 6.5, and so in parts of two.
+        if surfaceId == SurfaceId("picker") then controls.map(_.bounds) shouldBe List(LayoutRect(6, 5, 93, 2))
         controls.map(_.selected) shouldBe plan.hitRegions.map { hit =>
           plan.paintBoxes.find(_.focusId.contains(hit.focusId)).exists(_.selected)
         }

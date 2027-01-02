@@ -69,9 +69,8 @@ private[manager] object ModalMouseHitTesting:
         .nodesInPaintOrder
         .find(_.id == SceneNodeId.Surface(id))
       _ <- Option.when(node.frameRect.contains(click.col, click.row))(())
-      hit <- ModalSurfaceComposition
-        .forState(modal, node.frameRect, state)
-        .flatMap(_.hitAt(click.col.toDouble, click.row.toDouble))
+      (x, y) = MouseHitTestGeometry.sceneCell(click, state)
+      hit <- ModalSurfaceComposition.forState(modal, node.frameRect, state).flatMap(_.hitAt(x, y))
     yield (modal, hit)
 
   /** A primary press or click outside the focused floating modal workflow (`inside` says whether it landed inside)

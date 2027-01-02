@@ -242,7 +242,7 @@ final case class CommandRunner(
     surface match
       case CommandRunnerSurface.Settings(_, Some(drilled)) =>
         filteredPageItems(drilled.current, submenuItems(drilled.current.groupId))
-      case CommandRunnerSurface.Settings(root, None) if root.searchTerm.nonEmpty =>
+      case CommandRunnerSurface.Settings(root, None) if CommandRunnerSearch.searchesSettings(root.searchTerm) =>
         searchResults.settingsResults
       case CommandRunnerSurface.Settings(_, None)   => settingsGroups
       case CommandRunnerSurface.Palette(_)          => Nil
@@ -419,8 +419,8 @@ final case class CommandRunner(
     else items.filter(_.searchText.toLowerCase.contains(lowerTerm))
 
   /** The list index a page corresponds to. `Group` carries one directly; `Editing` doesn't (it names its item by id,
-    * not position), so it's recovered by looking the item up in the same filtered list `beginSubmenuEditMode` read it
-    * from -- mirroring how `enterSelectedGroup` recovers a search-jump's index via `indexWhere(_.id == ...).max(0)`.
+    * not position), so it's recovered by looking the item up in the same filtered list the selection indexes --
+    * mirroring how `enterSelectedGroup` recovers a search-jump's index via `indexWhere(_.id == ...).max(0)`.
     */
   private[command] def pageSelectedIndex(page: SettingsPage): Int =
     page match
