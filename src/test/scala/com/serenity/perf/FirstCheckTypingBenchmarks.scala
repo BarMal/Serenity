@@ -170,8 +170,8 @@ private[perf] object FirstCheckTypingBenchmarks:
       run = _.keyWithFrame()
     )
 
-  /** Keys typed, each with its frame, into a settled opening that nothing times, once before the first of these rows
-    * in a launch. The runner's warm-up builds a whole opening for every call, so on its own it warms the typing path a
+  /** Keys typed, each with its frame, into a settled opening that nothing times, once before the first of these rows in
+    * a launch. The runner's warm-up builds a whole opening for every call, so on its own it warms the typing path a
     * couple of times: too few for the JIT, and each row then timed faster or slower by what the rows before it had
     * happened to warm.
     */
@@ -200,12 +200,12 @@ private[perf] object FirstCheckTypingBenchmarks:
   private[perf] def rows(warming: Warming): List[BenchmarkRunner.Benchmark] =
     BenchmarkRunner.Benchmark.sharing(warming.keysTyped)(
       List(
-      oneKey("novel.typing.during_first_check", settled = false),
-      burstOfKeys("novel.typing.during_first_check.burst_worst", settled = false),
-      oneKey("novel.typing.after_first_check", settled = true),
-      burstOfKeys("novel.typing.after_first_check.burst_worst", settled = true),
-      keyAndFrame("novel.typing.during_first_check.with_frame", settled = false),
-      keyAndFrame("novel.typing.after_first_check.with_frame", settled = true),
-      keyAndFrameMidCheck("novel.typing.mid_first_check.with_frame")
+        oneKey("novel.typing.during_first_check", settled = false),
+        burstOfKeys("novel.typing.during_first_check.burst_worst", settled = false),
+        oneKey("novel.typing.after_first_check", settled = true),
+        burstOfKeys("novel.typing.after_first_check.burst_worst", settled = true),
+        keyAndFrame("novel.typing.during_first_check.with_frame", settled = false),
+        keyAndFrame("novel.typing.after_first_check.with_frame", settled = true),
+        keyAndFrameMidCheck("novel.typing.mid_first_check.with_frame")
       )
     )
