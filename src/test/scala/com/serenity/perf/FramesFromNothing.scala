@@ -2,7 +2,7 @@ package com.serenity.perf
 
 import cats.effect.unsafe.IORuntime
 import com.serenity.FramePixels
-import com.serenity.diagnostics.FrameCounts
+import com.serenity.diagnostics.{FrameCounter, FrameCounts}
 import com.serenity.keystroke.events.Event
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.manager.DamageProducer
@@ -64,6 +64,16 @@ trait FramesFromNothing extends Matchers with ReleasesStateManagers:
         val _ = damageOf(event)
         frames.lastFrame
       }
+
+    /** The rows of text the frame `change` makes draws again. */
+    def rowsDrawnBy(change: AppState => AppState): Long =
+      val before = state
+      manager.updateState(change).unsafeRunSync()
+      manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      frames.counting {
+        val _ = frames.render(state, DamageProducer.forTransition(before, state))
+        frames.lastFrame
+      }(FrameCounter.RowsDrawn)
 
     /** Text that arrives in the document while something else has focus, `linesDown` from the first line shown. */
     def insertBehind(text: String, linesDown: Int = 5): Unit = changeBehind(linesDown)(_.insert(_, text))

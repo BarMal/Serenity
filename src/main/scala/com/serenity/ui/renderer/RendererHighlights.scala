@@ -107,7 +107,7 @@ object RendererHighlights:
             rect,
             screenY,
             lineTopPx,
-            theme.foreground,
+            if found.current then onCurrentFindMatch(theme) else theme.foreground,
             if found.current then currentFindMatchBackground(theme) else findMatchBackground(theme),
             context,
             snapshot,
@@ -176,8 +176,13 @@ object RendererHighlights:
   def findMatchBackground(theme: Theme): RenderColor =
     theme.accent.mixOver(theme.background, 0.3)
 
-  def currentFindMatchBackground(theme: Theme): RenderColor =
-    theme.accent.mixOver(theme.background, 0.6)
+  /** The accent undiluted: a mix of it with the page is a mid-tone that neither the theme's text nor its page colour
+    * reads well on.
+    */
+  def currentFindMatchBackground(theme: Theme): RenderColor = theme.accent
+
+  /** What is drawn over the current match, its text and a caret: an accent is chosen to stand out from the page. */
+  def onCurrentFindMatch(theme: Theme): RenderColor = theme.background
 
   def commentHighlightBackground(theme: Theme): RenderColor =
     theme.warning.background.mixOver(theme.background, 0.45)

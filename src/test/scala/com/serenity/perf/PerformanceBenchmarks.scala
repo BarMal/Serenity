@@ -105,6 +105,7 @@ object PerformanceBenchmarks:
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
       List(CompletionUpdateFrames.benchmark(com.serenity.SkiaFrames)) ++
       TypographicRowBenchmarks.benchmarks ++
+      FirstCheckTypingBenchmarks.benchmarks ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
       MeasuredRowCountBenchmarks.benchmarks() ++
