@@ -80,7 +80,9 @@ class DraftGateTests(unittest.TestCase):
     decision on #2484, 2026-11-03, while shared runners were starved)."""
 
     def test_marking_ready_starts_cross_os_ci_and_the_package_check(self) -> None:
-        for name, text in (("cross-os", _CALLER), ("ci", _CI), ("package", _PACKAGE)):
+        # CI itself no longer runs again when a draft is marked ready; with the train off, Auto Squash Merge dispatches
+        # that run (scripts/test_ready_without_rerun.py).
+        for name, text in (("cross-os", _CALLER), ("package", _PACKAGE)):
             with self.subTest(workflow=name):
                 self.assertEqual(
                     ["opened", "synchronize", "reopened", "ready_for_review"], _pull_request_types(text)

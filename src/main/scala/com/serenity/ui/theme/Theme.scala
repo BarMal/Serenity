@@ -64,6 +64,10 @@ final case class Theme(
   /** Raised surface colour pair used by panels, overlays, and chrome. */
   def surface: ThemeColor = panel
 
+  /** Judged by the page, not the name. */
+  def tone: ThemeTone =
+    if Theme.luminance(background) < Theme.EqualContrastLuminanceThreshold then ThemeTone.Dark else ThemeTone.Light
+
   /** Scrollbar thumb colours, derived from the theme's own background and foreground. */
   def scrollbar: ScrollbarColors = ScrollbarColors.derive(this)
 

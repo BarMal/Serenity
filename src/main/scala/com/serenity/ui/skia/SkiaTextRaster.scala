@@ -22,21 +22,38 @@ object SkiaTextRaster:
 
   /** `None` when there is nothing to draw. A line wider than `maxWidthPx` is cut short and ends in an ellipsis. */
   def render(text: String, style: Style, maxWidthPx: Option[Int]): Option[TextImage] =
-    val font                 = fontFor(style)
-    val (shown, truncated)   = fitted(text, maxWidthPx, candidate => TextLine.Companion.make(candidate, font).getWidth)
-    val line                 = TextLine.Companion.make(shown, font)
+    renderLines(text, style, maxWidthPx, TextLine.Companion.make(_, _))
+
+  /** A line holds its fallback font's file open until it is closed (#3426), so every one `lineOf` makes is closed here.
+    */
+  private[skia] def renderLines(
+    text: String,
+    style: Style,
+    maxWidthPx: Option[Int],
+    lineOf: (String, Font) => TextLine
+  ): Option[TextImage] =
+    Using.resource(fontFor(style)) { font =>
+      val (shown, truncated) =
+        fitted(text, maxWidthPx, candidate => Using.resource(lineOf(candidate, font))(_.getWidth))
+      Option
+        .when(shown.nonEmpty)(lineOf(shown, font))
+        .flatMap(Using.resource(_)(drawn(_, font, style.argb)))
+        .map(TextImage(_, truncated))
+    }
+
+  private def drawn(line: TextLine, font: Font, argb: Int): Option[FrameImage] =
     val (ascent, descent, _) = SkiaVerticalMetrics.of(font)
     val widthPx              = math.ceil(line.getWidth.toDouble).toInt
     val heightPx             = math.ceil((descent - ascent).toDouble).toInt
-    Option.when(shown.nonEmpty && widthPx > 0 && heightPx > 0) {
+    Option.when(widthPx > 0 && heightPx > 0) {
       val image = FrameImage(widthPx, heightPx, opaque = false)
       Using.resources(Surface.Companion.makeRaster(RasterFrames.frameInfo(widthPx, heightPx)), new Paint()) {
         (surface, paint) =>
-          paint.setColor(style.argb)
+          paint.setColor(argb)
           val _ = surface.getCanvas.clear(0).drawTextLine(line, 0f, -ascent, paint)
           RasterFrames.copyWhole(surface, image)
       }
-      TextImage(image, truncated)
+      image
     }
 
   /** `text` whole if it fits `maxWidth`, else its longest start that fits with an ellipsis after it. */
@@ -59,7 +76,7 @@ object SkiaTextRaster:
     * spec to say what a render used when it went wrong (#3170).
     */
   private[ui] def faceInUse(style: Style): String =
-    val face    = Option(fontFor(style).getTypeface)
+    val face    = Using.resource(fontFor(style))(font => Option(font.getTypeface))
     val named   = face.fold("no face")(found => s"${found.getFamilyName}#${found.getUniqueId}")
     val manager = System.identityHashCode(FontMgr.Companion.getDefault())
     s"face=$named fontMgr=#$manager"

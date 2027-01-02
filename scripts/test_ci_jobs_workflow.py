@@ -43,7 +43,8 @@ class JobLayoutTests(unittest.TestCase):
         # wake-train is not a check: it only dispatches the next merge train step on a train branch. sdl-native is the
         # SDL3 binding's own job (a built libSDL3 and the specs tagged SdlNativeTest), kept apart from Test.
         # aot-cache trains the start-up cache from the assembled jar, which no other job builds (#3271).
-        self.assertEqual(["checks", "scripts", "aot-cache", "test", "test-gate", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
+        # draft-changes says which of the costlier jobs a draft's changes call for.
+        self.assertEqual(["draft-changes", "checks", "scripts", "aot-cache", "test", "test-gate", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
 
     def test_the_aot_cache_job_trains_from_the_jar_it_assembles(self) -> None:
         job = _job("aot-cache")
@@ -52,6 +53,28 @@ class JobLayoutTests(unittest.TestCase):
         train = next(i for i, step in enumerate(steps) if "scripts/check-aot-trains.sh target/scala-*/Serenity.jar" in step)
         self.assertLess(assemble, train)
         self.assertIn("xvfb-run", steps[train])
+
+    def test_only_a_draft_pull_request_asks_which_costlier_jobs_its_changes_call_for(self) -> None:
+        job = _job("draft-changes")
+        self.assertIn("\n    if: github.event_name == 'pull_request' && github.event.pull_request.draft\n", job)
+        self.assertIn("python3 -m scripts.draft_changes HEAD^1 HEAD", job)
+        self.assertIn("fetch-depth: 2", job)
+
+    def test_a_draft_runs_the_sdl_and_script_jobs_only_when_its_changes_call_for_them(self) -> None:
+        # Anything but an explicit "false" runs the job: a ready pull request, a train, master, or a failed answer.
+        for name, output in (("sdl-native", "sdl"), ("scripts", "scripts")):
+            with self.subTest(job=name):
+                job = _job(name)
+                self.assertIn("\n    needs: draft-changes\n", job)
+                self.assertIn(f"\n    if: \"!cancelled() && needs.draft-changes.outputs.{output} != 'false'\"\n", job)
+
+    def test_the_aot_cache_job_skips_draft_pull_requests_and_runs_everywhere_else(self) -> None:
+        # A draft push is paid for many times over while a worker iterates; the AOT trains still run on a ready pull
+        # request, on the merge train that tests it and on master, so a broken cache is caught before it merges.
+        self.assertIn(
+            "\n    if: github.event_name != 'pull_request' || !github.event.pull_request.draft\n",
+            _job("aot-cache"),
+        )
 
     def test_every_job_has_a_time_limit_so_a_hang_cannot_hold_a_runner_for_six_hours(self) -> None:
         for name in _jobs():

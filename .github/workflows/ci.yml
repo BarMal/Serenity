@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  # ready_for_review re-runs CI when a draft is marked ready, which is what starts Auto Squash Merge.
+  # Not on ready_for_review: a draft's run already proved its commit. With the merge train off, Auto Squash Merge
+  # dispatches the ready run itself (ready-pull-request below), since that run benchmarks the pull request.
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - master
@@ -11,6 +12,11 @@ on:
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
+    inputs:
+      ready-pull-request:
+        description: Stands in for the run of a pull request just marked ready (Auto Squash Merge dispatches it)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +28,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A draft is pushed many times while a worker iterates. It runs the SDL3 binding job and the script tests only when
+  # its changes call for them (scripts/draft_changes.py); a ready pull request, every merge train and master run both.
+  draft-changes:
+    name: Look for changes the costlier jobs test
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sdl: ${{ steps.changes.outputs.sdl }}
+      scripts: ${{ steps.changes.outputs.scripts }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Compare with the base branch
+        id: changes
+        run: python3 -m scripts.draft_changes HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+
   # The source checks share one job: each is cheap, and a job slot is what the shared runner cap rations (#2553 item 6).
   # Every check after the first runs even when an earlier one failed, so one red check never hides another.
   checks:
@@ -155,6 +181,8 @@ jobs:
 
   scripts:
     name: Script tests
+    needs: draft-changes
+    if: "!cancelled() && needs.draft-changes.outputs.scripts != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -192,6 +220,7 @@ jobs:
             scripts.test_cross_os_nightly_gate \
             scripts.test_cross_os_workflow \
             scripts.test_desktop_publish_workflow \
+            scripts.test_draft_changes \
             scripts.test_ensure_xvfb \
             scripts.test_footprint_parse \
             scripts.test_hang_dump_script \
@@ -212,6 +241,7 @@ jobs:
             scripts.test_perf_nightly_gl \
             scripts.test_present_abba_summary \
             scripts.test_pull_nightly \
+            scripts.test_ready_without_rerun \
             scripts.test_regenerate_base_cds_archive \
             scripts.test_release_images \
             scripts.test_release_jre \
@@ -252,6 +282,9 @@ jobs:
   # the JDK refuses.
   aot-cache:
     name: AOT cache trains
+    # Not on a draft, which a worker pushes many times while iterating: the merge train that tests a pull request runs
+    # it, as do master and a ready pull request.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Guess: assembly took about 4 min and training 2 locally; this bounds a hang, not a normal run.
     timeout-minutes: 25
@@ -421,6 +454,8 @@ jobs:
 
   sdl-native:
     name: SDL3 binding against the real library
+    needs: draft-changes
+    if: "!cancelled() && needs.draft-changes.outputs.sdl != 'false'"
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -495,7 +530,7 @@ jobs:
     # The base goes in the same worktree path the shards use, and runner paths are the same from job to job, so the
     # shards restore the archives and zinc finds nothing to rebuild (the Cross-OS Test Shards pattern). One compile alone
     # takes about 400 s (#2618); two side by side on one shard's runner took about 11 minutes.
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
     name: Compile for benchmarks (${{ matrix.side }})
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -763,7 +798,7 @@ jobs:
     # Drafts skip the benchmark shards; marking a pull request ready runs them (owner decision, #2484). Once the merge
     # train is live it benchmarks each batch instead, so a pull request runs them only with the `perf` label, read at
     # its next push (#2553 item 2).
-    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    if: (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
     name: ${{ matrix.label }}
     needs: perf-compile
     runs-on: ubuntu-latest
@@ -950,7 +985,7 @@ jobs:
   # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
-    needs: [checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
+    needs: [draft-changes, checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
     if: always() && startsWith(github.ref, 'refs/heads/train/')
     runs-on: ubuntu-latest
     timeout-minutes: 5

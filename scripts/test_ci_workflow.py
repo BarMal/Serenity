@@ -57,7 +57,7 @@ class PerfDraftGateTests(unittest.TestCase):
 # #2618, 2026-11-05).
 _PERF_2X_GATE = (
     "(github.event_name == 'schedule'"
-    " || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/'))"
+    " || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/') && !inputs.ready-pull-request)"
     " || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))"
 )
 _NIGHTLY_REPORT_STEP = "      - name: Report a failed nightly 2x run\n"
@@ -134,10 +134,11 @@ class StyleJobOrderTests(unittest.TestCase):
 
 
 class ScriptTestsJobTests(unittest.TestCase):
-    def test_script_tests_run_on_every_pull_request_including_drafts(self) -> None:
+    def test_script_tests_run_on_every_pull_request_but_a_draft_that_changes_nothing_they_test(self) -> None:
+        # Once every draft push ran them (#2552); a draft now skips them only when draft_changes answers false.
         job = _job("scripts")
         self.assertIn("    name: Script tests\n", job + "\n")
-        self.assertNotIn("    if:", job)
+        self.assertIn("\n    if: \"!cancelled() && needs.draft-changes.outputs.scripts != 'false'\"\n", job)
 
     def test_every_script_test_module_is_run(self) -> None:
         listed = set(_listed_modules())
