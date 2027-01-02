@@ -30,6 +30,8 @@ private[perf] object AllThreadsRows:
       "novel.open.squiggles_visible",
       "novel.open.squiggles_settled",
       "novel.typing.mid_chapter",
+      "novel.typing.during_first_check",
+      "novel.typing.after_first_check",
       "novel.page_down",
       "novel.jump",
       "novel.first_page_down_cold",

@@ -16,9 +16,6 @@ private[command] object CommandRunnerSearch:
     val unquoted = term.trim.stripPrefix("\"").stripSuffix("\"").toLowerCase(Locale.ROOT)
     NonAlphanumericRun.matcher(unquoted).replaceAll(" ").trim
 
-  private[command] def isSpecificSettingQuery(term: String): Boolean =
-    term.split(" ").count(_.nonEmpty) > 1
-
   private[command] def isExactSettingsTarget(item: CommandSurfaceItem, term: String): Boolean =
     item match
       case item: CommandSurfaceItem.SettingSearchItem =>
@@ -35,29 +32,33 @@ private[command] object CommandRunnerSearch:
   final private[command] case class SettingHaystack(
       label: String,
       id: String,
+      idWords: Set[String],
       labelAndHint: String,
       everything: String,
       isGenerated: Boolean
   )
 
-  /** A generated row found only in its explanation, or a group found only through a generated row. An explanation is
-    * the config file's own prose, long enough to hold most words, so it counts only when nothing else is found.
+  /** A generated row found only in its explanation. An explanation is the config file's own prose, long enough to hold
+    * most words, so it counts only when nothing else is found.
     */
-  private[command] val LastResortRank = 5
+  private[command] val LastResortRank = 8
 
   private[command] object SettingHaystack:
 
     def of(item: CommandSurfaceItem, breadcrumb: String): SettingHaystack =
-      val label = normalizedSearchTerm(itemLabel(item))
-      val id    = normalizedSearchTerm(item.id)
+      val label       = normalizedSearchTerm(itemLabel(item))
+      val isGenerated = CommandRunnerSettingsGenerated.isRowId(item.id)
+      // A generated row's key is its config path; only the last part, which its name comes from, is ever shown.
+      val id    = normalizedSearchTerm(if isGenerated then item.id.split('.').last else item.id)
       val scope = normalizedSearchTerm(breadcrumb)
       val hint  = normalizedSearchTerm(itemHint(item).getOrElse(""))
       SettingHaystack(
         label,
         id,
+        id.split(' ').toSet,
         s"$label $hint",
         s"$label $id $scope $hint",
-        CommandRunnerSettingsGenerated.isRowId(item.id)
+        isGenerated
       )
 
   /** `terms` is `term` split on spaces, passed in so a query splits once rather than once per leaf. */
@@ -74,14 +75,22 @@ private[command] object CommandRunnerSearch:
     // for "command runner" match a wall of unrelated key bindings ahead of Interface Density, whose *hint* actually
     // describes the command runner/palette's visible-item count. A match against the human-facing label/hint is real
     // relevance; a match that only exists via id/breadcrumb namespacing is a weaker, tie-breaking signal.
+    //
+    // A name counts before an id, and both before a description. The path (id and breadcrumb) helps only a search of
+    // two or more words, and only once one of them is in the name: "look corner" narrows to UI Corner Radius, while
+    // "look" alone does not list every setting under Look.
     def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
-    if haystack.label == term || haystack.id == term then Some(0)
-    else if haystack.label.startsWith(term) || haystack.id.startsWith(term) then Some(1)
-    else if haystack.isGenerated then
-      if allMatch(haystack.label) then Some(4)
-      else Option.when(allMatch(haystack.everything))(LastResortRank)
-    else if allMatch(haystack.labelAndHint) then Some(2)
-    else if allMatch(haystack.everything) then Some(3)
+    def narrowedByPath = terms.sizeIs > 1 && terms.exists(haystack.label.contains) && allMatch(haystack.everything)
+    // Whole words only: an id's namespace ("keymap-...") would otherwise answer for "key".
+    def idHasEveryWord = terms.nonEmpty && terms.forall(haystack.idWords.contains)
+    if haystack.label == term then Some(0)
+    else if haystack.label.startsWith(term) then Some(1)
+    else if allMatch(haystack.label) then Some(if haystack.isGenerated then 3 else 2)
+    else if haystack.id == term then Some(4)
+    else if idHasEveryWord then Some(5)
+    else if haystack.isGenerated then Option.when(allMatch(haystack.labelAndHint) || narrowedByPath)(LastResortRank)
+    else if narrowedByPath then Some(6)
+    else if allMatch(haystack.labelAndHint) then Some(7)
     else None
 
   private[command] def itemLabel(item: CommandSurfaceItem): String =
