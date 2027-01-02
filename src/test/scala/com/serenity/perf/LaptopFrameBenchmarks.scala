@@ -26,8 +26,18 @@ import com.serenity.state.manager.{AnalysisHooks, CursorViewport, DamageProducer
 import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
-import com.serenity.ui.renderer.{CaretPaint, FontSpec, FrameOutput, FramePlan, RenderContext, RenderSurface, RendererCursorOverlay, RendererEntryPoints, RendererFloatingPanels, RendererFramePlanner, ScreenIdentity}
-import com.serenity.ui.skia.SkiaRasterSurfaceFactory
+import com.serenity.ui.renderer.{
+  CaretPaint,
+  FontSpec,
+  FrameOutput,
+  FramePlan,
+  RenderContext,
+  RenderSurface,
+  RendererEntryPoints,
+  RendererFloatingPanels,
+  RendererFramePlanner,
+  ScreenIdentity
+}
 import com.serenity.ui.terminal.SwingWindow
 import com.serenity.{
   ChromeOn,
@@ -423,19 +433,7 @@ private[perf] object LaptopFrameBenchmarks:
 
     private def presented(state: AppState, damage: Damage, lifted: Set[SurfaceId], window: HeadlessWindow) =
       require(lifted.isEmpty, "a presented frame has no lifted panels: the window paints those on their own")
-      val _ = RendererCursorOverlay.renderWithCursorOverlay(
-        state,
-        window,
-        codeFont,
-        textFont,
-        uiFont,
-        uiMetrics,
-        cursorColor = None,
-        damage = damage,
-        caches = caches,
-        surfaces = SkiaRasterSurfaceFactory
-      )
-      window.shown
+      window.present(state, damage, codeFont, textFont, uiFont, uiMetrics, caches)
 
     private def drawn(state: AppState, damage: Damage, lifted: Set[SurfaceId]): FramePixels =
       val surface = surfaceOverFrame()

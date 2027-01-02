@@ -3,18 +3,22 @@ package com.serenity.perf
 import java.util.concurrent.atomic.AtomicReference
 
 import com.serenity.FramePixels
+import com.serenity.state.manager.RenderCaches
+import com.serenity.state.models.{AppState, Damage}
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, PixelRect, ViewportSize}
 import com.serenity.ui.renderer.{
   CaretCanvases,
   CaretPaint,
+  FontSpec,
   FrameImage,
   RenderTarget,
+  RendererCursorOverlay,
   ScreenIdentity,
   SurfaceGeometry,
   ThumbPaint
 }
-import com.serenity.ui.skia.SkiaCaretCanvases
+import com.serenity.ui.skia.{SkiaCaretCanvases, SkiaRasterSurfaceFactory}
 
 /** A window with no window system behind it, for the frame rows to draw through the app's own frame path: it keeps one
   * image and hands it back for every frame, as the window's image pool does at a steady size, and fills the carets as
@@ -59,6 +63,32 @@ final private[perf] class HeadlessWindow(
       carets.set(paintCarets)
       true
     }
+
+  /** Draws `state` through the app's frame path, the raster surface factory whose flush presents the changed area into
+    * this window's image, then the carets over it, and returns the frame as shown.
+    */
+  def present(
+      state: AppState,
+      damage: Damage,
+      codeFont: FontSpec,
+      textFont: FontSpec,
+      uiFont: FontSpec,
+      uiMetrics: CellMetrics,
+      caches: RenderCaches
+  ): FramePixels =
+    val _ = RendererCursorOverlay.renderWithCursorOverlay(
+      state,
+      this,
+      codeFont,
+      textFont,
+      uiFont,
+      uiMetrics,
+      cursorColor = None,
+      damage = damage,
+      caches = caches,
+      surfaces = SkiaRasterSurfaceFactory
+    )
+    shown
 
   /** The carets filled over the latest frame. */
   def lastCarets: List[CaretPaint] = carets.get()

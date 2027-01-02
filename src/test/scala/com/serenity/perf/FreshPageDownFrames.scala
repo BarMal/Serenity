@@ -58,29 +58,29 @@ private[perf] object FreshPageDownFrames:
 
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
-      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(fixture())(
+      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(fixture(presents = true))(
         verify = verify,
         run = _.draw()
       ),
       // The same frame with the app's scene prefetch on: the gap between the two rows is what laying the next page's
       // scene out ahead saves, and the row above keeps the cold path (a resize, a jump) from regressing unseen.
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_prefetched_2x", Warmups, Iterations)(
-        fixture(prefetched = true)
+        fixture(prefetched = true, presents = true)
       )(verify = verify, run = _.draw()),
       // A ligature font shapes every row it draws, where the logical fonts above shape none of this prose: the gap
       // between these two rows is what shaping the next page's text ahead saves.
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_ligature_prefetched_2x", Warmups, Iterations)(
-        fixture(prefetched = true, session = Session.ligature)
+        fixture(prefetched = true, session = Session.ligature, presents = true)
       )(verify = verify, run = _.draw()),
       BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_ligature_warmed_2x", Warmups, Iterations)(
-        fixture(prefetched = true, session = Session.ligature, warmer = NextPageText.warmer)
+        fixture(prefetched = true, session = Session.ligature, warmer = NextPageText.warmer, presents = true)
       )(verify = verify, run = _.draw())
     )
 
   /** The fonts a session draws in, and the window in the cells those fonts make of it. */
   final private[perf] case class Session(code: FontSpec, text: FontSpec, metrics: CellMetrics, grid: ViewportSize):
-    def frames(caches: RenderCaches): LaptopFrameBenchmarks.PersistingFrames =
-      LaptopFrameBenchmarks.PersistingFrames(code, text, metrics, grid, caches = caches, presents = true)
+    def frames(caches: RenderCaches, presents: Boolean = false): LaptopFrameBenchmarks.PersistingFrames =
+      LaptopFrameBenchmarks.PersistingFrames(code, text, metrics, grid, caches = caches, presents = presents)
 
   private[perf] object Session:
 
@@ -107,7 +107,9 @@ private[perf] object FreshPageDownFrames:
   private[perf] def fixture(
     prefetched: Boolean = false,
     session: Session = Session.logical,
-    warmer: RenderCaches => SceneAhead.Warmer = _ => SceneAhead.leaveAsLaidOut
+    warmer: RenderCaches => SceneAhead.Warmer = _ => SceneAhead.leaveAsLaidOut,
+    // The rows present their frames as the app does; the specs read the planner's plan, which only the plain path keeps.
+    presents: Boolean = false
   )(using IORuntime, StateManagerOwner): Fixture =
     val ahead    = ObservedWrapAhead()
     val prepared = new LinkedBlockingQueue[AppState]()
@@ -130,7 +132,7 @@ private[perf] object FreshPageDownFrames:
             )
         else _ => WrapAhead.none
     )
-    val frames = session.frames(stateManager.renderCaches)
+    val frames = session.frames(stateManager.renderCaches, presents)
     val first  = currentState(stateManager)
     val _      = frames.render(first, Damage.Everything)
     val before =
