@@ -20,9 +20,9 @@ import com.serenity.ui.skia.GlFrameSettings
 
 /** What a whole SDL3 frame costs on a real compositor (#2380): the presenter's draw, present (copy, carets,
   * `flushAndSubmit`) and swap, one frame at a time, for the typing, idle and cold frames of [[SkiaGlFrameBenchmarks]]
-  * for a caret's blink, which only presents, and for a tick of a fade between themes, which presents with a picture of the
-  * whole window over the frame and waits for the GPU, with the swap interval at 1 and at 0 and with and without a `glFinish`
-  * after the draw and before the swap. Each runs with presents that copy what the window's buffer lacks
+  * for a caret's blink, which only presents, and for a tick of a fade between themes, which presents with a picture of
+  * the whole window over the frame and waits for the GPU, with the swap interval at 1 and at 0 and with and without a
+  * `glFinish` after the draw and before the swap. Each runs with presents that copy what the window's buffer lacks
   * (`present=partial`) and with ones that copy the whole frame (`present=whole`); `buffer_age` says which ages the
   * driver told during the partial ones, and where it told none the two are the same.
   *
@@ -135,7 +135,7 @@ private[perf] object SkiaGlPresentBenchmarks:
       "theme_fade" -> frames.withWholePicture(_.clearViewport(before.persisted.theme.background)) { showAt =>
         frames.measure(WarmupFrames, TypedFrames)(() => showAt(fades.next()))
       },
-      "cold"  -> frames.measure(2, ColdFrames)(() => renderer.render(after, Damage.Everything))
+      "cold" -> frames.measure(2, ColdFrames)(() => renderer.render(after, Damage.Everything))
     )
 
   private def runFinishSetting(

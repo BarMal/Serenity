@@ -91,8 +91,8 @@ final private[perf] class SdlPresentedFrames private (
     presenter.afterQueued(() => watch.markDrawn())
     presentAt(requested)(presenter.showCarets(carets))
 
-  /** What `render` draws, as a picture that covers the whole window. Run `use` with what shows it at an
-    * opacity over the last frame: presents that draw no frame.
+  /** What `render` draws, as a picture that covers the whole window. Run `use` with what shows it at an opacity over
+    * the last frame: presents that draw no frame.
     */
   def withWholePicture[A](render: RenderSurface => Unit)(use: (Float => Unit) => A): A =
     val area = PixelRect(0, 0, settings.logicalWidthPx, settings.logicalHeightPx)
