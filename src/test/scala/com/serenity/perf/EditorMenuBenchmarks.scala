@@ -40,7 +40,7 @@ private[perf] object EditorMenuBenchmarks:
       steps: => List[AppState],
       damage: (AppState, AppState) => Damage = SurfaceFrames.changed
     ): BenchmarkRunner.Benchmark =
-      lazy val frames = SurfaceFrames(steps, damage)
+      lazy val frames = SurfaceFrames(steps, damage, presents = true)
       BenchmarkRunner.Benchmark.building(frames)(
         BenchmarkRunner.Benchmark(
           s"laptop.render.$name.skia_raster",

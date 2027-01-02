@@ -55,7 +55,7 @@ private[perf] object NovelFindBenchmarks:
     * way the find search lands it; the state manager only builds the session, so no debounced search lands mid-row.
     */
   final private class FindPreview(stateManager: StateManager, bufferId: BufferId, farChapter: Int)(using IORuntime):
-    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true)
     private val query  = s"Chapter $farChapter:"
 
     val typed: AppState =

@@ -29,7 +29,7 @@ private[perf] object FindFrameBenchmarks:
       }))
 
     def drawing(name: String, steps: => List[AppState]): BenchmarkRunner.Benchmark =
-      lazy val frames = SurfaceFrames(steps, SurfaceFrames.changed)
+      lazy val frames = SurfaceFrames(steps, SurfaceFrames.changed, presents = true)
       BenchmarkRunner.Benchmark.building(frames)(
         BenchmarkRunner.Benchmark(
           s"laptop.render.find.$name.skia_raster",

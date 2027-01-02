@@ -6,8 +6,12 @@ import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.{AppState, Damage}
 
 /** The states over and over on one persisting image, each redrawing what changed since the one before. */
-final private[perf] class SurfaceFrames(steps: List[AppState], damage: (AppState, AppState) => Damage):
-  private val frames = LaptopFrameBenchmarks.PersistingFrames()
+final private[perf] class SurfaceFrames(
+    steps: List[AppState],
+    damage: (AppState, AppState) => Damage,
+    presents: Boolean = false
+):
+  private val frames = LaptopFrameBenchmarks.PersistingFrames(presents = presents)
 
   private val transitions: List[(AppState, Damage)] =
     (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))

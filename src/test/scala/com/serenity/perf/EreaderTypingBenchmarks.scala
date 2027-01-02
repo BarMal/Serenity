@@ -114,7 +114,8 @@ private[perf] object EreaderTypingBenchmarks:
       code,
       FontLoader.previewTextSpec(fonts),
       TestMeasure.cellMetrics(code),
-      gridOf(config)
+      gridOf(config),
+      presents = true
     )
 
   private def assertRedrawsTypedText(rowsDrawn: Long): Unit =

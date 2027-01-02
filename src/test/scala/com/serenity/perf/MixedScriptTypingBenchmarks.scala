@@ -81,7 +81,7 @@ private[perf] object MixedScriptTypingBenchmarks:
     lazy val (stateManager, _) =
       LaptopFrameBenchmarks.stateManagerHolding(prose(words, paragraphs = 300), cursorLine = 150, cursorColumn = 40)
     def current: AppState = stateManager.getCurrentState.unsafeRunSync()
-    lazy val frames       = LaptopFrameBenchmarks.PersistingFrames()
+    lazy val frames       = LaptopFrameBenchmarks.PersistingFrames(presents = true)
     lazy val shown        = AtomicReference(current)
     lazy val firstFrame   = frames.render(shown.get, Damage.Everything)
     val typed             = letters

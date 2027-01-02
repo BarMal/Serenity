@@ -16,7 +16,7 @@ private[perf] object StartPageBenchmarks:
 
   def benchmarks: List[BenchmarkRunner.Benchmark] =
     StartPageStyle.values.toList.map { style =>
-      lazy val frames = LaptopFrameBenchmarks.PersistingFrames()
+      lazy val frames = LaptopFrameBenchmarks.PersistingFrames(presents = true)
       lazy val state  = showing(style)
       BenchmarkRunner.Benchmark(
         s"laptop.render.start_page.${style.configKey}.skia_raster",
