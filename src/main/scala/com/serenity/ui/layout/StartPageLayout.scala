@@ -48,14 +48,15 @@ object StartPageLayout:
     page: StartupPage,
     viewport: ViewportSize,
     codeMetrics: CellMetrics,
-    uiMetrics: CellMetrics
+    uiMetrics: CellMetrics,
+    showHints: Boolean = true
   ): StartPageLayout =
     val lineHeight  = math.max(codeMetrics.lineHeight, uiMetrics.lineHeight)
     val columnCells = math.max(1, math.min(ColumnCells, viewport.width - 2 * MarginCells))
     val columnWidth = columnCells * codeMetrics.charWidth
     val columnX     = math.max(0, (viewport.width - columnCells) / 2) * codeMetrics.charWidth
     val heightPx    = viewport.height * codeMetrics.lineHeight
-    val hints       = hintLines(page)
+    val hints       = if showHints then hintLines(page) else Nil
     val hintsTop    = heightPx - hints.size * lineHeight
     val sections    = fitted(page, columnCells, lineHeight, hintsTop)
     val top         = math.max(0, (hintsTop - heightOf(sections, lineHeight)) / 2)

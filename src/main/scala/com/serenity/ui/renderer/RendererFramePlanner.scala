@@ -62,12 +62,12 @@ object RendererFramePlanner:
   ): Option[EditorPaneRenderPlan] =
     surface.hideCursor()
 
-    val editorRenderPlan = state.startPageSurface.flatMap {
-      _.content match
-        case SurfaceContent.StartPage(page) => Some(page)
+    val editorRenderPlan = state.startPageSurface.flatMap { startPage =>
+      startPage.content match
+        case SurfaceContent.StartPage(page) => Some(page -> startPage.id)
         case _                              => None
     } match
-      case Some(page) =>
+      case Some((page, startPageId)) =>
         surface.clearViewport(state.persisted.theme.background)
         forgetPreservedContent(surface, output, caches)
         FrameCounting.planned(caches.frameCounters, None, viewportSize, cellMetrics)
@@ -80,7 +80,9 @@ object RendererFramePlanner:
           uiFont,
           cellMetrics,
           uiMetrics,
-          Option.when(surface.text.measuresText)(caches.measurer).flatten
+          Option.when(surface.text.measuresText)(caches.measurer).flatten,
+          // Its keys go to whatever holds the keyboard, so the page names them only while that is the page itself.
+          showHints = state.persisted.focus == Focus.Surface(startPageId)
         )
         val floatContext =
           RenderContext(
