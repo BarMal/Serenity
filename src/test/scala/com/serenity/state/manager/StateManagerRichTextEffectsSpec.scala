@@ -221,9 +221,9 @@ class StateManagerRichTextEffectsSpec extends AnyFlatSpec with Matchers:
 
     val document = fixture.currentBuffer.richText.richTextDocument.getOrElse(fail("expected a rich text document"))
     document.paragraphs.map(_.alignment) shouldBe List(
-      ParagraphAlignment.Center,
-      ParagraphAlignment.Center,
-      ParagraphAlignment.Center
+      Some(ParagraphAlignment.Center),
+      Some(ParagraphAlignment.Center),
+      Some(ParagraphAlignment.Center)
     )
   }
 
@@ -289,6 +289,34 @@ class StateManagerRichTextEffectsSpec extends AnyFlatSpec with Matchers:
       .buffers(bufferId)
       .richText
       .richTextDocument shouldBe importedHeading().richText.richTextDocument
+  }
+
+  private def importedAlignedHeadings: Buffer =
+    val document = RichTextDocument(
+      List(
+        RichTextParagraph(List(RichTextRun("Left")), Some(ParagraphAlignment.Left), ParagraphRole.Heading(1)),
+        RichTextParagraph(List(RichTextRun("Right")), Some(ParagraphAlignment.Right), ParagraphRole.Heading(1)),
+        RichTextParagraph(List(RichTextRun("Aside")), Some(ParagraphAlignment.Right), ParagraphRole.Body)
+      )
+    )
+    val plain = Buffer.fromString(bufferId, document.plainText)
+    plain.copy(richText = plain.richText.withSyncedDocument(Some(document), plain.document.contentVersion))
+
+  it should "centre every heading under a centred style once reformatted, and undo that in one step" in {
+    val centred = com.serenity.config
+      .HeadingsConfig()
+      .withLevel(1)(_.copy(align = Some(ParagraphAlignment.Center)))
+      .settings(logicalBodyPt = 12f)
+    val fixture = harness(importedAlignedHeadings)
+
+    fixture.richText.interpret(RichTextIntent.ReformatHeadings).unsafeRunSync()
+
+    val reformatted = fixture.currentBuffer.richText.richTextDocument.getOrElse(fail("expected a document"))
+    reformatted.paragraphs.map(centred.alignmentOf) shouldBe
+      List(ParagraphAlignment.Center, ParagraphAlignment.Center, ParagraphAlignment.Right)
+    val undone = UndoRecording.undone(fixture.modelRef.get.unsafeRunSync()).getOrElse(fail("expected an undo step"))
+    undone.app.persisted.buffers(bufferId).richText.richTextDocument.map(_.paragraphs.map(_.alignment)) shouldBe
+      Some(List(Some(ParagraphAlignment.Left), Some(ParagraphAlignment.Right), Some(ParagraphAlignment.Right)))
   }
 
   private val otherId = BufferId(2)

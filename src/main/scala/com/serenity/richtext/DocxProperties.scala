@@ -125,13 +125,13 @@ private[richtext] object DocxProperties:
       case "color" => s"""<w:color w:val="${XmlDom.escapeAttribute(value.stripPrefix("#"))}"/>"""
       case _       => ""
 
-  /** The model's value for a paragraph property. Alignment `Left` is the default and is not written. */
+  /** The model's value for a paragraph property. A paragraph without an alignment of its own writes none. */
   def paragraphValue(kind: String, paragraph: RichTextParagraph): Option[String] =
     (kind, paragraph.role) match
       case ("pStyle", ParagraphRole.Heading(level))  => Some(s"Heading${level.max(1)}")
       case ("framePr", ParagraphRole.DropCap(lines)) => Some(lines.max(1).toString)
-      case ("jc", _) => Option.when(paragraph.alignment != ParagraphAlignment.Left)(alignmentValue(paragraph.alignment))
-      case _         => None
+      case ("jc", _)                                 => paragraph.alignment.map(alignmentValue)
+      case _                                         => None
 
   def paragraphXml(kind: String, value: String): String =
     kind match

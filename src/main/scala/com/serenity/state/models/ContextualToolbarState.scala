@@ -336,10 +336,11 @@ object ContextualToolbar:
     val paragraph = ContextualToolbarRichTextStyle.activeParagraph(buffer, document)
     val currentFamily =
       style.fontFamily.orElse(Some(state.persisted.config.editorConfig.fontConfig.textFontFamily)).getOrElse("")
-    val currentFontSize  = style.fontSize.getOrElse(state.persisted.config.editorConfig.fontConfig.textFontSize)
-    val currentColor     = normalizedColor(style.color)
-    val currentColorText = currentColor.getOrElse("#202020")
-    val paragraphRole    = paragraph.map(_.role).getOrElse(ParagraphRole.Body)
+    val currentFontSize    = style.fontSize.getOrElse(state.persisted.config.editorConfig.fontConfig.textFontSize)
+    val currentColor       = normalizedColor(style.color)
+    val currentColorText   = currentColor.getOrElse("#202020")
+    val paragraphRole      = paragraph.map(_.role).getOrElse(ParagraphRole.Body)
+    val effectiveAlignment = paragraph.map(state.effectiveHeadingSettings.alignmentOf)
 
     markButtons(style.marks, withShadow = true) ++ fontFamilyItems(
       currentFamily,
@@ -354,28 +355,28 @@ object ContextualToolbar:
           "Left",
           CommandIntent.RichText(RichTextIntent.SetRichTextParagraphAlignment(ParagraphAlignment.Left)),
           "\ue236",
-          selected = paragraph.exists(_.alignment == ParagraphAlignment.Left)
+          selected = effectiveAlignment.contains(ParagraphAlignment.Left)
         ),
         ContextualToolbarItem.Button(
           "align-center",
           "Center",
           CommandIntent.RichText(RichTextIntent.SetRichTextParagraphAlignment(ParagraphAlignment.Center)),
           "\ue234",
-          selected = paragraph.exists(_.alignment == ParagraphAlignment.Center)
+          selected = effectiveAlignment.contains(ParagraphAlignment.Center)
         ),
         ContextualToolbarItem.Button(
           "align-right",
           "Right",
           CommandIntent.RichText(RichTextIntent.SetRichTextParagraphAlignment(ParagraphAlignment.Right)),
           "\ue237",
-          selected = paragraph.exists(_.alignment == ParagraphAlignment.Right)
+          selected = effectiveAlignment.contains(ParagraphAlignment.Right)
         ),
         ContextualToolbarItem.Button(
           "align-justify",
           "Justify",
           CommandIntent.RichText(RichTextIntent.SetRichTextParagraphAlignment(ParagraphAlignment.Justify)),
           "\ue235",
-          selected = paragraph.exists(_.alignment == ParagraphAlignment.Justify)
+          selected = effectiveAlignment.contains(ParagraphAlignment.Justify)
         )
       )
 
