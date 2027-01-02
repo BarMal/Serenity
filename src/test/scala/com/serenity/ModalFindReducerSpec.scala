@@ -115,7 +115,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
       case other                        => fail(s"Expected file workflow, got $other")) shouldBe Some(1)
   }
 
-  it should "keep find open and move the cursor to the first completed hit" in {
+  it should "keep find open and show the first completed hit" in {
     val bufferId     = BufferId(0)
     val initialState = stateWithFindModal("needle", "x\nneedle here\ny\nneedle again")
 
@@ -128,7 +128,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     updatedState.persisted.buffers(bufferId).findState shouldBe Some(
       FindState("needle", Vector(matchAt(1, 0), matchAt(3, 0)), 0)
     )
-    updatedState.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(1, 0)
+    updatedState.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(0, 0)
   }
 
   it should "select the first completed hit at or after a mid-document caret, not the first in the document" in {
@@ -141,7 +141,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
 
     activeFindModal(afterCaret) shouldBe Some(Modal.Find(TextField.of("needle"), hits, 1))
     afterCaret.persisted.buffers(bufferId).findState shouldBe Some(FindState("needle", hits, 1))
-    afterCaret.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(2, 0)
+    afterCaret.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(1, 3)
     activeFindModal(atCaret) shouldBe Some(Modal.Find(TextField.of("needle"), hits, 2))
     atCaret.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(3, 0)
   }
@@ -151,7 +151,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     val found    = completeFind(stateWithFindModal("needle", "needle one\nneedle two\nlast", CursorPosition(2, 2)))
 
     activeFindModal(found) shouldBe Some(Modal.Find(TextField.of("needle"), Vector(matchAt(0, 0), matchAt(1, 0)), 0))
-    found.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(0, 0)
+    found.persisted.buffers(bufferId).editing.cursorPositions.head shouldBe CursorPosition(2, 2)
   }
 
   it should "jump to the last and first hit with Ctrl+End and Ctrl+Home" in {
@@ -191,7 +191,7 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     withNeedle.modalSurface shouldBe defined
   }
 
-  it should "defer changed find queries and clear results that belong to the previous query" in {
+  it should "defer changed find queries and keep the previous query's highlights until the new ones land" in {
     val bufferId = BufferId(0)
     val initialState = stateWithFindModal("need", "needle needle")
       .copy(
@@ -211,10 +211,17 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     val result = ModalEventReducer.reduce(ModalType.Find, InsertChar('l'), initialState)
 
     activeFindModal(result.state) shouldBe Some(Modal.Find(TextField.of("needl"), Vector.empty, 0))
-    result.state.persisted.buffers(bufferId).findState shouldBe None
+    result.state.persisted.buffers(bufferId).findState shouldBe Some(FindState("need", Vector(matchAt(0, 0)), 0))
     result.effects should matchPattern {
       case List(
-            AppEffect.Workflow(WorkflowEffect.RefreshFind(FindSearchRequest(_, `bufferId`, "needl", _, _, _, _)))
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(
+                FindSearchRequest(_, `bufferId`, "needl", _, _, _, FindSearchPurpose.Preview)
+              )
+            ),
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, `bufferId`, "needl", _, _, _, FindSearchPurpose.Seed))
+            )
           ) =>
     }
   }
@@ -371,8 +378,11 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
 
     val updatedState = initialState
     val buffer       = updatedState.persisted.buffers(bufferId)
-    val cursor       = buffer.editing.cursorPositions.head
-    val font         = FontLoader.previewTextSpec(updatedState.persisted.config.editorConfig.fontConfig)
+    val cursor = buffer.findState
+      .flatMap(_.resultSet.selectedResult)
+      .map(selected => CursorPosition(selected.line, selected.column))
+      .getOrElse(fail("no selected match"))
+    val font = FontLoader.previewTextSpec(updatedState.persisted.config.editorConfig.fontConfig)
     val wrapPx =
       TextLayoutSnapshot.gridWrapWidthPx(
         buffer.viewport.visibleColumns,
@@ -414,9 +424,20 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
         )
       )
 
-    val noMatch = "zzz".foldLeft(initialState) { (state, char) =>
+    val typed = "zzz".foldLeft(initialState) { (state, char) =>
       ModalEventReducer.reduce(ModalType.Find, InsertChar(char), state).state
     }
+    val noMatch = ModalEventReducer.applyFindSearchResults(
+      typed,
+      FindSearchRequest(
+        SurfaceId("find"),
+        bufferId,
+        "zzz",
+        typed.persisted.buffers(bufferId).document.content,
+        purpose = FindSearchPurpose.Preview
+      ),
+      Vector.empty
+    )
 
     activeFindModal(noMatch) shouldBe Some(Modal.Find(TextField.of("zzz"), Vector.empty, 0))
     noMatch.persisted.buffers(bufferId).findState shouldBe None
@@ -473,7 +494,14 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
 
     activeFindModal(result.state) shouldBe Some(Modal.Find(TextField("needle", 3), Vector.empty, 0))
     result.effects should matchPattern {
-      case List(AppEffect.Workflow(WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, _)))) =>
+      case List(
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, FindSearchPurpose.Preview))
+            ),
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, FindSearchPurpose.Seed))
+            )
+          ) =>
     }
   }
 
@@ -497,7 +525,14 @@ class ModalFindReducerSpec extends AnyFlatSpec with Matchers with FindModalFixtu
 
     activeFindModal(result.state) shouldBe Some(Modal.Find(TextField("needle", 0), Vector.empty, 0))
     result.effects should matchPattern {
-      case List(AppEffect.Workflow(WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, _)))) =>
+      case List(
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, FindSearchPurpose.Preview))
+            ),
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, _, FindSearchPurpose.Seed))
+            )
+          ) =>
     }
   }
 

@@ -2,6 +2,8 @@ package com.serenity
 
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
+import com.serenity.testkit.TestMeasure
+import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.layout.*
 import com.serenity.ui.renderer.RendererEntryPoints
 import com.serenity.ui.theme.Theme
@@ -14,6 +16,43 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
 
   private val paneId   = PaneId(0)
   private val bufferId = BufferId(1)
+
+  // One bundled monospace face measures the path and sets the mock's cells, alike on every host. The logical Monospaced
+  // and SansSerif the short `render` overload falls back to resolve through the host's own fonts, and the mock reads a
+  // run placed in one font by the cells of another (#3383), so the path landed a cell apart on Windows.
+  private val codeFont = FontLoader.previewCodeSpec(FontLoader.FontConfig())
+  private val uiFont   = codeFont
+
+  private def renderInBundledFonts(state: AppState, surface: MockRenderSurface, viewport: ViewportSize): Unit =
+    val caches = TestMeasure.renderCaches()
+    RendererEntryPoints.render(
+      state,
+      cursorVisible = true,
+      surface,
+      viewport,
+      codeFont,
+      codeFont,
+      uiFont,
+      caches.cellMetricsOf(codeFont),
+      caches.cellMetricsOf(uiFont),
+      None,
+      caches
+    )
+
+  /** Each piece of the path row starts at or after the measured end of the one before it, in pixels: what reading the
+    * row back by cells cannot show, since its pieces are placed by measured width.
+    */
+  private def pathPiecesDoNotOverlap(surface: MockRenderSurface): Unit =
+    val cellPx = TestMeasure.cellMetrics(uiFont).charWidth.toDouble
+    val row    = surface.styledPutStringCalls.find(_.s == "Path ").map(_.y).getOrElse(fail("no Path label was drawn"))
+    val pieces = surface.styledPutStringCalls.filter(call => call.y == row && call.s.trim.nonEmpty)
+    pieces.size should be >= 2
+    pieces.zip(pieces.drop(1)).foreach { (before, after) =>
+      val beforeEnd = before.x * cellPx + before.translationXPx + TestMeasure.measurer.glyphWidthPx(uiFont, before.s)
+      withClue(s"'${after.s}' after '${before.s}': ") {
+        after.x * cellPx + after.translationXPx should be >= (beforeEnd - 0.01)
+      }
+    }
 
   "RendererEntryPoints.render" should "paint file workflow fields, suggestions, and confirmation footer through the shared modal surface" in {
     val workflow = FileWorkflowState(
@@ -65,13 +104,7 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
       .getOrElse(paneId, fail("Expected pane layout"))
     val contentRect = CursorLayout.contentRectForPane(paneRect)
 
-    RendererEntryPoints.render(
-      state,
-      cursorVisible = true,
-      surface,
-      ViewportSize(100, 30),
-      com.serenity.testkit.TestMeasure.renderCaches()
-    )
+    renderInBundledFonts(state, surface, ViewportSize(100, 30))
 
     val filenameLine =
       (overlay.x + 1 until overlay.right - 1).map(x => surface.getChar(x, overlay.y + 2)).mkString.trim
@@ -85,6 +118,7 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
     filenameLine should include("Filename")
     filenameLine should include("notes.scala")
     pathLine should include("Path")
+    pathPiecesDoNotOverlap(surface)
     val pathTexts = surface.styledPutStringCalls.filter(_.y == overlay.y + 3).map(_.s)
     pathTexts should contain allOf ("tmp/", "project/")
     innerLines.exists(_.contains("/tmp/project/new/")) shouldBe true
@@ -288,17 +322,12 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
     val modalDialog  = state.runtime.modalStack.find(_.id == modalId).getOrElse(fail("Expected modal dialog"))
     val modalRect    = LayoutEngine.calculateModalRect(modalDialog, state, layout)
 
-    RendererEntryPoints.render(
-      state,
-      cursorVisible = true,
-      surface,
-      viewportSize,
-      com.serenity.testkit.TestMeasure.renderCaches()
-    )
+    renderInBundledFonts(state, surface, viewportSize)
 
     val innerLines =
       (modalRect.y + 1 until modalRect.bottom - 1).toList.map { y =>
         (modalRect.x + 1 until modalRect.right - 1).map(x => surface.getChar(x, y)).mkString.trim
       }
     innerLines.exists(_.contains("Path")) shouldBe true
+    pathPiecesDoNotOverlap(surface)
   }

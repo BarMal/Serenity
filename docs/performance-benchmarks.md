@@ -62,6 +62,9 @@ Scenarios cover:
   with a new letter every call, in lines mixing Latin, Cyrillic, Korean and emoji, and in Latin lines full of joined
   emoji and variants. Run alone with
   `xvfb-run -a sbt "app/Test/runMain com.serenity.perf.MixedScriptTypingBenchmarks"`.
+- `laptop.render.font_switch_frame_2x.skia_raster` (#3426): a full frame of prose in another font or size each time,
+  thirty in turn. It fails if Skia's glyph cache reaches its limit on them, since it would then drop glyphs the next
+  round draws again.
 - `laptop.input.state_manager.first_page_down_cold` (#2575): the first PageDown of a session over the
   300-paragraph prose, once the page it needs has been wrapped ahead (#2489). Every sample pages a new `StateManager`, built off the
   clock (`BenchmarkRunner.Benchmark.fresh`), so it sees what `page_down_up`'s already wrapped pages cannot. It fails,
@@ -99,7 +102,8 @@ Scenarios cover:
   (`bench/gl-nightly.sh`) and keeps each launch's CSV for 90 days in the `perf-nightly-gl` artifact, to show how much
   they vary with no code change. Nothing judges them; a GPU's frame times still come only from the laptop.
 - `skia_gl.novel.{gl,cpu_raster}.*` (#2489): the novel manuscript, as Markdown with its misspellings marked, in the
-  same GL rows: a key typed mid-chapter, a 3-line scroll (GL only) and a Page Down. Each GL row has a `.gpu_finished`
+  same GL rows: a key typed mid-chapter, a 3-line scroll (GL only), a Page Down and a letter
+  typed in the palette. Each GL row has a `.gpu_finished`
   twin that also waits for the GPU to finish the frame (`submit(syncCpu = true)`), so the pair splits what the SDL
   thread pays from what the GPU still owes. Run the GL rows outside the nightly with
   `sbt "set app / Test / run / javaOptions += \"-Dserenity.sdl3.library.path=<dir>\"" "app/Test/runMain com.serenity.perf.SkiaGlFrameBenchmarks"`

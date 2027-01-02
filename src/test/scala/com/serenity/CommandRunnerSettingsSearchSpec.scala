@@ -86,7 +86,16 @@ class CommandRunnerSettingsSearchSpec extends AnyFlatSpec with Matchers:
       "ui-corner-radius",
       "docked-corner-style",
       "pane-header-corners",
-      "tab-max-width"
+      "tab-max-width",
+      "setting-ui.render.skia_vsync",
+      "setting-ui.render.skia_frames",
+      "setting-ui.render.cache_capacity",
+      "setting-ui.render.frame_timing",
+      "setting-ui.render.latency_trace",
+      "setting-startup.warm_up",
+      "setting-performance.memory.compact",
+      "setting-document.analysis_debounce_ms",
+      "setting-document.outline_debounce_ms"
     )
   }
 
@@ -98,7 +107,8 @@ class CommandRunnerSettingsSearchSpec extends AnyFlatSpec with Matchers:
       .updateSearchTerm("cursor")
 
     runner.visibleItems.collect { case group: CommandSurfaceItem.GroupItem => group.id } shouldBe List(
-      "settings-cursor"
+      "settings-cursor",
+      "settings-look"
     )
   }
 
@@ -201,8 +211,8 @@ class CommandRunnerSettingsSearchSpec extends AnyFlatSpec with Matchers:
       .activate(registry, AppConfig.default.withShowAllSettingsRegardlessOfMode(true))
       .updateSearchTerm("font")
 
-    // "Font Sizes" leads Typography (#2405), so it is the first font group; the per-role groups still follow it.
-    runner.visibleItems.headOption.map(_.id) shouldBe Some("settings-font-sizes")
+    // The settings named for fonts come first, Code Font Size leading; the font groups still follow them.
+    runner.visibleItems.headOption.map(_.id) shouldBe Some("settings-search:font-sizes-code")
     List("settings-prose-font", "settings-code-font").foreach { id =>
       runner.visibleItems.exists {
         case group: CommandSurfaceItem.GroupItem => group.id == id

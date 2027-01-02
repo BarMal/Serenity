@@ -58,8 +58,8 @@ private[reducers] object EditorNavigationEventReducer:
       case PageDown => applyBuffer(target => pageNavigate(target, ctx, direction = 1))
 
       // Column-based document layout (issue #1338, Phase 1): reached only via the key-resolution site's
-      // columnModeEnabled branch, so no gating is needed here -- by the time this reducer sees a ColumnLeft/
-      // ColumnRight event, column mode is already known to be on.
+      // columnModeEnabled branch and only for a document set in columns (see `EditorPaneComponent`), so no gating is needed
+      // here.
       case ColumnLeft  => applyBuffer(target => columnNavigate(target, ctx, direction = -1))
       case ColumnRight => applyBuffer(target => columnNavigate(target, ctx, direction = 1))
 

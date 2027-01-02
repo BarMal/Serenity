@@ -1,6 +1,7 @@
 package com.serenity
 
 import java.awt.event.{InputEvent, KeyEvent, MouseEvent, MouseWheelEvent}
+import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JPanel
 
 import scala.concurrent.duration.*
@@ -26,6 +27,11 @@ class SwingInputHandlerWheelSpec extends AnyFlatSpec with Matchers:
   private def handlerOn(component: JPanel): SwingInputHandler[IO, Event] =
     val router = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
     new SwingInputHandler[IO, Event](component, router, () => CellMetrics(8, 16, 13))
+
+  private def handlerOn(component: JPanel, wheelScrollLines: () => Int): SwingInputHandler[IO, Event] =
+    val router  = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
+    val metrics = () => CellMetrics(8, 16, 13)
+    new SwingInputHandler[IO, Event](component, router, metrics, metrics, wheelScrollLines)
 
   private def scrollWheel(
     component: JPanel,
@@ -97,4 +103,15 @@ class SwingInputHandlerWheelSpec extends AnyFlatSpec with Matchers:
     scrollWheel(component, ShiftHeld, MouseWheelEvent.WHEEL_BLOCK_SCROLL, -1, -1.0)
 
     firstEvents(handler, 1) shouldBe Some(List(ScrollLeft(100)))
+  }
+
+  it should "scroll by the wheel setting in force when the notch arrives, not when the handler was built" in {
+    val component = new JPanel()
+    val lines     = new AtomicInteger(3)
+    val handler   = handlerOn(component, () => lines.get())
+
+    lines.set(7)
+    scrollWheel(component, 0, MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, 1.0)
+
+    firstEvents(handler, 1) shouldBe Some(List(MouseWheel(0, 0, 7, Some(0), Some(0))))
   }

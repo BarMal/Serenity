@@ -29,7 +29,8 @@ private[renderer] object OverlayListRowRenderer:
     advances: MeasuredTextAdvances,
     pixelY: Option[Int],
     textInsetPx: Double,
-    pixelHeight: Option[Int] = None
+    pixelHeight: Option[Int],
+    baselinePx: Int
   ): Unit =
     val cellWidthPx = cellMetrics.charWidth.toDouble
     val measuring   = surface.text.measuresText && cellWidthPx > 0
@@ -119,7 +120,7 @@ private[renderer] object OverlayListRowRenderer:
       if measuring then
         val measureFont = if bold && theme.focusStyle.isBold then font.copy(bold = true) else font
         val startPx     = cellMetrics.toPixelX(x + column).toDouble
-        val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + cellMetrics.ascent + 1
+        val ruleY       = firstLine + piece.line * cellMetrics.lineHeight + baselinePx + 1
         val ruleHeight  = math.max(1, math.round(cellMetrics.lineHeight / 14.0).toInt)
         eachMatchedRun(matches, shown) { (from, until) =>
           val left     = startPx + measured(piece.text.substring(0, from), advances, measureFont)

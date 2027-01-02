@@ -324,7 +324,7 @@ object TuiSession:
         router,
         clipboard,
         shell.pendingInputPrefix,
-        environment.config.inputConfig.wheelScrollLines,
+        () => environment.config.inputConfig.wheelScrollLines,
         environment.escDeadline,
         // This harness simulates a fully-capable real terminal (issue #1532's degradation is specific to
         // non-console stdin, e.g. Git Bash/mintty without winpty) -- `System.console()` is always null under

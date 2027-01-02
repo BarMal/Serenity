@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfig
-import com.serenity.diagnostics.{FrameCounter, FrameCounts}
+import com.serenity.diagnostics.FrameCounts
 import com.serenity.keystroke.events.{
   DeleteBackward,
   Event,
@@ -22,7 +22,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
+import com.serenity.state.manager.{AnalysisHooks, CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
@@ -30,7 +30,10 @@ import com.serenity.ui.renderer.{
   FontSpec,
   FrameOutput,
   FramePlan,
+  RenderContext,
+  RenderSurface,
   RendererEntryPoints,
+  RendererFloatingPanels,
   RendererFramePlanner,
   ScreenIdentity
 }
@@ -91,9 +94,12 @@ private[perf] object LaptopFrameBenchmarks:
     )
 
   /** A frame buffer at the window's device size; reused across iterations, as the app's own image pool does. */
-  def frameImage(): FramePixels =
-    SkiaFrames.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
+  def frameImage(backend: FrameBackend = SkiaFrames, deviceScale: Double = DeviceScale): FramePixels =
+    backend.newFrame(math.ceil(LogicalWidthPx * deviceScale).toInt, math.ceil(LogicalHeightPx * deviceScale).toInt)
 
+  /** Fixed fonts keep rows comparable, but layout places surfaces from the configured fonts, so one can look misplaced
+    * here. For a screenshot of where things are, use [[ConfiguredFontFrames.render]].
+    */
   def renderedFrame(
     state: AppState,
     caches: RenderCaches,
@@ -196,7 +202,8 @@ private[perf] object LaptopFrameBenchmarks:
     wrapAhead: WrappedLineCache => WrapAhead = _ => WrapAhead.none,
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     language: Option[LanguageId] = None,
-    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks")
+    sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks"),
+    analysisHooks: AnalysisHooks = AnalysisHooks.none
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val stateManager = summon[StateManagerOwner].own(
@@ -206,7 +213,8 @@ private[perf] object LaptopFrameBenchmarks:
         dictionaryCache = dictionaryCache.getOrElse(WarmDictionary.cacheFor(config)),
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
         wrapAhead = wrapAhead,
-        scenePrefetch = scenePrefetch
+        scenePrefetch = scenePrefetch,
+        analysisHooks = analysisHooks
       )
     )
     val proseBufferId = (for
@@ -392,10 +400,10 @@ private[perf] object LaptopFrameBenchmarks:
       viewport: ViewportSize = LaptopFrameBenchmarks.viewport,
       backend: FrameBackend = SkiaFrames,
       // A session's own caches, so frames find the lines its state manager wrapped ahead, as the app's frames do.
-      caches: RenderCaches = TestMeasure.renderCaches()
+      caches: RenderCaches = TestMeasure.renderCaches(),
+      deviceScale: Double = DeviceScale
   ):
-    private val frame =
-      backend.newFrame(math.ceil(LogicalWidthPx * DeviceScale).toInt, math.ceil(LogicalHeightPx * DeviceScale).toInt)
+    private val frame  = frameImage(backend, deviceScale)
     private val screen = ScreenIdentity(this)
     private val output = AtomicReference(FrameOutput(screen, new AtomicReference(None)))
 
@@ -411,18 +419,8 @@ private[perf] object LaptopFrameBenchmarks:
       try work
       finally caches.frameCounters.setEnabled(false)
 
-    def render(state: AppState, damage: Damage): FramePixels =
-      val surface = backend.surfaceOver(
-        frame,
-        cellMetrics,
-        codeFont,
-        LogicalWidthPx,
-        LogicalHeightPx,
-        DeviceScale,
-        persists = true,
-        caches,
-        Some(screen)
-      )
+    def render(state: AppState, damage: Damage, lifted: Set[SurfaceId] = Set.empty): FramePixels =
+      val surface = surfaceOverFrame()
       val _ = RendererFramePlanner.renderFrame(
         state,
         cursorVisible = false,
@@ -437,60 +435,44 @@ private[perf] object LaptopFrameBenchmarks:
         None,
         Some(output.updateAndGet(_ => FrameOutput(screen, new AtomicReference(None)))),
         damage,
-        caches = caches
+        caches = caches,
+        lifted = lifted
       )
       frame
 
-  /** One step of a transition and back again, each frame carrying the damage `damageOf` reports for its step --
-    * computed once up front, so the benchmark times the frame alone. `damageOf` is `DamageProducer.forTransition`
-    * except where a spec shows that [[verify]] catches damage that is wrong.
-    */
-  final private[perf] class AlternatingTransition(
-      backend: FrameBackend,
-      before: AppState,
-      after: AppState,
-      damageOf: (AppState, AppState) => Damage = DamageProducer.forTransition
-  ):
-    private val frames   = PersistingFrames(backend = backend)
-    private val forward  = damageOf(before, after)
-    private val backward = damageOf(after, before)
-    private val steps    = Iterator.continually(List(after -> forward, before -> backward)).flatten
-    val _                = frames.render(before, Damage.Everything)
+    /** Paints a lifted panel over the pixels of the latest frame. */
+    def paintLifted(state: AppState, id: SurfaceId): FramePixels =
+      val surface = surfaceOverFrame()
+      val scene   = caches.authoritativeScene.forState(state, viewport, codeFont, textFont)
+      val context = RenderContext(
+        surface,
+        scene.calculatedLayout,
+        cursorVisible = false,
+        None,
+        codeFont,
+        textFont,
+        uiFont,
+        cellMetrics,
+        uiMetrics,
+        caches,
+        Some(viewport)
+      )
+      RendererFloatingPanels.renderLifted(id, state, context, scene)
+      surface.flush()
+      frame
 
-    def forwardDamage: Damage = forward
-
-    def nextFrame(): FramePixels = drawNext()._2
-
-    /** The next frame with the state it shows. A check pairs each frame with this state rather than with its position,
-      * so it holds after any number of timed frames, odd or even.
-      */
-    def drawNext(): (AppState, FramePixels) =
-      val (state, damage) = steps.next()
-      state -> frames.render(state, damage)
-
-    /** Both damaged frames must match a frame drawn from scratch for the same state, pixel for pixel: a line number
-      * repaints only with its own row (#1839), so no ink of it is left over a row that was kept. They must also redraw
-      * no more than `maxRowsDrawn` rows, so damage that widens, or a row reuse that stops reusing, fails here rather
-      * than showing up only as milliseconds.
-      */
-    def verify(name: String, maxRowsDrawn: Long): Unit =
-      List.fill(2)(()).foreach { _ =>
-        val ((expected, drawn), counts) = frames.counting((drawNext(), frames.lastFrame))
-        val diff =
-          differingPixels(
-            drawn,
-            LaptopColdFrames.of(backend, expected, TestMeasure.renderCaches(), cursorVisible = false)
-          )
-        assert(
-          diff.isEmpty,
-          s"$name: the damaged frame differs from a full frame in ${diff.size} pixels: ${diff.take(8).mkString(" ")}"
-        )
-        assert(
-          counts(FrameCounter.RowsDrawn) <= maxRowsDrawn,
-          s"$name: the damaged frame redrew ${counts(FrameCounter.RowsDrawn)} rows of " +
-            s"${counts(FrameCounter.RowsDrawn) + counts(FrameCounter.RowsPreserved)}, more than the $maxRowsDrawn allowed"
-        )
-      }
+    private def surfaceOverFrame(): RenderSurface =
+      backend.surfaceOver(
+        frame,
+        cellMetrics,
+        codeFont,
+        LogicalWidthPx,
+        LogicalHeightPx,
+        deviceScale,
+        persists = true,
+        caches,
+        Some(screen)
+      )
 
   /** An [[AlternatingTransition]] on Skia's CPU raster, which the scaling rows draw their frames with. */
   private[perf] def rasterTransition(before: AppState, after: AppState): AlternatingTransition =
@@ -576,7 +558,7 @@ private[perf] object LaptopFrameBenchmarks:
 
   /** The typing frame in floating chrome, kept out of [[interactionBenchmarks]], whose rows are pinned. */
   private[perf] def floatingTypingBenchmarks()(using StateManagerOwner): List[BenchmarkRunner.Benchmark] =
-    List(FloatingTypingFrames.benchmark(SkiaFrames))
+    List(FloatingTypingFrames.benchmark(SkiaFrames), FontSwitchFrames.benchmark)
 
   private[perf] def interactionBenchmarks(transitions: => InteractionTransitions): List[BenchmarkRunner.Benchmark] =
     lazy val built = transitions

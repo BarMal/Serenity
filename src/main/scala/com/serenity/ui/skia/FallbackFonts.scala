@@ -18,11 +18,18 @@ import org.jetbrains.skia.{Font, FontMgr, Typeface}
   * Each answer is remembered for the life of this owner, so a font installed after a character was first met is not
   * seen until the owner is made again; `TextLine` would see it at once.
   */
-final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher], byScript: Boolean = true):
+final class FallbackFonts private (
+    matcher: Option[FallbackFonts.Matcher],
+    byScript: Boolean = true,
+    val bundledEmojiFirst: Boolean = false
+):
   import FallbackFonts.*
 
   private val chosen   = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
   private val ofScript = new ConcurrentHashMap[(Int, Int), Option[Typeface]]()
+
+  /** These fonts, with emoji in the bundled face wherever that has them, which `TextLine` would not choose. */
+  def withBundledEmoji: FallbackFonts = new FallbackFonts(matcher, byScript, bundledEmojiFirst = true)
 
   /** `None` when the character cannot be matched, either because there is no match call here or no font has it. */
   def typefaceFor(base: Typeface, character: Int): Option[Typeface] =
@@ -50,23 +57,25 @@ final class FallbackFonts private (matcher: Option[FallbackFonts.Matcher], byScr
 
   /** The font that draws `character` in place of `base`: the matched typeface with the base's size and rendering. */
   def fontFor(base: Font, character: Int): Option[Font] =
-    typefaceFor(base.getTypeface, character).map { typeface =>
-      val font = new Font(typeface, base.getSize)
-      font.setSubpixel(base.isSubpixel)
-      font.setLinearMetrics(base.isLinearMetrics)
-      font.setHinting(base.getHinting)
-      font.setEdging(base.getEdging)
-      font.setEmboldened(base.isEmboldened)
-      font.setScaleX(base.getScaleX)
-      font.setSkewX(base.getSkewX)
-      font
-    }
+    typefaceFor(base.getTypeface, character).map(derived(base, _))
 
 object FallbackFonts:
 
   type Matcher = (Typeface, Int) => Option[Typeface]
 
   private val MaxRemembered = 4096
+
+  /** `typeface` at `base`'s size and rendering. */
+  private[skia] def derived(base: Font, typeface: Typeface): Font =
+    val font = new Font(typeface, base.getSize)
+    font.setSubpixel(base.isSubpixel)
+    font.setLinearMetrics(base.isLinearMetrics)
+    font.setHinting(base.getHinting)
+    font.setEdging(base.getEdging)
+    font.setEmboldened(base.isEmboldened)
+    font.setScaleX(base.getScaleX)
+    font.setSkewX(base.getSkewX)
+    font
 
   /** A character every font of the block has. */
   private val commonest: Map[Character.UnicodeBlock, Int] = Map(

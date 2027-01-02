@@ -27,6 +27,11 @@ trait WrapAhead:
     */
   def onceShown(state: AppState): Option[() => Unit] = None
 
+  /** Lays out the view of `target`, which its caller commits once this returns, on the caller's thread. A view that
+    * cannot be laid out is left to its own frame.
+    */
+  def layOut(target: AppState): Unit = ()
+
 object WrapAhead:
 
   val none: WrapAhead = _ => ()
@@ -37,6 +42,10 @@ object WrapAhead:
       def after(state: AppState): Unit =
         first.after(state)
         second.after(state)
+
+      override def layOut(target: AppState): Unit =
+        first.layOut(target)
+        second.layOut(target)
 
       override def onceShown(state: AppState): Option[() => Unit] =
         List(first, second)

@@ -1,6 +1,7 @@
 package com.serenity.testkit
 
 import java.nio.file.{Files, Paths}
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, LinkedBlockingQueue, TimeUnit}
 
 import scala.annotation.tailrec
@@ -73,6 +74,17 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     rig.advance(2.minutes)
     rig.reporter.check()
     rig.interrupted.size shouldBe 1
+  }
+
+  "A test the JVM stalled under for over 250 ms" should "have the allowance logged with its name and thread" in {
+    val rig = newRig()
+    rig.starts("stalled under")
+    rig.pausedMs.set(400L)
+    rig.succeeds("stalled under")
+    val line = rig.emitted.asScala.toList
+    line should have size 1
+    line.head should (include("[HANG-BOUND]") and include("400 ms") and include("stalled under") and
+      include("ScalaTest-running-SomeSpec"))
   }
 
   it should "use the bound its suite is registered with" in {
@@ -362,7 +374,8 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     watchedBound: FiniteDuration,
     watchedGrace: FiniteDuration = 30.seconds,
     resultsAfterTheThreadEnds: Boolean = false,
-    beforeEmit: String => Unit = _ => ()
+    beforeEmit: String => Unit = _ => (),
+    nanoTime: () => Long = () => System.nanoTime
   ): Watched =
     val events  = ConcurrentLinkedQueue[Event]()
     val emitted = ConcurrentLinkedQueue[String]()
@@ -374,7 +387,7 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
         overdue.remove(test); ()
     val watcher = TestHangBoundReporter(
       _ => watchedBound,
-      () => System.nanoTime,
+      nanoTime,
       () => 0L,
       TestHangBound.interruptThread,
       TestHangBound.isLiveThread,
@@ -470,6 +483,19 @@ class TestHangBoundSpec extends AnyFlatSpec with Matchers:
     watched.emitted.last should (include("ignore its interrupt and then finish") and include("without failing"))
   }
 
+  // The case of job 164150209091's neighbour, run 52908684047: a 3.3 s stall froze the test and its watcher alike, the
+  // test's own deadline had passed when both resumed, and it finished before the watcher could interrupt it.
+  it should "still be interrupted when a stall carries the clock past the test's own running time" in {
+    val offset = AtomicLong(0L)
+    val clock  = () => System.nanoTime + offset.get
+    val stall = () =>
+      offset.addAndGet(3.seconds.toNanos); ()
+    val watched =
+      runWatched(OverrunningLastSuite(clock, stall), 300.millis, watchedGrace = 5.seconds, nanoTime = clock)
+    watched.events.collect { case ok: TestSucceeded => ok.testName } shouldBe empty
+    watched.overdue.size shouldBe 1
+  }
+
   // The case of job 145629307809: one test in the suite, so nothing is reported after the result that was lost.
   it should "be taken to have ended when it was the last of its suite and the suite's thread has gone" in {
     val watched = runWatched(OverrunningLastSuite(), 300.millis, watchedGrace = 5.seconds)
@@ -517,20 +543,35 @@ private class NearBoundSuite extends AnyFlatSpec:
   "A slow suite" should "sleep most of the bound" in
     IO.sleep(2.seconds).unsafeRunSync()
 
-/** Runs on through an interrupt, as a test in native code or a busy loop does. */
-@tailrec private def spinUntil(nanos: Long): Unit =
-  if System.nanoTime() < nanos then
+@tailrec private def spinUntil(nanos: Long, clock: () => Long): Unit =
+  if clock() < nanos then
     Thread.onSpinWait()
-    spinUntil(nanos)
+    spinUntil(nanos, clock)
+
+@tailrec private def spinUntilInterrupted(cap: Long, clock: () => Long): Unit =
+  if !Thread.currentThread.isInterrupted && clock() < cap then
+    Thread.onSpinWait()
+    spinUntilInterrupted(cap, clock)
+
+/** Runs on through an interrupt, as a test in native code or a busy loop does: until the watcher has interrupted it,
+  * then a little longer. Not to a deadline on the clock, which a stall can carry past before the watcher looks, so the
+  * test finished uninterrupted (run 52908684047). The cap only keeps a broken watcher from holding the run.
+  */
+private def overrun(clock: () => Long, stall: () => Unit): Unit =
+  val started = clock()
+  stall()
+  spinUntilInterrupted(started + 30.seconds.toNanos, clock)
+  spinUntil(clock() + 200.millis.toNanos, clock)
 
 @DoNotDiscover
 private class OverrunningSuite extends AnyFlatSpec:
   "An overrunning suite" should "ignore its interrupt and then finish" in
-    spinUntil(System.nanoTime() + 1200.millis.toNanos)
+    overrun(() => System.nanoTime, () => ())
 
   it should "run a quick test afterwards" in succeed
 
 @DoNotDiscover
-private class OverrunningLastSuite extends AnyFlatSpec:
+private class OverrunningLastSuite(clock: () => Long = () => System.nanoTime, stall: () => Unit = () => ())
+    extends AnyFlatSpec:
   "A suite whose last test overruns" should "ignore its interrupt and then finish" in
-    spinUntil(System.nanoTime() + 1200.millis.toNanos)
+    overrun(clock, stall)

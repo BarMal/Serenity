@@ -23,10 +23,8 @@ object PaneTextArea:
 
   private val DefaultLineCount = 10
 
-  private def columnModeActive(state: AppState): Boolean =
-    state.persisted.config.surfaceConfig.columnModeEnabled && state.persisted.config.surfaceConfig.wordWrapEnabled
-
-  private def railsOn(state: AppState): Boolean = state.chrome.lineNumbers && !columnModeActive(state)
+  private def railsOn(state: AppState, paneId: PaneId): Boolean =
+    state.chrome.lineNumbers && !ColumnMode.showsIn(state, paneId)
 
   /** The rail's width in cells for a document of the pane's buffer: its digits plus a spacer cell, at least three. */
   def counterWidth(state: AppState, paneId: PaneId): Int =
@@ -38,13 +36,12 @@ object PaneTextArea:
       .getOrElse(DefaultLineCount)
     math.max(3, lines.toString.length + 1)
 
-  /** Every editor pane's rail width, in pane order, for keying layouts that depend on them. */
+  /** The rail width of every editor pane that has one, in pane order, for keying layouts that depend on them. */
   def counterWidths(state: AppState): List[Int] =
-    if railsOn(state) then state.persisted.layout.editorPanes.keys.toList.sortBy(_.value).map(counterWidth(state, _))
-    else Nil
+    state.persisted.layout.editorPanes.keys.toList.sortBy(_.value).filter(railsOn(state, _)).map(counterWidth(state, _))
 
   private def blocks(state: AppState, paneId: PaneId): (Int, Int, Int) =
-    if !railsOn(state) then (0, 0, 0)
+    if !railsOn(state, paneId) then (0, 0, 0)
     else
       val lineNumberLayout = state.persisted.config.surfaceConfig.lineNumberLayout.normalized
       val counter          = counterWidth(state, paneId)
@@ -69,11 +66,11 @@ object PaneTextArea:
     val textX      = leftSpacer.right + leftBlock
     val text       = Span(textX, textArea.width)
     val leftRail =
-      Option.when(railsOn(state) && lineNumberLayout.side.showsLeft)(
+      Option.when(railsOn(state, paneId) && lineNumberLayout.side.showsLeft)(
         Span(leftSpacer.right + state.effectiveLineNumberMarginLeft, counter)
       )
     val rightRail =
-      Option.when(railsOn(state) && lineNumberLayout.side.showsRight)(
+      Option.when(railsOn(state, paneId) && lineNumberLayout.side.showsRight)(
         Span(text.right + state.effectiveLineNumberPadding, counter)
       )
     Bands(leftSpacer, leftRail, text, rightRail, Span(text.right + rightBlock, textArea.rightSpacer))

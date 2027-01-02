@@ -59,6 +59,9 @@ enum LaneKey:
     */
   case NoticeExpiry(deadlineNanos: Long)
 
+  /** All of a find query's matches, once typing pauses; `Search` previews its nearest one between keys. */
+  case SearchSettled
+
   case Search, Analysis, Theme, Config, Presets, Keybindings, Session, Project, Dialog, Timer, RenameEdit
 
 enum LanePolicy:

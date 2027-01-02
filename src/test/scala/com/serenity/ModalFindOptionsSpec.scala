@@ -23,6 +23,11 @@ class ModalFindOptionsSpec extends AnyFlatSpec with Matchers with FindModalFixtu
       case List(
             AppEffect.Workflow(
               WorkflowEffect.RefreshFind(
+                FindSearchRequest(_, _, "needle", _, FindOptions(true, false, false), 0, FindSearchPurpose.Preview)
+              )
+            ),
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(
                 FindSearchRequest(_, _, "needle", _, FindOptions(true, false, false), 0, FindSearchPurpose.Seed)
               )
             )
@@ -49,7 +54,14 @@ class ModalFindOptionsSpec extends AnyFlatSpec with Matchers with FindModalFixtu
     )
 
     result.effects should matchPattern {
-      case List(AppEffect.Workflow(WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, 9, _)))) =>
+      case List(
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, 9, FindSearchPurpose.Preview))
+            ),
+            AppEffect.Workflow(
+              WorkflowEffect.RefreshFind(FindSearchRequest(_, _, "needle", _, _, 9, FindSearchPurpose.Seed))
+            )
+          ) =>
     }
   }
 

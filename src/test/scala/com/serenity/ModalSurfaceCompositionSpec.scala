@@ -143,7 +143,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
     plan.hitRegions.map(_.semanticLabel) shouldBe List("Find", "1. 2:3", "2. 5:6", "3. 8:9")
     plan.paintBoxes.flatMap(_.text) should contain allOf ("Find needle", "1. 2:3", "2. 5:6", "3. 8:9")
-    plan.paintBoxes.flatMap(_.text) should contain("3 matches, 2/3 at 5:6")
+    plan.paintBoxes.flatMap(_.text) should contain("2 of 3 · 5:6")
     plan.paintBoxes.find(_.text.contains("2. 5:6")).exists(_.selected) shouldBe true
     plan.paintBoxes.foreach(box => plan.bounds.containsRect(box.rect) shouldBe true)
   }
@@ -164,7 +164,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     plan.hitRegions.flatMap(_.actionId) shouldBe Nil
   }
 
-  it should "reserve a result row in a frame derived from a matched find workflow" in {
+  it should "keep the derived find frame to its query and footer" in {
     val modal = Modal.Find(
       TextField.of("needle"),
       Vector(FindResult(1, 2), FindResult(4, 5), FindResult(7, 8)),
@@ -174,14 +174,14 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
     val plan = ModalSurfaceComposition.forModal(modal, frame, targetRows = 1).getOrElse(fail("expected find plan"))
 
-    plan.paintBoxes.flatMap(_.text) should contain allOf ("Find needle", "2. 5:6", "3 matches, 2/3 at 5:6")
-    plan.paintBoxes.find(_.text.contains("2. 5:6")).exists(_.selected) shouldBe true
+    plan.paintBoxes.flatMap(_.text) should contain allOf ("Find needle", "2 of 3 · 5:6")
+    plan.paintBoxes.flatMap(_.text) should not contain "2. 5:6"
   }
 
   it should "compose a zero-match footer for a non-empty find query" in {
     val plan = planFor(Modal.Find(TextField.of("missing"), Vector.empty, currentIndex = 0))
 
-    plan.paintBoxes.flatMap(_.text) should contain("0 matches")
+    plan.paintBoxes.flatMap(_.text) should contain("No matches")
   }
 
   it should "keep the zero-match footer below the query in a frame derived from the find workflow" in {
@@ -191,7 +191,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     val plan = ModalSurfaceComposition.forModal(modal, frame, targetRows = 1).getOrElse(fail("expected find plan"))
 
     val query  = plan.paintBoxes.find(_.text.contains("Find missing")).getOrElse(fail("expected query"))
-    val footer = plan.paintBoxes.find(_.text.contains("0 matches")).getOrElse(fail("expected footer"))
+    val footer = plan.paintBoxes.find(_.text.contains("No matches")).getOrElse(fail("expected footer"))
     footer.rect.y should be > query.rect.y
   }
 
@@ -204,7 +204,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
   it should "count a capped find as more than the matches it keeps" in {
     val plan = planFor(Modal.Find(TextField.of("x"), Vector(FindResult(0, 0), FindResult(0, 2)), 0, capped = true))
 
-    plan.paintBoxes.flatMap(_.text) should contain("2+ matches, 1/2+ at 1:1")
+    plan.paintBoxes.flatMap(_.text) should contain("1 of 2+ · 1:1")
   }
 
   it should "show an invalid regex as an error rather than a match count" in {
@@ -212,7 +212,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
 
     val footer = plan.paintBoxes.find(_.text.exists(_.startsWith("Invalid regex"))).getOrElse(fail("expected error"))
     footer.tone shouldBe OverlayTone.Error
-    plan.paintBoxes.flatMap(_.text) should not contain "0 matches"
+    plan.paintBoxes.flatMap(_.text) should not contain "No matches"
   }
 
   it should "compose replace fields and actions with stable semantic identities" in {
@@ -433,7 +433,7 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
       Modal.Find(TextField.of("needle"), Vector(FindResult(0, 0)), 0),
       targetRows = 1,
       width = 72
-    ) shouldBe 6
+    ) shouldBe 5
     ModalSurfaceComposition.frameHeight(
       Modal.ReplaceWorkflow(ReplaceWorkflowState(statusMessage = Some("Nothing to replace"))),
       targetRows = 1,

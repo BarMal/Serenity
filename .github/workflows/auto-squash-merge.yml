@@ -6,6 +6,11 @@ on:
       - CI
     types:
       - completed
+  # A draft's CI run does not benchmark it, and CI no longer runs again when the draft is marked ready; with the train
+  # off, that ready run is dispatched here (dispatch-ready-ci), and its completion merges the pull request. It reads no
+  # code from the pull request, so pull_request_target's token is safe to use.
+  pull_request_target:
+    types: [ready_for_review]
 
 permissions:
   actions: write
@@ -15,16 +20,41 @@ permissions:
   statuses: read
 
 concurrency:
-  group: auto-squash-merge-${{ github.event.workflow_run.head_sha }}
+  group: auto-squash-merge-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
   cancel-in-progress: true
 
 jobs:
+  dispatch-ready-ci:
+    name: Run CI for a pull request marked ready
+    # With the train live it runs the full tier on its own train branch, and a ready run would only delay the pull
+    # request, whose latest pull request run the train reads (scripts/merge_train.py).
+    if: >
+      vars.MERGE_TRAIN_MODE != 'live' &&
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch CI on the pull request's branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: gh workflow run ci.yml --repo "${REPO}" --ref "${HEAD_REF}" -f ready-pull-request=true
+
   auto-squash-merge:
     name: Auto squash merge
     # Once the merge train is live it is the only thing that merges (#2553).
+    # A pull request's own runs, and the ready run dispatch-ready-ci started on its branch; not master's or a train's.
     if: >
       vars.MERGE_TRAIN_MODE != 'live' &&
-      github.event.workflow_run.event == 'pull_request' &&
+      github.event_name == 'workflow_run' &&
+      (github.event.workflow_run.event == 'pull_request' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.head_branch != 'master' &&
+          !startsWith(github.event.workflow_run.head_branch, 'train/'))) &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
@@ -42,6 +72,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          # A dispatched run carries no pull request, so the open one whose head it ran on is looked up.
+          if [ -z "${PR_NUMBER}" ] || [ "${PR_NUMBER}" = "null" ]; then
+            PR_NUMBER="$(gh api "repos/${REPO}/commits/${WORKFLOW_HEAD_SHA}/pulls" --jq '[.[] | select(.state == "open")][0].number // ""')"
+          fi
 
           if [ -z "${PR_NUMBER}" ] || [ "${PR_NUMBER}" = "null" ]; then
             echo "No pull request is associated with this workflow run."

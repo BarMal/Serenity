@@ -25,5 +25,7 @@ object ConfigRestart:
   def changed(before: AppConfig, after: AppConfig): List[String] =
     startupOnly.collect { case (name, read) if read(before) != read(after) => name }
 
+  def appliesAtStart(key: String): Boolean = startupOnly.exists(_._1 == key)
+
   def notice(changed: List[String]): Option[String] =
     Option.when(changed.nonEmpty)(s"${changed.mkString(", ")} only take effect after restarting Serenity.")

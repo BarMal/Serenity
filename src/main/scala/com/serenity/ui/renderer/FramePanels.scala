@@ -25,14 +25,18 @@ private[renderer] object PanelSite:
     verticalOffsetRows: Double,
     metrics: CellMetrics,
     window: PixelRect,
-    content: Any
+    content: Any,
+    framePx: Option[PixelRect] = None
   ): PanelSite =
-    val left    = metrics.toPixelX(rect.x)
-    val top     = metrics.toPixelY(rect.y)
-    val width   = metrics.toPixelX(rect.right) - left
-    val height  = metrics.toPixelY(rect.bottom) - top
+    val cells = PixelRect(
+      metrics.toPixelX(rect.x),
+      metrics.toPixelY(rect.y),
+      rect.width * metrics.charWidth,
+      rect.height * metrics.lineHeight
+    )
     val shift   = math.ceil(math.abs(FloatingSurfaceGeometry.signedRowOffsetPixels(verticalOffsetRows, metrics))).toInt
-    val painted = PixelRect(left, top - shift, width, height + 2 * shift)
+    val frame   = framePx.getOrElse(cells)
+    val painted = frame.copy(yPx = frame.yPx - shift, heightPx = frame.heightPx + 2 * shift)
     val marginX = MarginCells * metrics.charWidth
     val marginY = MarginCells * metrics.lineHeight
     val inflated =
@@ -45,12 +49,13 @@ private[renderer] object PanelSite:
     PanelSite(id, rect, painted, inflated.intersection(window).getOrElse(window), content)
 
 /** What one frame knows about its panels, worked out once: the overlay view model every layer reads from, where each
-  * panel sits, and which panels the frame keeps from the pixels it started with instead of compositing them again.
+  * panel sits, and which panels, or which edges of one painted again, the frame keeps from the pixels it started with.
   */
 final private[renderer] case class FramePanels(
     overlays: OverlayViews,
     sites: Map[SurfaceId, PanelSite],
-    kept: Set[SurfaceId]
+    kept: Set[SurfaceId],
+    keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 ):
 
   /** Floating overlays in paint order. */
@@ -61,7 +66,8 @@ final private[renderer] case class FramePanels(
   def belowCursorOverlays: List[TextOverlayView] =
     if overlays.belowCursorStack.nonEmpty then overlays.belowCursorStack else overlays.belowCursor.toList
 
-  def keeping(panelIds: Set[SurfaceId]): FramePanels = copy(kept = panelIds)
+  def keeping(panelIds: Set[SurfaceId], edges: Map[SurfaceId, KeptEdges]): FramePanels =
+    copy(kept = panelIds, keptEdges = edges)
 
   /** Every panel on screen this frame, for dropping the records of those that have gone. */
   def activeIds(state: AppState): Set[SurfaceId] =
@@ -73,9 +79,11 @@ final private[renderer] case class FramePanels(
 private[renderer] object FramePanels:
 
   def of(state: AppState, context: RenderContext, scene: UiSceneSnapshot): FramePanels =
-    val overlays = OverlayViewModel.fromState(state, scene, context.caches.tabBarMeasures)
+    val shown = OverlayViewModel.fromState(state, scene, context.caches.tabBarMeasures)
     FrameCounting.overlayModelBuilt(context.caches.frameCounters)
-    context.caches.frameState.rememberFieldCaret(fieldCaretOf(state, context, overlays))
+    // Of every panel, lifted or not: typing still goes to the field of a panel that is moving.
+    context.caches.frameState.rememberFieldCaret(fieldCaretOf(state, context, shown))
+    val overlays = shown.without(context.lifted)
     val window = PixelRect(
       0,
       0,
@@ -91,7 +99,15 @@ private[renderer] object FramePanels:
     }
     val floating = panels.floating.flatMap { overlay =>
       overlay.surfaceId.map(
-        PanelSite(_, overlay.rect, overlay.verticalOffsetRows, context.cellMetrics, window, overlay)
+        PanelSite(
+          _,
+          overlay.rect,
+          overlay.verticalOffsetRows,
+          context.cellMetrics,
+          window,
+          overlay,
+          overlay.framePx(context.cellMetrics)
+        )
       )
     }
     panels.copy(sites = (pinned ++ floating).map(site => site.id -> site).toMap)

@@ -168,7 +168,7 @@ class SdlGlWindowSpec extends AnyFlatSpec with Matchers:
   }
 
   "An SDL GL window on a Wayland compositor" should "draw and swap on the compositor's surface" taggedAs SdlNativeTest in {
-    assume(sys.env.contains("WAYLAND_DISPLAY"), "no Wayland compositor to open a window on")
+    assume(sys.env.get("WAYLAND_DISPLAY").isDefined, "no Wayland compositor to open a window on")
     val (driver, pixel, swapped) = SdlGlWindow
       .open(sdl, settings("wayland"))
       .use {

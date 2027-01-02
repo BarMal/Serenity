@@ -1,11 +1,11 @@
 package com.serenity.input
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong, AtomicReference}
 
 import cats.FlatMap
 import cats.effect.{Ref, Sync}
 import cats.syntax.functor.*
-import com.serenity.config.SummonConfig
+import com.serenity.config.{InputConfig, SummonConfig}
 import com.serenity.keystroke.events.{ChromeSummonToggled, Event, InsertChar, UnhandledEvent}
 import com.serenity.keystroke.translators.Translator
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
@@ -33,6 +33,14 @@ trait InputRouter[F[_], E <: Event]:
   def summonConfig: SummonConfig = summonSettings.get()
 
   def setSummonConfig(config: SummonConfig)(using Sync[F]): F[Unit] = Sync[F].delay(summonSettings.set(config))
+
+  // Not a `Ref`: the window and terminal handlers turn a wheel notch into lines on their own threads.
+  private val wheelLines = new AtomicInteger(InputConfig().wheelScrollLines)
+
+  /** The lines one wheel notch scrolls, as the config in use sets them. */
+  def wheelScrollLines: Int = wheelLines.get()
+
+  def setWheelScrollLines(lines: Int)(using Sync[F]): F[Unit] = Sync[F].delay(wheelLines.set(lines))
 
 class InputRouterImpl[F[_] : FlatMap, E <: Event](
     activeTranslatorRef: Ref[F, Translator[E]]

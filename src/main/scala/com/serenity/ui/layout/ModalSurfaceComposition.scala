@@ -1,6 +1,6 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.{HotkeyTrigger, ListRowShape, ModalKeyAction}
+import com.serenity.config.{HotkeyTrigger, InterfaceDensity, ListRowShape, ModalKeyAction}
 import com.serenity.state.models.*
 
 /** Declarative composition plans for blocking workflow surfaces. Every [[ConfirmPrompt]] is composed in
@@ -35,27 +35,65 @@ object ModalSurfaceComposition:
         Some(PanelArrangementComposition.forArrangement(arrangement, frameRect, modalBindings, measure))
 
   /** [[forModal]] with the density, keymap and text measure the app's own state calls for -- how painting, hit-testing
-    * and accessibility all read a modal, so they agree on where its wrapped rows and choices are.
+    * and accessibility all read a modal, so they agree on where its wrapped rows and choices are. Its rows are as tall
+    * as the interface font and density make them where text is measured, and whole cells on a grid.
     */
   def forState(modal: Modal, frameRect: LayoutRect, state: AppState): Option[ResolvedSurfaceComposition] =
+    rowHeightFor(modal, state) match
+      case None => onGrid(modal, frameRect, SurfaceFrameLayout.minimumTargetRows(densityOf(state)), state)
+      case Some(row) =>
+        val rows = row.rowsIn(frameRect.height).min(rowsOf(modal, frameRect.width, state))
+        onGrid(modal, frameRect.copy(height = rows + FrameCells), targetRows = 1, state)
+          .map(row.placed(_, frameRect, rows))
+
+  /** None where a dialog's rows are cells: on a grid, and for a list picker, whose rows are of several heights. */
+  private def rowHeightFor(modal: Modal, state: AppState): Option[UiRowHeight] =
+    modal match
+      case Modal.ListPicker(_) => None
+      case _                   => UiRowHeight.of(state)
+
+  private val FrameCells: Int = 2 * SurfaceFrameLayout.DefaultBorderCells
+
+  /** The rows `modal` fills in a frame `width` cells wide. */
+  private def rowsOf(modal: Modal, width: Int, state: AppState): Int =
+    val frame = LayoutRect(0, 0, width, gridHeight(modal, width, targetRows = 1, state))
+    onGrid(modal, frame, targetRows = 1, state).toList
+      .flatMap(_.paintBoxes)
+      .map(_.rect.bottom)
+      .maxOption
+      .fold(1)(bottom => math.ceil(bottom).toInt - SurfaceFrameLayout.DefaultBorderCells)
+
+  private def densityOf(state: AppState): InterfaceDensity = state.persisted.config.interfaceDensity
+
+  private def onGrid(
+    modal: Modal,
+    frameRect: LayoutRect,
+    targetRows: Int,
+    state: AppState
+  ): Option[ResolvedSurfaceComposition] =
     forModal(
       modal,
       frameRect,
-      SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
+      targetRows,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells,
+      TextMeasure.of(state),
       listRowShapeIn(state),
       state.runtime.capabilities.isCellGrid
     )
 
   /** [[frameHeight]] for a frame `width` cells wide, as the app's own state sizes it. */
   def frameHeightFor(modal: Modal, width: Int, state: AppState): Int =
+    rowHeightFor(modal, state) match
+      case None      => gridHeight(modal, width, SurfaceFrameLayout.minimumTargetRows(densityOf(state)), state)
+      case Some(row) => row.cellsForRows(rowsOf(modal, width, state))
+
+  private def gridHeight(modal: Modal, width: Int, targetRows: Int, state: AppState): Int =
     frameHeight(
       modal,
-      SurfaceFrameLayout.minimumTargetRows(state.persisted.config.interfaceDensity),
+      targetRows,
       width,
       state.persisted.config.inputConfig.focusedKeymapConfig.modal.bindings,
-      TextMeasure.Cells,
+      TextMeasure.of(state),
       listRowShapeIn(state),
       state.runtime.capabilities.isCellGrid
     )
@@ -79,8 +117,9 @@ object ModalSurfaceComposition:
     val wrap       = ModalWrap.ofFrame(width, measure)
     modal match
       case Modal.TextPrompt(_) => 3
-      case find: Modal.Find =>
-        (if find.results.isEmpty then 5 else 6) + (findErrorLines(find, wrap).size - 1).max(0)
+      // No row is reserved for results: one visible row would only repeat the footer, and the panel would grow as the
+      // query settles.
+      case find: Modal.Find         => 5 + (findErrorLines(find, wrap).size - 1).max(0)
       case Modal.ListPicker(picker) => ListPickerComposition.frameHeight(picker, wrap, listRowShape, cellGrid)
       case Modal.PanelArrangement(arrangement) =>
         PanelArrangementComposition.frameHeight(arrangement, modalBindings, wrap)
@@ -135,7 +174,10 @@ object ModalSurfaceComposition:
     val resultSet  = FindResultSet.normalized(query.text, find.results, find.currentIndex, find.capped)
     val headerBox  = textBox(findHeader(find.options, modalBindings), rowRect(bounds, 0))
     val queryBox   = inputBox("Find", query.text, SurfaceFocusId("find"), rowRect(bounds, 1), caret = Some(query.caret))
-    val resultBoxes = resultSet.visibleResults(math.max(0, content.height - 2 - footerRows)).zipWithIndex.map {
+    // A list of one visible row would only repeat the footer.
+    val resultRows = math.max(0, content.height - 2 - footerRows)
+    val listed     = if math.min(resultRows, resultSet.results.size) > 1 then resultSet else FindResultSet.empty
+    val resultBoxes = listed.visibleResults(resultRows).zipWithIndex.map {
       case ((result, index), offset) =>
         textBox(
           s"${index + 1}. ${result.line + 1}:${result.column + 1}",
@@ -153,7 +195,8 @@ object ModalSurfaceComposition:
       else if resultSet.query.nonEmpty then
         List(
           textBox(
-            if resultSet.results.isEmpty then "0 matches" else resultSet.selectionSummary,
+            if resultSet.results.nonEmpty then resultSet.selectionSummary
+            else find.preview.fold("No matches")(shown => s"Counting… · ${shown.line + 1}:${shown.column + 1}"),
             rowRect(bounds, content.height - 1)
           )
         )
@@ -232,27 +275,26 @@ object ModalSurfaceComposition:
     * leading "..." segment instead. The segments nearest the file -- not an OS-specific temp-directory prefix, which
     * can run far longer on macOS (`/var/folders/.../T/`) than on Linux (`/tmp/`) -- are what tells a user where the
     * file actually lives, so dropping the tail (as plain left-to-right truncation does) hides exactly the part that
-    * matters. Width is measured the same way [[OverlaySegmentRowRenderer.renderInlineSegments]] spends it: on cells,
-    * each segment's text plus one gap cell after it (none after the last); in pixels, each segment's measured width
-    * plus one measured space. So this never overshoots what actually fits.
+    * matters. In pixels each segment is measured on its own, as it is drawn, and in bold while the field is in use.
     */
   private def visiblePathSegments(
     label: OverlaySegment,
     segments: List[OverlaySegment],
     maxWidth: Int,
+    inUse: Boolean,
     measure: TextMeasure
   ): List[OverlaySegment] =
     def fits(segs: List[OverlaySegment]): Boolean =
       measure match
-        case TextMeasure.Cells => segs.map(_.text.length).sum + math.max(0, segs.size - 1) <= maxWidth
+        case TextMeasure.Cells => OverlaySegment.spelled(segs).length <= maxWidth
         case TextMeasure.Pixels(font, cellPx, insetPx, advances) =>
-          val textPx = segs.map(segment => advances.advanceOf(segment.text, font).toDouble).sum
-          val gapsPx = math.max(0, segs.size - 1) * advances.advanceOf(" ", font).toDouble
-          textPx + gapsPx <= maxWidth * cellPx - 2 * insetPx
+          val drawnIn = if inUse then font.copy(bold = true) else font
+          segs.map(segment => advances.advanceOf(segment.text, drawnIn).toDouble).sum <=
+            maxWidth * cellPx - 2 * insetPx
 
     if fits(label :: segments) then label :: segments
     else
-      val ellipsis = OverlaySegment("...")
+      val ellipsis = OverlaySegment("...", joined = true)
       @annotation.tailrec
       def keepTailThatFits(remaining: List[OverlaySegment], kept: List[OverlaySegment]): List[OverlaySegment] =
         remaining match
@@ -286,18 +328,13 @@ object ModalSurfaceComposition:
         workflow.filename,
         SurfaceFocusId("filename"),
         rowRect(bounds, 1, rowHeight),
-        selected = workflow.activeField == FileWorkflowField.Filename,
-        cursorAtEnd = false,
-        segments = List(
-          OverlaySegment("Filename"),
-          OverlaySegment(workflow.filename, selected = workflow.activeField == FileWorkflowField.Filename)
-        ),
-        layout = SurfacePaintLayout.Split
+        selected = workflow.activeField == FileWorkflowField.Filename
       )
     )
+    val pathInUse        = workflow.activeField == FileWorkflowField.Path
     val pathLabelSegment = OverlaySegment("Path ")
     val pathSegments =
-      if workflow.path.isEmpty then List(OverlaySegment(""))
+      if workflow.path.isEmpty then List(OverlaySegment("", joined = true))
       else
         workflow.path
           .split("(?<=[/\\\\])", -1)
@@ -307,8 +344,9 @@ object ModalSurfaceComposition:
             val missing = workflow.missingPathSegments.exists(segment.contains)
             OverlaySegment(
               segment,
-              selected = workflow.activeField == FileWorkflowField.Path && !missing,
-              tone = if missing then OverlayTone.Error else OverlayTone.Normal
+              selected = pathInUse && !missing,
+              tone = if missing then OverlayTone.Error else OverlayTone.Normal,
+              joined = true
             )
           }
     val path = inputBox(
@@ -316,10 +354,8 @@ object ModalSurfaceComposition:
       workflow.path,
       SurfaceFocusId("path"),
       rowRect(bounds, pathRowIndex, rowHeight),
-      selected = workflow.activeField == FileWorkflowField.Path,
-      cursorAtEnd = false,
-      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt, measure),
-      layout = SurfacePaintLayout.Inline
+      selected = pathInUse,
+      segments = visiblePathSegments(pathLabelSegment, pathSegments, bounds.width.toInt, pathInUse, measure)
     )
     val formatLabel = workflow.detectedFileType.displayName
     val formatNotes =
@@ -338,9 +374,7 @@ object ModalSurfaceComposition:
             SurfaceFocusId("format"),
             rowRect(bounds, 3, rowHeight),
             selected = formatSelected,
-            cursorAtEnd = false,
-            segments = List(OverlaySegment("Format"), OverlaySegment(formatValue, selected = formatSelected)),
-            layout = SurfacePaintLayout.Split
+            typed = false
           )
         )
       case _: OpenFileWorkflowState | _: OpenFolderFileWorkflowState => Nil
@@ -467,9 +501,8 @@ object ModalSurfaceComposition:
     focusId: SurfaceFocusId,
     rect: LogicalPixelRect,
     selected: Boolean = true,
-    cursorAtEnd: Boolean = true,
+    typed: Boolean = true,
     segments: List[OverlaySegment] = Nil,
-    layout: SurfacePaintLayout = SurfacePaintLayout.Plain,
     caret: Option[Int] = None
   ): SurfacePaintBox =
     SurfacePaintBox(
@@ -479,9 +512,9 @@ object ModalSurfaceComposition:
       focusId = Some(focusId),
       semanticLabel = Some(label),
       selected = selected,
-      cursorOffset = Option.when(selected && cursorAtEnd)(label.length + 1 + caret.getOrElse(value.length)),
+      cursorOffset = Option.when(selected && typed)(label.length + 1 + caret.getOrElse(value.length)),
       segments = if segments.nonEmpty then segments else List(OverlaySegment(label), OverlaySegment(value)),
-      layout = if segments.nonEmpty then layout else SurfacePaintLayout.Split
+      layout = SurfacePaintLayout.Inline
     )
 
   private[layout] def actionBox(

@@ -74,7 +74,7 @@ object PerformanceBenchmarks:
       IndexWalkBenchmarks.benchmarks() ++ SkiaFrameBenchmarks.benchmarks ++ LayoutSnapshotBenchmarks.warmSnapshots() ++
       TuiFrameBenchmarks.benchmarks ++ VisibleAnnotationsBenchmarks.benchmarks() ++ WiredTypingBenchmarks.benchmarks ++
       NovelBenchmarks.benchmarks ++ NovelOpenFromDiskBenchmarks.benchmarks ++ RevisionHistoryBenchmarks.benchmarks() ++
-      ReadoutFrames.benchmarks
+      ReadoutFrames.benchmarks ++ EditorMenuBenchmarks.benchmarks ++ FindFrameBenchmarks.benchmarks
     val unknown = BenchmarkIterationCounts.JitSettled -- all.map(_.name)
     require(unknown.isEmpty, s"JitSettled names no benchmark: ${unknown.mkString(", ")}")
     val unlisted = AllThreadsRows.unknownIn(all.map(_.name))
@@ -94,6 +94,7 @@ object PerformanceBenchmarks:
       TuiBenchmarks.benchmarks() ++
       CommandRunnerBenchmarks.benchmarks() ++
       CommandPaletteRenderBenchmarks.benchmarks() ++
+      SettingsTreeBenchmarks.benchmarks() ++
       ModalWrapBenchmarks.benchmarks() ++
       EditorConfigBenchmarks.benchmarks() ++
       EqualsBenchmarks.benchmarks() ++
@@ -105,6 +106,9 @@ object PerformanceBenchmarks:
       MenuBarBenchmarks.benchmarks() ++
       CellGridBenchmarks.floatingChromeBenchmarks() ++
       LaptopFrameBenchmarks.floatingTypingBenchmarks() ++
+      List(CompletionUpdateFrames.benchmark(com.serenity.SkiaFrames)) ++
+      TypographicRowBenchmarks.benchmarks ++
+      FirstCheckTypingBenchmarks.benchmarks ++
       lspAndProjectBenchmarks(projectRoot) ++
       RenderBenchmarks.markdownBenchmarks() ++
       MeasuredRowCountBenchmarks.benchmarks() ++

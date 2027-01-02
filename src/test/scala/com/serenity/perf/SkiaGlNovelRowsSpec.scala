@@ -53,12 +53,15 @@ class SkiaGlNovelRowsSpec extends AnyFlatSpec with Matchers with ReleasesStateMa
       .map(_.name) shouldBe List(
       "skia_gl.novel.cpu_raster.typing_frame_2x",
       "skia_gl.novel.cpu_raster.page_down_frame_2x",
+      "skia_gl.novel.cpu_raster.palette_key_2x",
       "skia_gl.novel.gl.typing_frame_2x",
       "skia_gl.novel.gl.typing_frame_2x.gpu_finished",
       "skia_gl.novel.gl.scroll_frame_2x",
       "skia_gl.novel.gl.scroll_frame_2x.gpu_finished",
       "skia_gl.novel.gl.page_down_frame_2x",
-      "skia_gl.novel.gl.page_down_frame_2x.gpu_finished"
+      "skia_gl.novel.gl.page_down_frame_2x.gpu_finished",
+      "skia_gl.novel.gl.palette_key_2x",
+      "skia_gl.novel.gl.palette_key_2x.gpu_finished"
     )
   }
 

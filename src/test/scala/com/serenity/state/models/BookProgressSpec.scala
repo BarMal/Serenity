@@ -3,6 +3,7 @@ package com.serenity.state.models
 import java.nio.file.Path
 
 import com.serenity.rope.Balance
+import com.serenity.testkit.TestPaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -13,7 +14,7 @@ class BookProgressSpec extends AnyFlatSpec with Matchers:
 
   given Balance = Balance.default
 
-  private val folder = Path.of("/books/night")
+  private val folder = TestPaths.absolute("books/night")
   private val first  = folder.resolve("01.md")
   private val second = folder.resolve("02.md")
   private val third  = folder.resolve("03.md")

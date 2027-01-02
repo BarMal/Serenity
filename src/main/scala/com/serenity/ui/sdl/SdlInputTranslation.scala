@@ -24,7 +24,7 @@ import com.serenity.ui.layout.CellMetrics
 object SdlInputTranslation:
 
   /** What the translation reads of the window as it goes: the current metrics, not those of when it was built. */
-  final case class Settings(metrics: () => CellMetrics, uiMetrics: () => CellMetrics, wheelScrollLines: Int)
+  final case class Settings(metrics: () => CellMetrics, uiMetrics: () => CellMetrics, wheelScrollLines: () => Int)
 
   /** What has to carry from one event to the next: the held button, whether it has dragged, whether Shift is held
     * (SDL's pointer events do not say), and the wheel rotation not yet worth a notch.
@@ -136,7 +136,7 @@ object SdlInputTranslation:
     val (afterVertical, vertical) = notches(state.wheel, WheelAxis.Vertical, upright)
     val (afterBoth, horizontal)   = notches(afterVertical, WheelAxis.Horizontal, sideways)
     val metrics                   = settings.metrics()
-    val lines                     = settings.wheelScrollLines
+    val lines                     = settings.wheelScrollLines()
 
     val verticalEvents = vertical.toList.map { count =>
       PendingInput.Ready(

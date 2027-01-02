@@ -17,7 +17,7 @@ import com.serenity.ui.renderer.{RenderTarget, SurfaceView}
 final case class InputSettings(
     metrics: () => CellMetrics,
     uiMetrics: () => CellMetrics,
-    wheelScrollLines: Int,
+    wheelScrollLines: () => Int,
     frameTimings: FrameTimings,
     imeDiagnostics: Option[ImeDiagnostics.Sink]
 )

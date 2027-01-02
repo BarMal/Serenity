@@ -5,6 +5,7 @@ import java.nio.file.Files
 import cats.effect.unsafe.implicits.global
 import com.serenity.app.AppStartup
 import com.serenity.command.{Command, CommandCategory, CommandIntent, GeneralSettingsIntent, SettingsIntent}
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.MarkdownViewMode
 import com.serenity.keystroke.events.ToggleCommandRunner
 import com.serenity.lsp.config.LanguageId
@@ -93,7 +94,11 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
 
       val runnerDriver = acquire(
         UiScenarioDriver
-          .create(s"semantic-$themeName-runner", environment)
+          .create(
+            s"semantic-$themeName-runner",
+            environment,
+            initialConfig = com.serenity.config.AppConfig.default.withPaletteSectionHeadings(false)
+          )
       )
         .unsafeRunSync()
       runnerDriver.dispatch(ToggleCommandRunner).unsafeRunSync()
@@ -109,7 +114,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         expectedBackgrounds = Set(theme.panel.background, theme.selection.background),
         expectedFocusStyle = true,
         expectedSurfaceCount = 1,
-        expectedBorderColor = Some(theme.focus)
+        expectedBorderColor = Some(theme.border)
       )
 
       val settingsDriver =
@@ -134,7 +139,7 @@ class UiScenarioDriverSpec extends AnyFlatSpec with Matchers with ReleasesStateM
         expectedForegrounds = Set(theme.panel.foreground),
         expectedBackgrounds = Set(theme.panel.background),
         expectedSurfaceCount = 1,
-        expectedBorderColor = Some(theme.focus)
+        expectedBorderColor = Some(theme.border)
       )
 
       val proseDriver = acquire(UiScenarioDriver.create(s"semantic-$themeName-prose", environment)).unsafeRunSync()

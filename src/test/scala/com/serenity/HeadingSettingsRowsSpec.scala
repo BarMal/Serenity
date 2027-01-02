@@ -59,6 +59,10 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
 
   private val allLevels = (1 to 6).toList
 
+  /** The rows made from the config registry, after the level's own. */
+  private def generatedRows(level: Int): List[String] =
+    List("colour", "underline", "rule").map(attribute => s"setting-headings.h$level.$attribute")
+
   "The Headings group" should "sit beside Typography, with the damping rows and one sub-group per level" in {
     val tree = treeOf(AppConfig.default)
     val ids  = tree.map(_.id)
@@ -67,7 +71,8 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
     node.label shouldBe "Headings"
     ids.indexOf("settings-headings") shouldBe ids.indexOf("settings-typography") + 1
     node.children.map(_.id) shouldBe
-      List("headings-damping", "headings-damping-threshold") ++ allLevels.map(n => s"settings-heading-h$n")
+      List("headings-damping", "headings-damping-threshold") ++ allLevels.map(n => s"settings-heading-h$n") :+
+      "setting-headings.colour"
     allLevels.foreach(n => group(tree, s"settings-heading-h$n").label shouldBe s"H$n")
   }
 
@@ -87,7 +92,7 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
           "space-before-custom",
           "space-after",
           "space-after-custom"
-        ).map(row => s"heading-h$n-$row")
+        ).map(row => s"heading-h$n-$row") ++ generatedRows(n)
     }
   }
 
@@ -305,7 +310,7 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
     allLevels.foreach { n =>
       group(tree, s"settings-heading-h$n").children.map(_.id) shouldBe
         List("bold", "italic", "align", "space-before", "space-before-custom", "space-after", "space-after-custom")
-          .map(row => s"heading-h$n-$row")
+          .map(row => s"heading-h$n-$row") ++ generatedRows(n)
     }
     group(tree, "settings-headings").children.map(_.id).take(2) shouldBe
       List("settings-heading-h1", "settings-heading-h2")
@@ -329,7 +334,7 @@ class HeadingSettingsRowsSpec extends AnyFlatSpec with Matchers:
         "space-before-custom",
         "space-after",
         "space-after-custom"
-      ).map(row => s"heading-h1-$row")
+      ).map(row => s"heading-h1-$row") ++ generatedRows(1)
     option(tree, "heading-h1-size").hint.getOrElse("") should startWith("Inert in TUI mode -- ")
     input(tree, "heading-h1-size-custom").hint should startWith("Inert in TUI mode -- ")
     group(tree, "heading-h1-font").hint.getOrElse("") should startWith("Inert in TUI mode -- ")

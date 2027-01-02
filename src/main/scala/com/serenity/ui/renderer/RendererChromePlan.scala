@@ -13,6 +13,10 @@ object Repaint:
   def all[A]: Repaint[A]                 = Repaint(everything = true, Set.empty[A])
   def only[A](parts: Set[A]): Repaint[A] = Repaint(everything = false, parts)
 
+/** Where a frame's chrome is: what has something painted in it, and the room below each pane's rows, only cleared. */
+final private[renderer] case class ChromeRegions(painted: List[PixelRect], roomsBelowRows: List[PixelRect]):
+  lazy val all: List[PixelRect] = painted ++ roomsBelowRows
+
 /** The chrome a frame paints -- spacers, pane headers, line numbers and the pinned status row -- as opposed to the
   * document rows. A persisting surface still holds what the chrome it does not repaint looked like.
   *
@@ -107,7 +111,8 @@ private[renderer] object RendererChromePlan:
     dirtyRowsByPane: Map[PaneId, Set[Int]],
     geometryChanged: Boolean,
     movedPanes: Set[PaneId],
-    counters: FrameCounterBands
+    counters: FrameCounterBands,
+    regions: ChromeRegions
   ): ChromeRepaint =
     val looks  = LineNumberLooks.of(state, context, renderPlan, dirtyRowsByPane, counters)
     val before = context.caches.frameState.lineNumberLooksFor(persistenceKey)
@@ -119,9 +124,9 @@ private[renderer] object RendererChromePlan:
       Signals(
         geometryChanged || !context.surface.addressesPixels,
         rowsOverflow(context, renderPlan, panes, persistenceKey),
-        surfacesMayTouch(context, renderPlan, persistenceKey, damage, chromeRegions(context, renderPlan, panes)),
+        surfacesMayTouch(context, renderPlan, persistenceKey, damage, spoiltTogether(context, regions)),
         lastRowsIfRowCountChanged(context, panes, persistenceKey),
-        staleRoomBelowRows(context, renderPlan, panes, persistenceKey),
+        staleRoomBelowRows(context, renderPlan, panes, persistenceKey, damage),
         Some(paneId => looks.changedRows(before, paneId)),
         RendererGutter.paintsColumnRails(state)
       )
@@ -228,14 +233,21 @@ private[renderer] object RendererChromePlan:
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord]
-  ): List[PixelRect] =
-    chromeRegions(context, renderPlan, panes)
+  ): ChromeRegions =
+    ChromeRegions(
+      paintedRegions(context, renderPlan),
+      roomsBelowRows(context, renderPlan, panes, renderPlan.paneLayouts.keySet)
+    )
 
-  private def chromeRegions(
-    context: RenderContext,
-    renderPlan: EditorPaneRenderPlan,
-    records: Map[PaneId, PaneFrameRecord]
-  ): List[PixelRect] =
+  /** The chrome that is painted whole when a surface has been over any of it. The room below the rows is cleared alone,
+    * but at a fractional scale, where its edge and the status row's can share a device pixel.
+    */
+  private def spoiltTogether(context: RenderContext, regions: ChromeRegions): List[PixelRect] =
+    if context.surface.devicePixelScaleX.isWhole && context.surface.devicePixelScaleY.isWhole then regions.painted
+    else regions.all
+
+  /** The chrome that has something painted in it, which the room below a pane's rows has not. */
+  private def paintedRegions(context: RenderContext, renderPlan: EditorPaneRenderPlan): List[PixelRect] =
     val contract = renderPlan.layoutContract
     val panes = renderPlan.paneLayouts.values.toList.flatMap(layout =>
       List(layout.headerRect, layout.topSpacerRect, layout.bottomSpacerRect)
@@ -248,8 +260,7 @@ private[renderer] object RendererChromePlan:
     }
     val toPixels = pixelRectOf(context.cellMetrics)
     (contract.sideSpacerRects ++ contract.lineNumberRects ++ columnRails ++ panes)
-      .map(toPixels) ++ contract.gutterRect.map(toPixels).map(withDescenderBleed(context)) ++
-      roomsBelowRows(context, renderPlan, records, renderPlan.paneLayouts.keySet)
+      .map(toPixels) ++ contract.gutterRect.map(toPixels).map(withDescenderBleed(context))
 
   /** The room below a pane's last row, when it is less than a row: the rows are tiled from the top of the content, so
     * what is left of the content rect under the last one is too short for another. Row ink is clipped to the rows
@@ -302,19 +313,23 @@ private[renderer] object RendererChromePlan:
   ): List[PixelRect] =
     paneIds.toList.flatMap(paneId => currentRoomBelowRows(context, renderPlan, panes, paneId))
 
-  /** The panes whose room below the last row is not the one this surface last drew: a different place, or none known.
-    * Only a room kept in the same place holds what is there now.
+  /** The panes whose room below the last row is not the one this surface last drew: a different place, or none known,
+    * or one a surface `damage` names is or was over. Only a room kept in the same place holds what is there now.
     */
   private def staleRoomBelowRows(
     context: RenderContext,
     renderPlan: EditorPaneRenderPlan,
     panes: Map[PaneId, PaneFrameRecord],
-    persistenceKey: SurfaceContentIdentity
+    persistenceKey: SurfaceContentIdentity,
+    damage: Damage
   ): Set[PaneId] =
     val previous = context.caches.frameState.previousSnapshotsFor(persistenceKey)
     panes.keySet.filter { paneId =>
       val now = currentRoomBelowRows(context, renderPlan, panes, paneId)
-      now.exists(room => !previous.get(paneId).flatMap(roomBelowRows(context, renderPlan, paneId, _)).contains(room))
+      now.exists(room =>
+        !previous.get(paneId).flatMap(roomBelowRows(context, renderPlan, paneId, _)).contains(room) ||
+          surfacesMayTouch(context, renderPlan, persistenceKey, damage, List(room))
+      )
     }
 
   /** Each pane's last row when it showed another number of rows in the frame this surface last drew: the counter below
@@ -440,7 +455,7 @@ private[renderer] object RendererChromePlan:
   /** The room below a pane's last row without the pixels it may share with that row at a scale that is not whole: the
     * row owns them, and the room is background that a clear gives back.
     */
-  private def clearOfRowsAbove(context: RenderContext)(room: PixelRect): PixelRect =
+  private[renderer] def clearOfRowsAbove(context: RenderContext)(room: PixelRect): PixelRect =
     if context.surface.devicePixelScaleY.isWhole then room
     else room.copy(yPx = room.yPx + 1, heightPx = room.heightPx - 1)
 

@@ -98,7 +98,8 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
     withHost { host =>
       val router  = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
       val metrics = () => CellMetrics(8, 16, 13)
-      val handler = host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None)).unsafeRunSync()
+      val handler =
+        host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None)).unsafeRunSync()
       val canvas = host.control match
         case window: SwingWindow => window.canvas
         case other               => fail(s"expected a SwingWindow, got $other")
@@ -115,7 +116,8 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
     withHost { host =>
       val router  = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
       val metrics = () => CellMetrics(8, 16, 13)
-      val handler = host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None)).unsafeRunSync()
+      val handler =
+        host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None)).unsafeRunSync()
 
       host.typeCharacter('a').unsafeRunSync()
 
@@ -125,7 +127,7 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
   private def handlerOf(host: WindowHost): InputHandler[IO] =
     val router  = InputRouter.create[IO, Event](new TextEntryTranslator).unsafeRunSync()
     val metrics = () => CellMetrics(8, 16, 13)
-    host.inputHandler(router, InputSettings(metrics, metrics, 3, FrameTimings(), None)).unsafeRunSync()
+    host.inputHandler(router, InputSettings(metrics, metrics, () => 3, FrameTimings(), None)).unsafeRunSync()
 
   private def firstEvent(handler: InputHandler[IO], wanted: Event): Option[List[Event]] =
     handler.eventStream.filter(_ == wanted).take(1L).compile.toList.unsafeRunTimed(10.seconds)

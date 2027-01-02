@@ -23,6 +23,14 @@ private[manager] object MouseHitTestGeometry:
   def sceneCellMetrics(state: AppState): CellMetrics =
     if state.runtime.capabilities.isCellGrid then CellMetrics.cellUnit else floatingCellMetrics(state)
 
+  /** Where `event` is on that grid, the middle of its pixel where the window says which, else of its cell. */
+  def sceneCell(event: MouseInputEvent, state: AppState): (Double, Double) =
+    val metrics = sceneCellMetrics(state)
+    (
+      event.pixelX.fold(event.col + 0.5)(px => (px + 0.5) / metrics.charWidth),
+      event.pixelY.fold(event.row + 0.5)(px => (px + 0.5) / metrics.lineHeight)
+    )
+
   /** `visibleFloatingSurfaces`, not `floatingSurfaces`: the cursor info bar is derived per frame rather than stored,
     * and it floats over the document right where the caret is -- so reading the stored list alone let every click on
     * the bar fall through to the hidden text it was covering (#1292).

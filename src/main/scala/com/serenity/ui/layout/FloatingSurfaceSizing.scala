@@ -1,6 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.config.AppConfigOps.*
 import com.serenity.config.InterfaceDensityMetrics
 import com.serenity.state.models.*
 
@@ -63,7 +62,7 @@ private[layout] object FloatingSurfaceSizing:
     val commandMaxHeight = FloatingSurfaceLayout.commandSurfaceMaxHeight(state, maxHeight, roomOnPreferredSide)
     val preferredHeight = content match
       case SurfaceContent.StartPage(_)            => maxHeight
-      case SurfaceContent.QuickInfo(text)         => math.max(3, text.linesIterator.size + 2)
+      case info: SurfaceContent.QuickInfo         => QuickInfoComposition.frameHeightFor(info, state)
       case SurfaceContent.FilePreview(_, content) => math.max(4, math.min(6, content.linesIterator.take(4).size + 2))
       case SurfaceContent.SymbolDefinition(_, _)  => 4
       case SurfaceContent.StatusLine(_)           => 1
@@ -96,11 +95,7 @@ private[layout] object FloatingSurfaceSizing:
           itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
         )
       case SurfaceContent.ContextMenu(menu) =>
-        ContextMenuSurfaceComposition.frameHeight(
-          menu,
-          itemGapRows = state.persisted.config.effectiveCommandRunnerItemGapRows,
-          itemTargetRows = SurfaceFrameLayout.itemTargetRowsFor(content, state)
-        )
+        ContextMenuSurfaceComposition.frameHeightFor(menu, state)
       case SurfaceContent.CommentLens(lens) =>
         CommentLensSurfaceComposition.frameHeight(lens)
       case SurfaceContent.ModalWorkflow(modal) =>

@@ -37,13 +37,14 @@ class EditorPaneComponent(
         ComponentResult.noChange
 
   private def processEventForPane(
-    event: TextEntryEvent,
+    keyed: TextEntryEvent,
     currentState: AppState
   ): ComponentResult =
+    val event = pagedAsShown(keyed, currentState)
     event match
-      case ScrollDown(lines) if ScrollBoundary.scrollsByRows(currentState) =>
+      case ScrollDown(lines) if ScrollBoundary.scrollsByRows(currentState, paneId) =>
         rowScrolled(currentState, lines)
-      case ScrollUp(lines) if ScrollBoundary.scrollsByRows(currentState) =>
+      case ScrollUp(lines) if ScrollBoundary.scrollsByRows(currentState, paneId) =>
         rowScrolled(currentState, -lines)
       case _: ScrollDown => pageTurned(currentState, direction = 1)
       case _: ScrollUp   => pageTurned(currentState, direction = -1)
@@ -55,6 +56,15 @@ class EditorPaneComponent(
         val keyedIn      = currentState.persisted.layout.editorPanes.get(paneId).flatMap(_.bufferId)
         val visibleState = CursorViewport.ensureVisibleCursors(currentState, reduced.state, wrapCache, keyedIn)
         ComponentResult.reducerResult(ReducerResult(visibleState, reduced.effects))
+
+  /** The keymap knows column mode but not the document: where that is code, a key it made a column step is a page step
+    * again.
+    */
+  private def pagedAsShown(event: TextEntryEvent, state: AppState): TextEntryEvent =
+    event match
+      case ColumnLeft if !ColumnMode.showsIn(state, paneId)  => PageUp
+      case ColumnRight if !ColumnMode.showsIn(state, paneId) => PageDown
+      case other                                             => other
 
   /** A wheel step counts on-screen rows (#2479): the reducer's step of whole lines cannot move through a document of
     * one long wrapped line.

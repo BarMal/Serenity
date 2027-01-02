@@ -40,6 +40,9 @@ private[manager] object DebouncedEffects:
   val DocumentAnalysis: DebouncedEffect = documentAnalysis(150.millis)
   val FindSearch: DebouncedEffect       = DebouncedEffect(switchLatest(LaneKey.Search), 50.millis)
 
+  /** Every match of a find query, once typing has paused `delay`; a key sooner starts the wait again. */
+  def findSettle(delay: FiniteDuration): DebouncedEffect = DebouncedEffect(switchLatest(LaneKey.SearchSettled), delay)
+
   def editIdleSessionSave(idle: FiniteDuration, maxWait: Option[FiniteDuration]): DebouncedEffect =
     DebouncedEffect(switchLatest(LaneKey.EditIdleSessionSave), idle, maxWait)
 

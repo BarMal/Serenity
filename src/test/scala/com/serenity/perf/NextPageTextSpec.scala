@@ -15,14 +15,15 @@ import com.serenity.perf.LaptopFrameBenchmarks.{LogicalHeightPx, LogicalWidthPx,
 import com.serenity.rope.Balance
 import com.serenity.state.manager.StateManagerTestFacade.updateState
 import com.serenity.state.manager.{DamageProducer, RenderCaches, SceneAhead}
-import com.serenity.state.models.{AppState, BufferId, Damage}
-import com.serenity.state.reducers.SystemEventReducer
+import com.serenity.state.models.{AppState, BufferId, Damage, Modal}
+import com.serenity.state.reducers.{ModalStateReducer, SystemEventReducer}
 import com.serenity.testkit.{ReleasesStateManagers, TestMeasure}
 import com.serenity.ui.fonts.FontLoader
 import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.skia.SkiaTextCaches
 import com.serenity.ui.theme.{SyntaxElement, TextStyle, ThemeColor}
+import com.serenity.ui.widget.TextField
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -151,6 +152,21 @@ class NextPageTextSpec extends AnyFlatSpec with Matchers with ReleasesStateManag
 
       LaptopFrameBenchmarks.differingPixels(warmed.draw(), fromScratch(warmed.after)) shouldBe empty
     }
+  }
+
+  "The page behind an open find box" should "have its text shaped too" in {
+    val alone = Paging(prose)
+    val from  = alone.shapings
+    alone.warm()
+    val everything = alone.shapings - from
+
+    val searching = Paging(prose)
+    val before    = searching.shapings
+    val found     = ModalStateReducer.show(Modal.Find(TextField.of("office"), Vector.empty, 0), searching.after).state
+    NextPageText.warmer(searching.caches)(searching.ahead(found), () => true)
+
+    everything should be > 0L
+    searching.shapings - before shouldBe everything
   }
 
   "Shaping ahead" should "stop once a newer state has been committed" in {

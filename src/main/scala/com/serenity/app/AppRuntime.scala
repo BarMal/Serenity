@@ -221,8 +221,7 @@ object AppRuntime:
         inputRouter    <- InputRouter.create[IO, Event](new TextEntryTranslator(appConfig))
         inputHandler   <- runtime.inputHandler(inputRouter)
         _              <- inputRouter.setActiveTranslator(FocusedInputTranslator.forState(initialState))
-        _              <- inputRouter.setCursorPeekEnabled(surfaceConfig.commandRunnerCursorPeekEnabled)
-        _              <- inputRouter.setSummonConfig(initialState.persisted.config.summon)
+        _              <- InputRouterSettings(inputRouter, initialState.persisted.config)
         fastModeSignal <- SignallingRef.of[IO, Boolean](false)
         pendingDamage  <- Ref.of[IO, Damage](Damage.Nothing)
         // Separate from pendingDamage: that ref answers "did more damage arrive while the fast phase ran" (see
@@ -241,7 +240,8 @@ object AppRuntime:
         watchInputs         <- SignallingRef.of[IO, Long](0L)
         wakeOnCommit = wakeRenderLoopOnCommit(emitDamage)
         observeTransition = (before: AppState, after: AppState) =>
-          typingQuietTimer.onCommit(before, after) >> followFrameTimingSetting(frameTimingEnabled)(before, after) >>
+          typingQuietTimer.onCommit(before, after) >> InputRouterSettings.follow(inputRouter)(before, after) >>
+            followFrameTimingSetting(frameTimingEnabled)(before, after) >>
             followLatencyTraceSetting(latencyTraceEnabled)(before, after) >>
             IO.whenA(watchInputsChanged(before, after))(watchInputs.update(_ + 1)) >>
             IO.whenA(PointerShape.shown(before) != PointerShape.shown(after))(

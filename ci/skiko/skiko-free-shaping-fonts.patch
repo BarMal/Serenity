@@ -1,0 +1,45 @@
+diff --git a/skiko/src/jvmMain/cpp/common/shaper/Shaper.cc b/skiko/src/jvmMain/cpp/common/shaper/Shaper.cc
+index 966835d..32dc83e 100644
+--- a/skiko/src/jvmMain/cpp/common/shaper/Shaper.cc
++++ b/skiko/src/jvmMain/cpp/common/shaper/Shaper.cc
+@@ -288,7 +288,7 @@ public:
+         skija::AutoLocal<jobject> runInfoObj(fEnv, skija::shaper::RunInfo::toJava(fEnv, info, fIndicesConverter));
+         fEnv->CallVoidMethod(fRunHandler, skija::shaper::RunHandler::runInfo, runInfoObj.get());
+         java::lang::Throwable::exceptionThrown(fEnv);
+-        fEnv->SetLongField(runInfoObj.get(), skija::shaper::RunInfo::_fontPtr, 0);
++        freeFontCopy(runInfoObj.get());
+     }
+ 
+     void commitRunInfo() {
+@@ -304,7 +304,7 @@ public:
+         skija::AutoLocal<jobject> runInfoObj(fEnv, skija::shaper::RunInfo::toJava(fEnv, info, fIndicesConverter));
+         skija::AutoLocal<jobject> point(fEnv, fEnv->CallObjectMethod(fRunHandler, skija::shaper::RunHandler::runOffset, runInfoObj.get()));
+         java::lang::Throwable::exceptionThrown(fEnv);
+-        fEnv->SetLongField(runInfoObj.get(), skija::shaper::RunInfo::_fontPtr, 0);
++        freeFontCopy(runInfoObj.get());
+ 
+         jfloat x = fEnv->GetFloatField(point.get(), skija::Point::x);
+         jfloat y = fEnv->GetFloatField(point.get(), skija::Point::y);
+@@ -328,7 +328,7 @@ public:
+         skija::AutoLocal<jobjectArray> positions(fEnv, skija::Point::fromSkPoints(fEnv, fPositions));
+         fEnv->CallVoidMethod(fRunHandler, skija::shaper::RunHandler::commitRun, runInfoObj.get(), glyphs.get(), positions.get(), clusters.get());
+         java::lang::Throwable::exceptionThrown(fEnv);
+-        fEnv->SetLongField(runInfoObj.get(), skija::shaper::RunInfo::_fontPtr, 0);
++        freeFontCopy(runInfoObj.get());
+     }
+ 
+     void commitLine() {
+@@ -337,6 +337,13 @@ public:
+     }
+ 
+ private:
++    // Serenity: RunInfo::toJava copies the run's font for each callback, and nothing else frees the copy.
++    void freeFontCopy(jobject runInfo) {
++        jlong copy = fEnv->GetLongField(runInfo, skija::shaper::RunInfo::_fontPtr);
++        fEnv->SetLongField(runInfo, skija::shaper::RunInfo::_fontPtr, 0);
++        delete reinterpret_cast<SkFont*>(static_cast<uintptr_t>(copy));
++    }
++
+     JNIEnv* fEnv;
+     jobject fRunHandler;
+     skija::UtfIndicesConverter fIndicesConverter;

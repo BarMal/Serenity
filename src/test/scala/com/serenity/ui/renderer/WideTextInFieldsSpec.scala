@@ -76,7 +76,7 @@ class WideTextInFieldsSpec extends AnyFlatSpec with Matchers:
         metrics.lineHeight,
         advances.advanceOf(typed, font),
         metrics.lineHeight,
-        metrics.ascent,
+        advances.rows.baselinePx(font, metrics.lineHeight, metrics.ascent),
         typed
       )
     }

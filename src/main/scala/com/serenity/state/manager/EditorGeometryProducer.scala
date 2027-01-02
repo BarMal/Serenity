@@ -92,8 +92,7 @@ object EditorGeometryProducer:
     rowsAbove: Int,
     wrapCache: WrappedLineCache
   ): EditorGeometry =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then columnGeometry(state, buffer, wrapCache)
+    if ColumnMode.shows(state, buffer) then columnGeometry(state, buffer, wrapCache)
     else rowWindowGeometry(state, buffer, rowsAbove, wrapCache)
 
   /** In column mode a move by column needs to know where columns break, which depends on how tall each row is. The
@@ -285,9 +284,9 @@ object EditorGeometryProducer:
     * laid-out window), this is exactly the full editor-panel width used before.
     */
   private def effectivePanelWidth(state: AppState, buffer: Buffer): Int =
-    val surfaceConfig    = state.persisted.config.surfaceConfig
-    val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
-    columnWidthForBuffer(state, buffer).filter(_ => columnModeActive).getOrElse(fullPanelWidth(state, buffer))
+    columnWidthForBuffer(state, buffer)
+      .filter(_ => ColumnMode.shows(state, buffer))
+      .getOrElse(fullPanelWidth(state, buffer))
 
   /** The text width of the pane showing `buffer` -- the active pane when none does -- which is the whole text area
     * while one pane fills the workspace.

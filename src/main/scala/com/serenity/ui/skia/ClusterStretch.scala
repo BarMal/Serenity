@@ -44,14 +44,23 @@ private object ClusterStretch:
 
   /** `None` when a font does not say how high it reaches. */
   def of(text: String, glyphs: ShapedGlyphs, runs: GraphemeRuns): Option[ClusterStretch] =
-    runs.fonts.map(_._2).distinct.traverse(RunsStretch.ascentOf).map { ascents =>
+    of(text, glyphs, runs.fonts, runs.boundaries)
+
+  /** As above, from the end of each font run and where each grapheme starts and the text ends. */
+  def of(
+    text: String,
+    glyphs: ShapedGlyphs,
+    fonts: Vector[(Int, Font)],
+    boundaries: Array[Int]
+  ): Option[ClusterStretch] =
+    fonts.map(_._2).distinct.traverse(RunsStretch.ascentOf).map { ascents =>
       val drawn = withoutTabs(text, glyphs)
       new ClusterStretch(
-        blobOf(drawn, runs.fonts),
+        blobOf(drawn, fonts),
         drawn,
-        edgesOf(glyphs, runs.boundaries),
+        edgesOf(glyphs, boundaries),
         ascents.minOption.getOrElse(0f),
-        runs.fonts
+        fonts
       )
     }
 

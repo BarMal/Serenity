@@ -1,6 +1,6 @@
 package com.serenity.config
 
-/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll and writing-day operations on
+/** Command-runner spacing, unhighlighted code, render cadence, wheel-scroll, writing-day and find operations on
   * [[AppConfig]].
   *
   * These are extension methods in their own object rather than members of [[AppConfig]], so a call site reaches them by
@@ -22,6 +22,16 @@ object AppConfigOps:
     def withDayStartIdleHours(hours: Int): AppConfig =
       appConfig.withDocumentConfig(appConfig.documentConfig.copy(dayStartIdleHours = hours))
 
+    def withFindLiveSearch(enabled: Boolean): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(liveSearch = enabled))
+      )
+
+    def withFindSettleDelayMillis(millis: Long): AppConfig =
+      appConfig.withEditorConfig(
+        appConfig.editorConfig.copy(find = appConfig.editorConfig.find.copy(settleDelayMillis = millis.max(0L)))
+      )
+
     def withUnhighlightedCode(style: UnhighlightedCode): AppConfig =
       appConfig.withLanguageToolsConfig(appConfig.languageToolsConfig.copy(unhighlightedCode = style))
 
@@ -30,6 +40,15 @@ object AppConfigOps:
 
     def withPaletteUnderlineMatches(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteUnderlineMatches = enabled))
+
+    def withPaletteSectionHeadings(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteSectionHeadings = enabled))
+
+    def withPaletteRecentCount(count: Int): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteRecentCount = count))
+
+    def withPaletteInlineCompletion(enabled: Boolean): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteInlineCompletion = enabled))
 
     def withCommandRunnerVisibleRows(rows: Option[Int]): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(commandRunnerVisibleRows = rows))
@@ -112,6 +131,9 @@ object AppConfigOps:
 
     def withNoticeAccentBar(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(noticeAccentBar = enabled))
+
+    def withContextMenuContents(contents: ContextMenuContents): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuContents = contents))
 
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))

@@ -200,7 +200,7 @@ object PinnedPanelRenderer:
             cellMetrics.toPixelY(y),
             m.advances.advanceOf(fitted, m.font).max(1.0f),
             cellMetrics.lineHeight,
-            cellMetrics.ascent,
+            m.advances.rows.baselinePx(m.font, cellMetrics.lineHeight, cellMetrics.ascent),
             fitted
           )
       case None =>

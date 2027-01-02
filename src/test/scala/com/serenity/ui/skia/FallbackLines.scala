@@ -25,6 +25,24 @@ private[skia] object FallbackLines:
     "two in a row"      -> (c => s"$c$c x")
   )
 
+  /** A row with a ligature has more characters than glyphs, so its runs cannot give each character a glyph of its own.
+    * General punctuation beside one is laid out by cluster from those runs (#3397); these compare it, with ranges that
+    * start or end inside the ligature. Other blocks keep the grapheme route, which `GraphemeRunsSpec` covers.
+    */
+  val LigatureContexts: Vector[(String, String => String)] = Vector(
+    "inside fi ligatures" -> (c => s"fi${c}fi"),
+    "inside -> ligatures" -> (c => s"->$c->")
+  )
+
+  def contextsFor(cp: Int): Vector[(String, String => String)] =
+    if cp >= 0x2000 && cp <= 0x206f then Contexts ++ LigatureContexts else Contexts
+
+  /** The ligature a bundled text face draws in fewer glyphs than characters, on every machine. The bundled code faces
+    * draw `->` as a contextual alternate, two glyphs, so beside them that context compares the runs laid out glyph by
+    * glyph; an installed face that ligates it (Inter does) compares the cluster route there too.
+    */
+  val Ligatures: Vector[String] = Vector("fi")
+
   def text(cp: Int, wrap: String => String): String = wrap(new String(Character.toChars(cp)))
 
   def baseFonts: Vector[(String, Font)] =
@@ -98,7 +116,7 @@ private[skia] object FallbackLines:
     onSurface { (surface, paint) =>
       for
         cp              <- FallbackRuns.checkedCodePoints
-        (context, wrap) <- Contexts
+        (context, wrap) <- contextsFor(cp)
         string = text(cp, wrap)
         found <-
           val routed    = routedCache.stretchOf(string, ShapingFont(font, ligatures = true))

@@ -40,10 +40,12 @@ final case class RichTextRange(start: RichTextPosition, end: RichTextPosition):
     left.paragraphIndex < right.paragraphIndex ||
       (left.paragraphIndex == right.paragraphIndex && left.offset <= right.offset)
 
-/** One paragraph of rich text with inline runs and paragraph formatting. */
+/** One paragraph of rich text with inline runs and paragraph formatting. `alignment` is the paragraph's own; without
+  * one, a heading takes its level's alignment and any other paragraph is left-aligned.
+  */
 final case class RichTextParagraph(
     runs: List[RichTextRun],
-    alignment: ParagraphAlignment = ParagraphAlignment.Left,
+    alignment: Option[ParagraphAlignment] = None,
     role: ParagraphRole = ParagraphRole.Body,
     source: Option[ParagraphSource] = None
 ):
@@ -253,7 +255,7 @@ object RichTextParagraph:
 
   def plain(
     text: String,
-    alignment: ParagraphAlignment = ParagraphAlignment.Left,
+    alignment: Option[ParagraphAlignment] = None,
     role: ParagraphRole = ParagraphRole.Body
   ): RichTextParagraph =
     RichTextParagraph(List(RichTextRun(text)), alignment, role)
@@ -412,7 +414,7 @@ final class RichTextDocument private (
 
   /** Set the alignment for every paragraph touched by the range. */
   def setParagraphAlignment(range: RichTextRange, alignment: ParagraphAlignment): RichTextDocument =
-    updateParagraphs(range)(_.copy(alignment = alignment))
+    updateParagraphs(range)(_.copy(alignment = Some(alignment)))
 
   /** The headings in `scope`, or in the whole document without one, freed of the direct formatting their text carries
     * as a whole (see [[HeadingReformat]]). A scope reaches from the paragraph holding its start to the one holding its

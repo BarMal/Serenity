@@ -73,7 +73,13 @@ final case class SurfacePaintBox(
     action: Option[SurfaceAction] = None,
     // Set for a frame only, on the box whose text holds what an input method is composing (#2349).
     preedit: Option[ShownPreedit] = None,
-    dividerAbove: Boolean = false
+    dividerAbove: Boolean = false,
+    // Drawn in bold, as a list's section heading is, so it reads as a heading rather than a line of the row above.
+    bold: Boolean = false,
+    // An inline completion's untyped rest, which the painter draws muted right after this box's text and cuts with an
+    // ellipsis at its edge. Not part of the field's text, so it is left out of what the field says it holds, and it
+    // gives way to input-method text being composed.
+    completion: Option[String] = None
 )
 
 /** One semantic pointer target emitted from the same box used for painting. */
@@ -101,7 +107,9 @@ final case class ResolvedSurfaceComposition(
     // `ContextualToolbarSurfaceComposition`, `CommentLensSurfaceComposition`, `ModalSurfaceComposition`,
     // `TabBarSurfaceComposition`), which paints real rows through its own, differently-shaped paint-box layout, and
     // reverse-engineering slots from those would misreport content that was never meant to be read back that way.
-    builtByRowsAdapter: Boolean = false
+    builtByRowsAdapter: Boolean = false,
+    // What the surface paints of the whole cells it is placed in, where that is not all of them.
+    frame: Option[LogicalPixelRect] = None
 ):
 
   /** Resolve the topmost semantic hit at a logical-pixel position. */

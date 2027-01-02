@@ -1,8 +1,8 @@
 package com.serenity
 
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.AppConfig
 import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, ContextMenuContents}
 import com.serenity.keystroke.events.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.state.manager.StateManager
@@ -158,19 +158,13 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
       .floating
       .find(_.id == SceneNodeId.Surface(findSurface.id))
       .getOrElse(fail("Expected floating find modal"))
-    val findHit = ModalSurfaceComposition
+    // The find frame the app lays out holds no result rows (a lone row only repeated the footer), so a click on the
+    // panel selects nothing; `SelectFindResult` is reached only from a frame tall enough to list several rows.
+    val findHits = ModalSurfaceComposition
       .forModal(findSurface.content.asInstanceOf[SurfaceContent.ModalWorkflow].modal, findNode.frameRect, 2)
       .get
       .hitRegions
-      .find(_.action.contains(SurfaceAction.SelectFindResult(0)))
-      .getOrElse(fail("Expected find result hit region"))
-    findManager.applyEvent(MouseClick(findHit.rect.x.toInt, findHit.rect.y.toInt)).unsafeRunSync()
-    findManager.getCurrentState
-      .unsafeRunSync()
-      .modalSurface
-      .flatMap(_.content match
-        case SurfaceContent.ModalWorkflow(Modal.Find(_, _, currentIndex, _, _)) => Some(currentIndex)
-        case _                                                                  => None) shouldBe Some(0)
+    findHits.flatMap(_.action).collect { case select: SurfaceAction.SelectFindResult => select } shouldBe Nil
 
     val replaceManager = makeStateManager()
     val replaceBuffer  = replaceManager.createBuffer("needle", None).unsafeRunSync()
@@ -286,8 +280,9 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
     sm.updateState { state =>
       state.copy(
-        persisted = state.persisted.copy(buffers =
-          state.persisted.buffers.updated(
+        persisted = state.persisted.copy(
+          config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full),
+          buffers = state.persisted.buffers.updated(
             bufferId,
             state.persisted
               .buffers(bufferId)
@@ -342,6 +337,7 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     val sm       = makeStateManager()
     val bufferId = sm.createBuffer("hello\nworld", None).unsafeRunSync()
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
+    showFullMenu(sm)
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
 
     sm.applyEvent(MouseClick(18, 2, button = MouseButton.Secondary)).unsafeRunSync()
@@ -370,6 +366,7 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     val sm       = makeStateManager()
     val bufferId = sm.createBuffer("hello\nworld", None).unsafeRunSync()
     sm.setBufferForPane(PaneId(0), bufferId).unsafeRunSync()
+    showFullMenu(sm)
     sm.applyEvent(ResizeEvent(ViewportSize(80, 24))).unsafeRunSync()
     sm.applyEvent(MouseClick(18, 2, button = MouseButton.Secondary)).unsafeRunSync()
 
@@ -444,6 +441,13 @@ class MouseClickModalSpec extends AnyFlatSpec with Matchers with StateManagerTes
     after.contextMenuSurface shouldBe None
     after.persisted.focus shouldBe Focus.EditorPane(PaneId(0))
   }
+
+  private def showFullMenu(sm: StateManager): Unit =
+    sm.updateState(state =>
+      state.copy(persisted =
+        state.persisted.copy(config = state.persisted.config.withContextMenuContents(ContextMenuContents.Full))
+      )
+    ).unsafeRunSync()
 
   private def contextMenuItemPoint(state: AppState, itemIndex: Int): (Int, Int) =
     val viewport = state.runtime.viewportSize.getOrElse(fail("Expected viewport size"))

@@ -1,5 +1,7 @@
 # Skia natives and non-free licences
 
+> **Since #2879** the DNG-free natives are built from Skia `m158-d136e95b7c` and Skiko v0.158.0; the DNG findings and the build recipe below were made at m153 / v0.153.0 and still describe the method. The Skia build flags (`skia-no-dng.patch`) apply unchanged at m158, and the 0.158.0 stock core runtime still carries DNG.
+
 Status: research for #2028. The owner wants no non-open-source or non-free licence in the shipped natives. Nothing here changes the build.
 Statements marked "Caution, here be imagine dragons:" are inference or memory, not something read in a source or measured.
 Companion to [skia-packaging.md](skia-packaging.md); the licence rows are on the `ccr-157ed55f-u6khhf-skia-deps` branch (PR #2256).

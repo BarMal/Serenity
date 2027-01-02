@@ -61,7 +61,7 @@ private[perf] object NovelBenchmarks:
       session(NovelManuscript.midChapterLine(TypingChapter))._1
     ) :: navigation() ::: firstPageDownCold() :: outlineAfterEdit() :: firstWheelStep() :: jumpToUnseenChapter() ::
       heldPageDownFrame() :: firstWheelStepAsDrawn() :: jumpAfterAPause() ::
-      otherJumpsAfterAPause()
+      otherJumpsAfterAPause() ::: NovelFindBenchmarks(TypingChapter, FarChapter, line => session(line))
 
   private def session(
     caretLine: Int,
@@ -78,8 +78,8 @@ private[perf] object NovelBenchmarks:
     )
 
   /** A session showing an empty buffer, into which the manuscript is opened. */
-  final private class Opening(val stateManager: StateManager, val frames: LaptopFrameBenchmarks.PersistingFrames)(using
-      IORuntime
+  final private[perf] class Opening(val stateManager: StateManager, val frames: LaptopFrameBenchmarks.PersistingFrames)(
+      using IORuntime
   ):
 
     /** The manuscript opened into the pane and its first frame drawn and presented, as the app reports it: what the
@@ -325,7 +325,7 @@ private[perf] object NovelBenchmarks:
 
   /** The same step as the app takes it: the page has been drawn, and the rows past it wrapped in the pause after. */
   private def firstWheelStepAsDrawn()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def drawn(): (StateManager, BufferId) =
+    def drawn()(using StateManagerOwner): (StateManager, BufferId) =
       val ahead                    = ObservedWrapAhead()
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter), ahead.into)
       val _                        = Drawn(stateManager, bufferId)
@@ -391,7 +391,7 @@ private[perf] object NovelBenchmarks:
 
   /** Go to Line to a chapter this session has not shown, through to its frame: all its text is laid out and shaped. */
   private def jumpToUnseenChapter()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def asked(): Drawn =
+    def asked()(using StateManagerOwner): Drawn =
       val (stateManager, bufferId) = session(NovelManuscript.midChapterLine(TypingChapter))
       askedForFarChapter(Drawn(stateManager, bufferId))
     BenchmarkRunner.Benchmark.fresh("novel.jump.unseen_chapter", 5, 12)(asked())(
@@ -419,10 +419,11 @@ private[perf] object NovelBenchmarks:
       preparedJump("go_to_heading_after_a_pause", ModalSubmit, farChapterLine) { drawn =>
         drawn.apply(RunCommand("go-to-heading") :: s"Chapter $FarChapter:".toList.map(ModalInsertChar(_)))
       },
-      // The search itself goes to the first match after the caret, the next chapter's heading; the key goes to the one after.
+      // Typing shows the next chapter's heading and the first key takes it; the timed key goes to the one after, unseen.
       preparedJump("find_after_a_pause", ModalFindNext, NovelManuscript.headingLine(TypingChapter + 2)) { drawn =>
         drawn.apply(OpenFind :: "Chapter".toList.map(ModalInsertChar(_)))
         drawn.settle()
+        drawn.apply(List(ModalFindNext))
       }
     )
 
@@ -432,7 +433,7 @@ private[perf] object NovelBenchmarks:
     IORuntime,
     StateManagerOwner
   ): BenchmarkRunner.Benchmark =
-    def paused(): Drawn =
+    def paused()(using StateManagerOwner): Drawn =
       val warmed = LinkedBlockingQueue[AppState]()
       val (stateManager, bufferId) = session(
         NovelManuscript.midChapterLine(TypingChapter),
@@ -475,7 +476,7 @@ private[perf] object NovelBenchmarks:
     * soon as it was drawn, so what the session prepared for this one is what it had time to.
     */
   private def heldPageDownFrame()(using IORuntime, StateManagerOwner): BenchmarkRunner.Benchmark =
-    def held(): Drawn =
+    def held()(using StateManagerOwner): Drawn =
       val (stateManager, bufferId) = session(
         NovelManuscript.midChapterLine(TypingChapter),
         WrapAhead.into,

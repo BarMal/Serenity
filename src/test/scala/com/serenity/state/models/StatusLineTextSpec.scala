@@ -5,6 +5,7 @@ import com.serenity.config.StatusSegment
 import com.serenity.lsp.config.LanguageId
 import com.serenity.lsp.model.LspProgressTask
 import com.serenity.rope.Balance
+import com.serenity.testkit.TestPaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,7 +45,7 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
   }
 
   private def inBook(text: String, bookGoal: Option[Int], wordGoal: Option[Int]): AppState =
-    val folder  = java.nio.file.Path.of("/books/night")
+    val folder  = TestPaths.absolute("books/night")
     val chapter = Buffer.fromString(bufferId, text)
     val named   = chapter.copy(document = chapter.document.copy(filePath = Some(folder.resolve("01.md"))))
     val book = BookOutline(
@@ -83,7 +84,7 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
     val base = inBook("one two three", bookGoal = Some(120000), wordGoal = None)
     val book = base.runtime.bookOutline.map(outline =>
       outline.copy(sources =
-        outline.sources :+ BookSource(java.nio.file.Path.of("/books/night/03.md"), None, Left(BookSource.TooLarge))
+        outline.sources :+ BookSource(TestPaths.absolute("books/night/03.md"), None, Left(BookSource.TooLarge))
       )
     )
     val state = base.copy(runtime = base.runtime.copy(bookOutline = book))
@@ -93,7 +94,7 @@ class StatusLineTextSpec extends AnyFlatSpec with Matchers:
   }
 
   private def today(text: String, tally: Option[DayTally], dailyGoal: Option[Int] = None): AppState =
-    val path    = java.nio.file.Path.of("/books/night/01.md")
+    val path    = TestPaths.absolute("books/night/01.md")
     val chapter = Buffer.fromString(bufferId, text)
     val named   = chapter.copy(document = chapter.document.copy(filePath = Some(path)))
     val book    = BookOutline(path.getParent, Vector(BookSource(path, None, Right(Nil))), dailyGoal = dailyGoal)

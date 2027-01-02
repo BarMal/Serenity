@@ -66,6 +66,8 @@ object CommandRunnerOptionSelections:
       "settings-group-previews"    -> enabledIndex(surfaceConfig.settingsGroupPreviews),
       "palette-result-count"       -> enabledIndex(surfaceConfig.paletteResultCount),
       "palette-underline-matches"  -> enabledIndex(surfaceConfig.paletteUnderlineMatches),
+      "palette-section-headings"   -> enabledIndex(surfaceConfig.paletteSectionHeadings),
+      "palette-inline-completion"  -> enabledIndex(surfaceConfig.paletteInlineCompletion),
       "code-font"                  -> codeFontIndex(editorConfig.fontConfig.codeFontFamily, fontFamilies),
       "text-font"                  -> textFontIndex(editorConfig.fontConfig.textFontFamily, fontFamilies),
       "ui-font"                    -> uiFontIndex(editorConfig.fontConfig.uiFontFamily, fontFamilies),

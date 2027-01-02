@@ -89,7 +89,10 @@ final class UiScenarioDriver private (
   def state: IO[AppState] =
     stateManager.getCurrentState
 
-  /** Render one frame and return state/layout evidence without consulting private renderer state. */
+  /** Render one frame and return state/layout evidence without consulting private renderer state. The text is drawn in
+    * fixed test fonts while layout places floating surfaces from the configured fonts, so a surface can look misplaced
+    * against the text in these pixels.
+    */
   def renderFrame(name: String): IO[ScenarioFrame] =
     state.map { current =>
       val logicalWidth  = environment.viewport.width * environment.cellMetrics.charWidth

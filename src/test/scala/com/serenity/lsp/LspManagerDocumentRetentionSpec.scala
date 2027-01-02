@@ -12,6 +12,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.CursorPosition
 import com.serenity.testkit.AwaitCondition.awaitValue
+import com.serenity.testkit.HeapMeasurementTest
 import fs2.Stream
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -47,7 +48,7 @@ class LspManagerDocumentRetentionSpec extends AnyFlatSpec with Matchers with Lsp
         case _                               => false
       }).void
 
-  "LspManager" should "retain no text for a document that no server serves" in {
+  "LspManager" should "retain no text for a document that no server serves" taggedAs HeapMeasurementTest in {
     val retainedTexts = harness(serverAvailable = false)
       .use { manager =>
         for
@@ -61,7 +62,7 @@ class LspManagerDocumentRetentionSpec extends AnyFlatSpec with Matchers with Lsp
     retainedTexts shouldBe 0
   }
 
-  it should "retain only the latest text of a document its server is serving" in {
+  it should "retain only the latest text of a document its server is serving" taggedAs HeapMeasurementTest in {
     val retainedTexts = harness()
       .use { manager =>
         for

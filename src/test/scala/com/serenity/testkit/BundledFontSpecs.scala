@@ -15,6 +15,7 @@ object BundledFontSpecs:
   def monaspaceNeon(size: Float): FontSpec    = bundled("Monaspace Neon", "Monaspace Neon Regular", size)
   def interSubset(size: Float): FontSpec      = bundled("Inter", "Inter Regular", size)
   def notoSans(size: Float): FontSpec         = bundled("Noto Sans", "Noto Sans Regular", size)
+  def notoSerif(size: Float): FontSpec        = bundled("Noto Serif", "Noto Serif Regular", size)
   def fallbackTest(size: Float): FontSpec = bundled("Serenity Fallback Test", "Serenity Fallback Test Regular", size)
   def proseTest(size: Float): FontSpec    = bundled("Serenity Prose Test", "Serenity Prose Test Regular", size)
 

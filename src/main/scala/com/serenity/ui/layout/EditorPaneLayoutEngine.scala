@@ -137,7 +137,7 @@ object EditorPaneLayoutEngine:
     val textHeight                            = math.max(1, baseContent.height - topSpacerHeight - bottomSpacerHeight)
     val textY                                 = baseContent.y + topSpacerHeight
     val bandRect                              = LayoutRect(bands.text.x, textY, bands.text.width, textHeight)
-    val scrollbarColumns                      = ScrollbarLayout.terminalColumns(state, bandRect.width)
+    val scrollbarColumns                      = ScrollbarLayout.terminalColumns(state, bandRect.width, Some(paneId))
     val bandX                                 = bands.leftSpacer.right
     val bandWidth                             = bands.rightSpacer.x - bandX
     def rail(span: PaneTextArea.Span)         = LayoutRect(span.x, textY, span.width, textHeight)

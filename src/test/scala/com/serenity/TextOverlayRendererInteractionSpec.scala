@@ -239,7 +239,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     renderOverlay(surface, overlay, Theme.light, AppConfig.default, cursorVisible = true, font, metrics)
 
-    surface.getRow(1).slice(1, 11) shouldBe "1234567890"
+    surface.drawRunPxCalls.map(run => (run.s, run.xPx)) shouldBe List((" 1234567890", metrics.toPixelX(1).toFloat))
     surface.fillPixelRectCalls should not be empty
     surface.fillPixelRectCalls.last.xPx should be >= metrics.toPixelX(1)
   }
@@ -272,7 +272,7 @@ class TextOverlayRendererInteractionSpec extends AnyFlatSpec with Matchers:
 
     val valueX = 1 + "Find ".length
     val caretXs =
-      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, font, TestMeasure.layoutMemos())
+      com.serenity.ui.layout.TextLayoutSnapshot.caretXsForText(query, font.copy(bold = true), TestMeasure.layoutMemos())
     val expectedCursorX = metrics.toPixelX(valueX) + math.round(caretXs.last)
 
     surface.fillPixelRectCalls.last.xPx shouldBe expectedCursorX

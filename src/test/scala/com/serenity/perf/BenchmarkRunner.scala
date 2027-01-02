@@ -108,7 +108,8 @@ object BenchmarkRunner:
       allThreads: Boolean = false,
       freshFixture: Option[() => Unit] = None,
       releaseFixture: Option[() => Unit] = None,
-      growing: Option[Growing] = None
+      growing: Option[Growing] = None,
+      reported: Option[() => Double] = None
   ):
 
     /** Whether more samples than `iterations` would change what the median measures. */
@@ -202,6 +203,26 @@ object BenchmarkRunner:
         },
         releaseFixture = Some(() => release())
       )
+
+    /** As [[fresh]], but a sample is the milliseconds `run` reports, not how long the call took: for a call that paces
+      * itself, such as keys typed at a typing cadence, and times only part of what it does. Allocation is still the
+      * whole call's.
+      */
+    def freshReporting[A](name: String, warmups: Int, iterations: Int)(
+      fixture: StateManagerOwner ?=> A
+    )(verify: A => Unit, run: A => Double): Benchmark =
+      val last = new AtomicReference[Double](0.0)
+      val timed = fresh(name, warmups, iterations)(fixture)(
+        verify,
+        built =>
+          val ms = run(built)
+          last.set(ms)
+          ms
+      )
+      timed.copy(reported = Some { () =>
+        val _ = timed.run()
+        last.get
+      })
 
   final private[perf] case class BenchmarkResult(
       name: String,
@@ -347,10 +368,13 @@ object BenchmarkRunner:
       else
         benchmark.prepareCall()
         val started = System.nanoTime()
-        val seen    = repeat(batch, benchmark.run)
-        val elapsed = System.nanoTime() - started
+        // An injected slowdown scales what a call reports, as it would have stretched the span the call timed.
+        val reported = benchmark.reported.map(report => report() * Slowdown.getOrElse(1.0))
+        val seen     = if reported.isDefined then 0L else repeat(batch, benchmark.run)
+        val elapsed  = System.nanoTime() - started
         benchmark.finishCall()
-        loop(collected :+ elapsed.toDouble / 1_000_000.0 / batch, elapsedNanos + elapsed, observed + seen)
+        val ms = reported.getOrElse(elapsed.toDouble / 1_000_000.0 / batch)
+        loop(collected :+ ms, elapsedNanos + elapsed, observed + seen)
 
     val (samples, observed) = loop(Vector.empty, 0L, 0L)
     sink.addAndGet(observed)

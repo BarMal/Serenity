@@ -31,28 +31,6 @@ private[command] trait CommandRunnerSubmenuEditing:
           )
       case None => this
 
-  def beginSubmenuEditMode: CommandRunner =
-    activeSettingsSurface match
-      case Some(surface) =>
-        val groupId = surface.current.groupId
-        val items   = filteredPageItems(surface.current, submenuItems(groupId))
-        items.lift(pageSelectedIndex(surface.current)) match
-          case Some(item: CommandSurfaceItem.InputItem) =>
-            withDrilledSettingsSurface(
-              surface.copy(current =
-                SettingsPage.Editing(
-                  groupId = groupId,
-                  itemId = item.id,
-                  draftText = item.currentValue,
-                  searchTerm = surface.current.searchTerm
-                )
-              )
-            )
-          case _ =>
-            this
-      case None =>
-        this
-
   /** Sets the currently-edited item's draft text, beginning a fresh edit of `itemId` if nothing (or a different item)
     * was being edited. Used for both starting an edit from a single keystroke and continuing one (`RunnerInsertChar`),
     * so it always writes `itemId` rather than assuming the previous one still applies.
@@ -87,25 +65,10 @@ private[command] trait CommandRunnerSubmenuEditing:
       case None =>
         this
 
-  /** Cancels an in-progress edit without touching any pending recording/conflict state or navigating -- Escape's
-    * "cancel this edit, stay on this page" behavior. Contrast `clearSubmenuEditingAndRecording`, which also clears
-    * recording state (used once a value has actually been submitted or a recording finished).
-    */
-  def cancelSubmenuEditingText: CommandRunner =
-    activeSettingsSurface match
-      case Some(surface) =>
-        withDrilledSettingsSurface(
-          surface.copy(current =
-            SettingsPage.Group(surface.current.groupId, pageSelectedIndex(surface.current), surface.current.searchTerm)
-          )
-        )
-      case None =>
-        this
-
-  /** Clears all in-progress editing/recording sub-state for the current submenu item -- used once a value has been
-    * submitted, a conflict resolved, or a recording finished. Always rebuilds the current page as a Group; there is no
-    * separate recording sub-state left to clear once the page is rebuilt this way, since `Editing.recording` only
-    * exists on an `Editing` page.
+  /** Clears all in-progress editing/recording sub-state for the current submenu item -- used when Escape cancels an
+    * edit, and once a value has been submitted, a conflict resolved, or a recording finished. Always rebuilds the
+    * current page as a Group; there is no separate recording sub-state left to clear once the page is rebuilt this way,
+    * since `Editing.recording` only exists on an `Editing` page.
     */
   def clearSubmenuEditingAndRecording: CommandRunner =
     activeSettingsSurface match

@@ -5,7 +5,14 @@ import java.nio.file.{Files, Path}
 import cats.effect.unsafe.implicits.global
 import com.serenity.TestTemp
 import com.serenity.config.AppConfigOps.*
-import com.serenity.config.{LaunchBehaviour, StatusLineColors, StatusLinePlacement, StatusSegment, ThemeFollowConfig}
+import com.serenity.config.{
+  ContextMenuContents,
+  LaunchBehaviour,
+  StatusLineColors,
+  StatusLinePlacement,
+  StatusSegment,
+  ThemeFollowConfig
+}
 import com.serenity.keystroke.{InputKey, Modifier}
 import com.serenity.richtext.ParagraphAlignment
 import com.serenity.state.models.{IndentationSettings, LargeFilePolicy, SurfacePlacement}
@@ -90,6 +97,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withNoticeTint(NoticeTint.Strong)
     .withNoticeAccentBar(false)
     .withContextMenuDividers(false)
+    .withContextMenuContents(ContextMenuContents.Full)
     .withLineNumberDivider(LineNumberDivider.Stripe)
     .withColumnMode(true)
     .withWrapColumn(WrapColumn.Cells(60))
@@ -105,6 +113,9 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withSettingsGroupPreviews(true)
     .withPaletteResultCount(false)
     .withPaletteUnderlineMatches(false)
+    .withPaletteSectionHeadings(false)
+    .withPaletteRecentCount(3)
+    .withPaletteInlineCompletion(true)
     .withCommandRunnerCursorPeekEnabled(true)
     .withCommandRunnerCursorPeekModifier(Modifier.Ctrl)
     .withCommandRunnerCursorPeekTapWindowMillis(300L)
@@ -129,6 +140,8 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withChapterGhosts(false)
     .withAnalysisDebounceMillis(450L)
     .withOutlineDebounceMillis(350L)
+    .withFindLiveSearch(false)
+    .withFindSettleDelayMillis(600L)
     .withCursorBlinkTimeoutMillis(4000L)
     .withStatusLineSegments(List(StatusSegment.Position, StatusSegment.WordCount))
     .withStatusLinePlacement(StatusLinePlacement.Floating)

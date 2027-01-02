@@ -308,7 +308,7 @@ private object RunsStretch:
 final class SkiaShapedTextCache(
     capacityPerGeneration: Int = SkiaShapedTextCache.DefaultCapacity,
     warmup: WarmupStats = new WarmupStats(),
-    fallbacks: FallbackFonts = FallbackFonts.system,
+    fallbacks: FallbackFonts = FallbackFonts.system.withBundledEmoji,
     bidiFallbacks: FallbackFonts = FallbackFonts.systemByFamily
 ) extends ShapeTraffic:
   import SkiaShapedTextCache.*
@@ -318,6 +318,7 @@ final class SkiaShapedTextCache(
   private val previous   = new java.util.concurrent.atomic.AtomicReference(new Stretches())
   private val shapedN    = new java.util.concurrent.atomic.AtomicLong(0)
   private val lineN      = new java.util.concurrent.atomic.AtomicLong(0)
+  private val graphemeN  = new java.util.concurrent.atomic.AtomicLong(0)
   private val promotedN  = new java.util.concurrent.atomic.LongAdder()
   private val lookupN    = new java.util.concurrent.atomic.LongAdder()
   private val evictedN   = new java.util.concurrent.atomic.LongAdder()
@@ -336,6 +337,9 @@ final class SkiaShapedTextCache(
 
   /** How many of those went through Skiko's `TextLine`, the slow path. */
   private[skia] def lineShapings: Long = lineN.get()
+
+  /** Stretches shaped grapheme by grapheme ([[shapeByGrapheme]]), which segments the text first. */
+  private[skia] def graphemeShapings: Long = graphemeN.get()
 
   private def timed[A](record: Long => Unit)(work: => A): A =
     val started = System.nanoTime()
@@ -392,7 +396,7 @@ final class SkiaShapedTextCache(
         )
 
   /** Text of plain characters and a few simple symbols, shaped with the font runs `TextLine` would choose; `None` when
-    * it is not such text, a character has no font, or the shaper does not give one glyph a character.
+    * it is not such text or a character has no font.
     */
   private def shapeWithRuns(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     Option.when(FallbackRuns.eligible(text))(text).flatMap { _ =>
@@ -409,7 +413,18 @@ final class SkiaShapedTextCache(
           Float.MaxValue,
           collector
         )
-        RunsStretch.of(runs, collector)
+        val stretch: Option[SkiaShapedStretch] = RunsStretch.of(runs, collector)
+        // A ligature gives two characters one glyph, which `RunsStretch` does not model. A row of Latin text and general
+        // punctuation (curly quotes, dashes, the ellipsis) is laid out from the same shaping by cluster instead, each
+        // character a grapheme of its own, rather than segmented and shaped again (#3397). Other scripts keep the
+        // grapheme route, which shapes them in their own script runs; CR LF is one grapheme, so it keeps it too.
+        stretch.orElse(
+          Option
+            .when(SkiaShapedTextCache.latinWithPunctuation(text))(
+              runs.zip(ends).map((run, end) => (end, run._2))
+            )
+            .flatMap(fonts => ClusterStretch.of(text, collector.frozen, fonts, Array.range(0, text.length + 1)))
+        )
       }
     }
 
@@ -418,6 +433,7 @@ final class SkiaShapedTextCache(
     */
   private def shapeByGrapheme(text: String, font: ShapingFont): Option[SkiaShapedStretch] =
     GraphemeRuns.of(text, font.font, fallbacks).flatMap { runs =>
+      val _         = graphemeN.incrementAndGet()
       val collector = new GlyphCollector()
       shaper.shape(
         text,
@@ -501,61 +517,21 @@ object SkiaShapedTextCache:
     */
   private[ui] def shapedByLatinRuns(text: String): Boolean = text.forall(_ < FirstCharNeedingScriptRuns)
 
+  /** Whether `text` is Latin text and general punctuation (curly quotes, dashes, the ellipsis) without a tab or CR,
+    * which the font runs shape as one Latin run and lay out by glyph or by cluster from that one shaping (#3397).
+    */
+  private[skia] def latinWithPunctuation(text: String): Boolean =
+    text.indexOf('\t') < 0 && text.indexOf('\r') < 0 &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || (c >= '\u2000' && c <= '\u206f'))
+
+  /** Whether `text` is drawn from one Latin run in `font`, the way Latin text is shaped: it is
+    * [[latinWithPunctuation]], the font runs would give it, and `font` has a glyph for each of its punctuation marks,
+    * so they give it one run.
+    */
+  private[skia] def drawnAsOneLatinRun(text: String, font: Font): Boolean =
+    latinWithPunctuation(text) && FallbackRuns.eligible(text) &&
+      text.forall(c => c < FirstCharNeedingScriptRuns || font.getTypeface.getUTF32Glyph(c.toInt) != 0)
+
   final private case class Key(text: String, font: ShapingFont)
 
   private type Stretches = ConcurrentHashMap[Key, SkiaShapedStretch]
-
-/** The runs Skia's shaper is given for text that reads right to left somewhere: the bidi level of each stretch of it
-  * and the script of each, so the shaper reorders the runs into visual order and shapes each in its direction. The
-  * glyphs the draw path paints and the glyphs the measurer measures are both shaped from these runs.
-  */
-private[skia] object BidiShaping:
-
-  /** Whether `text` has a right-to-left character and nothing Skiko's `TextLine` is better at (emoji sequences). */
-  def shapesAsRuns(text: String): Boolean = readsRightToLeft(text) && !text.exists(Character.isSurrogate)
-
-  def readsRightToLeft(text: String): Boolean =
-    text
-      .codePoints()
-      .anyMatch(codePoint =>
-        Character.getDirectionality(codePoint) match
-          case Character.DIRECTIONALITY_RIGHT_TO_LEFT | Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC => true
-          case _                                                                                      => false
-      )
-
-  /** The font of each stretch of `text`: the base font for the characters it has, the fallback font the system chooses
-    * for the ones it lacks; a single base-font run when some character has no font at all.
-    */
-  def fontRuns(text: String, base: Font, fallbacks: FallbackFonts): Vector[(Int, Font)] =
-    FallbackRuns.runsFor(text, base, fallbacks, spacesJoinRun = false).getOrElse(Vector((text.length, base)))
-
-  /** The font of every character, from the runs [[fontRuns]] gives. */
-  def fontsOf(runs: Vector[(Int, Font)]): Vector[Font] = runs.flatMap((count, font) => Vector.fill(count)(font))
-
-  def skiaFontRuns(runs: Vector[(Int, Font)]): Vector[FontRun] =
-    runs.scanLeft(0)(_ + _._1).drop(1).zip(runs).map((end, run) => FontRun(end, run._2))
-
-  def levelRuns(text: String): Vector[BidiRun] = levels(text).map((end, level) => BidiRun(end, level))
-
-  /** Each bidi run's end and level. */
-  def levels(text: String): Vector[(Int, Int)] =
-    val bidi = java.text.Bidi(text, java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT)
-    Vector.tabulate(bidi.getRunCount)(run => (bidi.getRunLimit(run), bidi.getRunLevel(run)))
-
-  /** A script run for each stretch of one script; what has no script of its own (spaces, digits, punctuation) takes the
-    * script before it, or the one after it at the start of the text.
-    */
-  def scriptRuns(text: String): Vector[ScriptRun] =
-    val own: Vector[Option[String]] = text.toVector.map { char =>
-      Character.UnicodeScript.of(char) match
-        case Character.UnicodeScript.HEBREW                                     => Some("Hebr")
-        case Character.UnicodeScript.ARABIC                                     => Some("Arab")
-        case Character.UnicodeScript.COMMON | Character.UnicodeScript.INHERITED => None
-        case _                                                                  => Some("Latn")
-    }
-    val first = own.flatten.headOption.getOrElse("Latn")
-    val tags  = own.scanLeft(first)((previous, tag) => tag.getOrElse(previous)).drop(1)
-    tags.indices
-      .filter(index => index == tags.length - 1 || tags(index + 1) != tags(index))
-      .toVector
-      .map(index => ScriptRun(index + 1, tags(index)))

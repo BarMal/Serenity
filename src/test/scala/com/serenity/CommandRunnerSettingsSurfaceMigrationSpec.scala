@@ -2,6 +2,10 @@ package com.serenity
 
 import com.serenity.command.*
 import com.serenity.config.AppConfig
+import com.serenity.keystroke.events.RunnerInsertChar
+import com.serenity.state.models.*
+import com.serenity.state.reducers.CommandRunnerReducer
+import com.serenity.ui.layout.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -86,20 +90,6 @@ class CommandRunnerSettingsSurfaceMigrationSpec extends AnyFlatSpec with Matcher
     val moved = editing.moveSubmenuSelection(1)
 
     moved.activeSettingsSurface.map(_.current) shouldBe Some(SettingsPage.Group("settings-look-advanced", 1))
-  }
-
-  "beginSubmenuEditMode" should "replace the current page with an Editing page carrying the item's value" in {
-    val level2 = advancedLook
-    val currentValue = level2
-      .submenuItems("settings-look-advanced")
-      .collectFirst { case item: CommandSurfaceItem.InputItem if item.id == "ui-element-gap" => item.currentValue }
-      .getOrElse(fail("Expected a ui-element-gap InputItem"))
-
-    val editing = level2.beginSubmenuEditMode
-
-    editing.activeSettingsSurface.map(_.current) shouldBe Some(
-      SettingsPage.Editing(groupId = "settings-look-advanced", itemId = "ui-element-gap", draftText = currentValue)
-    )
   }
 
   "normalizeSubmenuEditMode" should "leave an Editing page alone while its item is still selected" in {
@@ -287,14 +277,6 @@ class CommandRunnerSettingsSurfaceMigrationSpec extends AnyFlatSpec with Matcher
     level2.withSubmenuEditingText("x") shouldBe level2
   }
 
-  "cancelSubmenuEditingText" should "cancel an in-progress edit, reverting to a Group page" in {
-    val editing = editingElementGap
-
-    val cancelled = editing.cancelSubmenuEditingText
-
-    cancelled.activeSettingsSurface.map(_.current) shouldBe Some(SettingsPage.Group("settings-look-advanced", 0))
-  }
-
   "beginSubmenuRecording" should "begin an Editing page tagged with a fresh RecordingState" in {
     val level2 = advancedLook
 
@@ -327,7 +309,15 @@ class CommandRunnerSettingsSurfaceMigrationSpec extends AnyFlatSpec with Matcher
     )
   }
 
-  "clearSubmenuEditingAndRecording" should "clear all editing/recording sub-state, reverting to a Group page" in {
+  "clearSubmenuEditingAndRecording" should "cancel an in-progress edit, reverting to a Group page" in {
+    val editing = editingElementGap
+
+    val cancelled = editing.clearSubmenuEditingAndRecording
+
+    cancelled.activeSettingsSurface.map(_.current) shouldBe Some(SettingsPage.Group("settings-look-advanced", 0))
+  }
+
+  it should "clear all editing/recording sub-state, reverting to a Group page" in {
     val level2    = advancedLook
     val info      = com.serenity.keystroke.KeyStrokeInfo(com.serenity.keystroke.InputKey.Ctrl, None, Set.empty)
     val recording = level2.beginSubmenuRecording("ui-element-gap").withPendingRecordedBinding(info, 100L)
@@ -373,10 +363,31 @@ class CommandRunnerSettingsSurfaceMigrationSpec extends AnyFlatSpec with Matcher
     runner.deleteSubmenuTextBackward shouldBe runner
   }
 
-  /** Navigates to Look > Advanced (index 3 of 4) > ui-element-gap (index 0) and begins editing it -- the same target
+  /** Look > Advanced > ui-element-gap with "1" typed into it, reached the way a key press reaches it -- the same target
     * `SettingsSurfaceSpec` exercises for its footer/breadcrumb assertions.
     */
-  private def editingElementGap: CommandRunner = advancedLook.beginSubmenuEditMode
+  private def editingElementGap: CommandRunner =
+    runnerFrom(CommandRunnerReducer.reduce(RunnerInsertChar('1'), stateFor(advancedLook), registry).state)
+
+  private def stateFor(runner: CommandRunner): AppState =
+    val surface = UiSurface(
+      SurfaceId("command-runner"),
+      SurfaceContent.CommandPalette(runner),
+      SurfacePresentation.Floating(None, SurfacePlacement.BelowCursor)
+    )
+    AppState(
+      persisted = Persisted(buffers = Map.empty, layout = Layout.empty, focus = Focus.Surface(surface.id)),
+      runtime = Runtime(uiSurfaces = List(surface), focusHistory = List(Focus.EditorPane(PaneId(1))))
+    )
+
+  private def runnerFrom(state: AppState): CommandRunner =
+    state.commandRunnerSurface
+      .flatMap {
+        _.content match
+          case SurfaceContent.CommandPalette(runner) => Some(runner)
+          case _                                     => None
+      }
+      .getOrElse(fail("Expected command runner surface"))
 
   private def advancedLook: CommandRunner =
     opened

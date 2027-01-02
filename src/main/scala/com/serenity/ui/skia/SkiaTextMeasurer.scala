@@ -56,6 +56,10 @@ final class SkiaTextMeasurer(
 
   def cellMetrics(font: FontSpec): CellMetrics = faces.cellMetrics(font)
 
+  def linePx(font: FontSpec): Float =
+    val (ascent, descent, _) = SkiaVerticalMetrics.of(faces.faceFor(font).font)
+    descent - ascent
+
   def glyphCoverage(primary: FontSpec, fallback: FontFallback): GlyphCoverage =
     SkiaGlyphCoverage.ofChain(primary, fallback, skia(_).font.getTypeface, bidiFallbacks)
 
@@ -169,13 +173,22 @@ final class SkiaTextMeasurer(
     val advances   = new Array[Float](count)
     val kernAfter  = new Array[Float](count)
     val measurable = new Array[Boolean](count)
+    val joins      = new Array[Boolean](count)
     runs.foreach { run =>
       val start = run.startColumn - base
       val end   = run.endColumn - base
-      measureRun(text.substring(from + start, from + end), skia(run.font), start, advances, kernAfter, measurable)
+      measureRun(
+        text.substring(from + start, from + end),
+        skia(run.font),
+        start,
+        advances,
+        kernAfter,
+        measurable,
+        joins
+      )
     }
-    val contextFree = contextFreeOf(measurable, kernAfter)
-    GlyphAdvances.of(advances, contextFree, kernAfter, measurable)
+    val contextFree = GlyphAdvances.contextFreeOf(measurable, kernAfter, joins)
+    GlyphAdvances.of(advances, contextFree, kernAfter, measurable, joins)
 
   /** A character's nominal advance, and whether shaping leaves it that advance in a glyph of its own: not part of a
     * ligature, not kerned (a variant glyph set at the nominal advance, which a contextual alternate may choose, is
@@ -188,11 +201,12 @@ final class SkiaTextMeasurer(
     offset: Int,
     advances: Array[Float],
     kernAfter: Array[Float],
-    measurable: Array[Boolean]
+    measurable: Array[Boolean],
+    joins: Array[Boolean]
   ): Unit =
     if chars.exists(Character.isSurrogate) then
       surrogateFreeStretches(chars).foreach((from, until) =>
-        measureRun(chars.substring(from, until), font, offset + from, advances, kernAfter, measurable)
+        measureRun(chars.substring(from, until), font, offset + from, advances, kernAfter, measurable, joins)
       )
     else if AsciiAdvanceTable.isPrintableAscii(chars) &&
         asciiTableOf(font, chars.length).exists(_.measure(chars, offset, advances, kernAfter, measurable))
@@ -206,7 +220,8 @@ final class SkiaTextMeasurer(
         kernAfter,
         measurable,
         (text, _) => shaped(text, font, 0.toByte),
-        (_, first, second) => pairKerning(font, first, second)
+        (_, first, second) => pairKerning(font, first, second),
+        joinsPrevious = Some(joins)
       )
 
   private def asciiTableOf(font: ShapingFont, length: Int): Option[AsciiAdvanceTable] =
@@ -244,16 +259,6 @@ final class SkiaTextMeasurer(
       )
       .floatValue
 
-  private def contextFreeOf(measurable: Array[Boolean], kernAfter: Array[Float]): Array[Boolean] =
-    val flags = new Array[Boolean](measurable.length)
-    @annotation.tailrec
-    def fill(index: Int): Unit =
-      if index < flags.length then
-        flags(index) = measurable(index) && kernAfter(index) == 0.0f
-        fill(index + 1)
-    fill(0)
-    flags
-
   /** Whether shaping `text` in `font` reads nothing across `cut`: the two halves shaped alone have the glyphs and the
     * positions the whole has (a contextual alternate changes a glyph without moving it). Never inside a surrogate pair,
     * a combining mark or a joiner.
@@ -264,7 +269,7 @@ final class SkiaTextMeasurer(
         CharWidth.isCombiningMark(text.codePointAt(cut)) || Character.getType(text(cut)) == Character.FORMAT ||
         Character.getType(text(cut - 1)) == Character.FORMAT
     !splitsCluster && {
-      if text(cut - 1) == ' ' && SkiaShapedTextCache.shapedByLatinRuns(text) then latinSpaceCutHolds(text, cut, font)
+      if text(cut - 1) == ' ' && measuredAsLatin(text, font) then latinSpaceCutHolds(text, cut, font)
       else windowCutHolds(text, cut, font)
     }
 
@@ -315,26 +320,29 @@ final class SkiaTextMeasurer(
           0,
           tail.glyphs.length
         )
-    glyphsHold && {
-      if SkiaShapedTextCache.shapedByLatinRuns(text) then
-        // Latin runs are drawn from these very positions, so the glyphs agreeing glyph for glyph is the cut holding.
-        val headGlyphs = head.xs.length
-        @annotation.tailrec
-        def positionsHold(glyph: Int): Boolean =
-          glyph >= whole.xs.length ||
-            (math.abs(
-              whole.xs(glyph) - (if glyph < headGlyphs then head.xs(glyph)
-                                 else tail.xs(glyph - headGlyphs) + head.width)
-            ) <= CutTolerancePx && positionsHold(glyph + 1))
-        math.abs(whole.width - head.width - tail.width) <= CutTolerancePx && positionsHold(0)
-      else
-        val wholeCarets = shapedCarets(text, font)
-        val headCarets  = shapedCarets(text.substring(0, cut), font)
-        val tailCarets  = shapedCarets(text.substring(cut), font)
-        wholeCarets.indices.forall { index =>
-          val rebuilt = if index <= cut then headCarets(index) else headCarets(cut) + tailCarets(index - cut)
-          math.abs(wholeCarets(index) - rebuilt) <= CutTolerancePx
-        }
+    val headGlyphs = head.xs.length
+    @annotation.tailrec
+    def positionsHold(glyph: Int): Boolean =
+      glyph >= whole.xs.length ||
+        (math.abs(
+          whole.xs(glyph) - (if glyph < headGlyphs then head.xs(glyph)
+                             else tail.xs(glyph - headGlyphs) + head.width)
+        ) <= CutTolerancePx && positionsHold(glyph + 1))
+    glyphsHold && math.abs(whole.width - head.width - tail.width) <= CutTolerancePx && positionsHold(0) &&
+    (measuredAsLatin(text, font) || drawnCaretsHold(text, cut, font))
+
+  /** Whether the carets of `text` as it is drawn are those of its halves. Latin runs are drawn from the positions the
+    * font gives them. Other text may be drawn in fallback fonts, which can also hide what the font itself does at the
+    * cut: a full stop after a character it lacks is drawn in that character's font, and kerns with the next letter only
+    * once a row begins at it.
+    */
+  private def drawnCaretsHold(text: String, cut: Int, font: ShapingFont): Boolean =
+    val wholeCarets = shapedCarets(text, font)
+    val headCarets  = shapedCarets(text.substring(0, cut), font)
+    val tailCarets  = shapedCarets(text.substring(cut), font)
+    wholeCarets.indices.forall { index =>
+      val rebuilt = if index <= cut then headCarets(index) else headCarets(cut) + tailCarets(index - cut)
+      math.abs(wholeCarets(index) - rebuilt) <= CutTolerancePx
     }
 
   /** [[shapedCarets]] and how far kerning pulled each character's glyph towards the glyphs before it, which a row that
@@ -342,9 +350,15 @@ final class SkiaTextMeasurer(
     * advance. Only text shaped here by Latin runs is told apart; a mark, a glyph inside a cluster and the first glyph
     * feel no pull.
     */
+  /** Text measured from its own Latin shaping: Latin text, and a row the font runs draw as one Latin run in `font`,
+    * which is the same shaping (#3397).
+    */
+  private def measuredAsLatin(text: String, font: ShapingFont): Boolean =
+    SkiaShapedTextCache.shapedByLatinRuns(text) || SkiaShapedTextCache.drawnAsOneLatinRun(text, font.font)
+
   private def shapedCaretsAndPulls(text: String, font: ShapingFont): (Array[Float], Array[Float]) =
     if text.isEmpty then (Array(0.0f), Array(0.0f))
-    else if SkiaShapedTextCache.shapedByLatinRuns(text) then
+    else if measuredAsLatin(text, font) then
       val origins = shapedOrigins(text, font)
       (CaretSpread.carets(text.length, origins.starts, origins.end), origins.pulls)
     else if BidiShaping.shapesAsRuns(text) then
@@ -374,7 +388,7 @@ final class SkiaTextMeasurer(
     * where it draws; Latin text is shaped here the way the surface shapes it.
     */
   private def clusterOrigins(text: String, font: ShapingFont): (Array[Float], Float) =
-    if SkiaShapedTextCache.shapedByLatinRuns(text) then
+    if measuredAsLatin(text, font) then
       val origins = shapedOrigins(text, font)
       (origins.starts, origins.end)
     else if BidiShaping.shapesAsRuns(text) then

@@ -128,6 +128,14 @@ private[config] object ConfigFieldsDisplay:
       _.surfaceConfig.visualLineCursorNavigation,
       (config, value) => config.withVisualLineCursorNavigation(value)
     ),
+    field("editor.find.live_search")(boolean)(
+      _.editorConfig.find.liveSearch,
+      (config, value) => config.withFindLiveSearch(value)
+    ),
+    field("editor.find.settle_delay_ms")(long.atLeast(0L))(
+      _.editorConfig.find.settleDelayMillis,
+      (config, value) => config.withFindSettleDelayMillis(value)
+    ),
     named(
       "editor.typewriter_scrolling",
       "typewriterScrollingEnabled",
@@ -165,6 +173,12 @@ private[config] object ConfigFieldsDisplay:
     field("notices.accent_bar")(boolean)(
       _.surfaceConfig.noticeAccentBar,
       (config, value) => config.withNoticeAccentBar(value)
+    ),
+    field("ui.context_menu.contents")(
+      enumerated(ContextMenuContents.values, ContextMenuContents.fromConfigKey, _.configKey)
+    )(
+      _.surfaceConfig.contextMenuContents,
+      (config, value) => config.withContextMenuContents(value)
     ),
     field("ui.context_menu.dividers")(boolean)(
       _.surfaceConfig.contextMenuDividers,

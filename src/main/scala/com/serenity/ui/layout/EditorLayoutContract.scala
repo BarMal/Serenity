@@ -385,7 +385,9 @@ object EditorLayoutContract:
       .toMap
     val aboveCursorOverlayRects = calculatedLayout.aboveCursorOverlayStack
     val belowCursorOverlayRects = calculatedLayout.belowCursorOverlayStack
-    val floatingOverlayRects    = aboveCursorOverlayRects ++ belowCursorOverlayRects
+    val menuIds                 = ContextMenuChain.of(state).map(_._1.id).toSet
+    val menuRects               = calculatedLayout.cornerOverlayStack.filter((id, _) => menuIds.contains(id))
+    val floatingOverlayRects    = aboveCursorOverlayRects ++ belowCursorOverlayRects ++ menuRects
     val floatingGeometryById = floatingOverlayRects.flatMap {
       case (surfaceId, frameRect) =>
         state
@@ -499,18 +501,25 @@ object EditorLayoutContract:
               itemTargetRowsFor(content, state),
               showKeyHintsFor(content, state)
             )
-    Option.when(
-      resolved.header.nonEmpty || resolved.rows.nonEmpty || resolved.footer.nonEmpty || resolved.keyHintRow.nonEmpty
-    )(
-      surfaceGeometry(
-        surface.content,
-        frameRect,
-        resolved,
-        itemGapRowsFor(surface.content, state),
-        itemTargetRowsFor(surface.content, state),
-        headerGapFor(surface.content, state)
+    Option
+      .when(
+        resolved.header.nonEmpty || resolved.rows.nonEmpty || resolved.footer.nonEmpty || resolved.keyHintRow.nonEmpty
+      )(
+        surfaceGeometry(
+          surface.content,
+          frameRect,
+          resolved,
+          itemGapRowsFor(surface.content, state),
+          itemTargetRowsFor(surface.content, state),
+          headerGapFor(surface.content, state)
+        )
       )
-    )
+      .map(geometry =>
+        surface.content match
+          case SurfaceContent.ContextMenu(menu) if !collapsed =>
+            geometry.copy(rowSlots = ContextMenuSurfaceComposition.rowSlots(menu, frameRect, state))
+          case _ => geometry
+      )
 
   private def headerGapFor(content: SurfaceContent, state: AppState): Boolean =
     content match

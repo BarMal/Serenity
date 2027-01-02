@@ -180,7 +180,7 @@ object TerminalInputHandler:
     inputRouter: InputRouter[IO, Event],
     systemClipboard: SystemClipboard[IO],
     seedBytes: Array[Byte] = Array.emptyByteArray,
-    wheelScrollLines: Int = InputConfig().wheelScrollLines,
+    wheelScrollLines: () => Int = () => InputConfig().wheelScrollLines,
     escDeadline: FiniteDuration = EscDisambiguationDeadline,
     readerOverride: Option[NonBlockingReader] = None,
     metrics: TerminalInputMetrics = TerminalInputMetrics.Disabled,
@@ -395,7 +395,7 @@ object TerminalInputHandler:
     systemClipboard: SystemClipboard[IO],
     seedBytes: Array[Byte],
     focusCallback: AtomicReference[Option[Boolean => Unit]],
-    wheelScrollLines: Int,
+    wheelScrollLines: () => Int,
     metrics: TerminalInputMetrics
   ): IO[Unit] =
 
@@ -411,7 +411,8 @@ object TerminalInputHandler:
           latestMovement.set(None) >> queue.offer(Some(QueuedInput.Direct(InsertText(text))))
       case DecodedToken.Mouse(event) => enqueueMouse(event)
       case DecodedToken.WheelNotch(col, row, down) =>
-        val scroll = MouseWheel(col, row, if down then wheelScrollLines else -wheelScrollLines)
+        val lines  = wheelScrollLines()
+        val scroll = MouseWheel(col, row, if down then lines else -lines)
         latestMovement.set(None) >> queue.offer(Some(QueuedInput.Direct(scroll)))
       case DecodedToken.Pasted(text) =>
         // The "paste event path": write the pasted text where a Ctrl+V paste would have left it, then emit the

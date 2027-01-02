@@ -82,6 +82,14 @@ class MouseTargetCacheSpec extends AnyFlatSpec with Matchers:
     scene.layoutKeyFor(quiet, ViewportSize(80, 24)).derivedStatusLineSurface shouldBe quiet.floatingStatusLineSurface
   }
 
+  it should "hold the cursor gap the palette is placed with, in a terminal too" in {
+    val window   = stateWith(Buffer.fromString(bufferId, "alpha"))
+    val terminal = window.copy(runtime = window.runtime.copy(capabilities = FrontendCapabilities.tui()))
+    for state <- List(window, terminal) do
+      authoritativeScene.layoutKeyFor(state, ViewportSize(80, 24)).commandRunnerCursorGapRows shouldBe
+        state.effectiveCommandRunnerCursorGapRows
+  }
+
   it should "cache full editor pane layouts for mouse hit testing" in {
     val config = AppConfig.default.withTextAreaInsets(TextAreaInsets.percent(0.15, 0.10))
     val state  = stateWith(Buffer.fromString(bufferId, "alpha\nbeta"), config)

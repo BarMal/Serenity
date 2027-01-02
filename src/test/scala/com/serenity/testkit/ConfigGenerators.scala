@@ -105,10 +105,13 @@ object ConfigGenerators:
       paneWidth    <- Gen.choose(1, 200)
       tabSize      <- Gen.choose(IndentationSettings.MinTabSize, IndentationSettings.MaxTabSize)
       insertSpaces <- Gen.oneOf(true, false)
+      liveSearch   <- Gen.oneOf(true, false)
+      settleDelay  <- Gen.choose(0L, 5000L)
     yield EditorConfig(
       fontConfig = fonts,
       minimumPaneWidth = paneWidth,
-      indentation = IndentationSettings(tabSize, insertSpaces)
+      indentation = IndentationSettings(tabSize, insertSpaces),
+      find = FindConfig(liveSearch, settleDelay)
     )
 
   val genLargeFilePolicy: Gen[LargeFilePolicy] =
@@ -399,6 +402,7 @@ object ConfigGenerators:
       noticeTint          <- oneOfEnum(NoticeTint.values)
       noticeAccentBar     <- Gen.oneOf(true, false)
       menuDividers        <- Gen.oneOf(true, false)
+      menuContents        <- oneOfEnum(ContextMenuContents.values)
       numberDivider       <- oneOfEnum(LineNumberDivider.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
@@ -416,6 +420,9 @@ object ConfigGenerators:
       groupPreviews <- Gen.oneOf(true, false)
       resultCount   <- Gen.oneOf(true, false)
       underline     <- Gen.oneOf(true, false)
+      headings      <- Gen.oneOf(true, false)
+      completing    <- Gen.oneOf(true, false)
+      recentCount   <- Gen.choose(SurfaceConfig.MinPaletteRecentCount, SurfaceConfig.MaxPaletteRecentCount)
       peekEnabled   <- Gen.oneOf(true, false)
       peekModifier  <- oneOfEnum(Modifier.values)
       peekTapWindow <- Gen.choose(
@@ -468,6 +475,7 @@ object ConfigGenerators:
       noticeTint = noticeTint,
       noticeAccentBar = noticeAccentBar,
       contextMenuDividers = menuDividers,
+      contextMenuContents = menuContents,
       lineNumberDivider = numberDivider,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,
@@ -479,6 +487,9 @@ object ConfigGenerators:
       settingsGroupPreviews = groupPreviews,
       paletteResultCount = resultCount,
       paletteUnderlineMatches = underline,
+      paletteSectionHeadings = headings,
+      paletteRecentCount = recentCount,
+      paletteInlineCompletion = completing,
       commandRunnerCursorPeekEnabled = peekEnabled,
       commandRunnerCursorPeekModifier = peekModifier,
       commandRunnerCursorPeekTapWindowMillis = peekTapWindow,

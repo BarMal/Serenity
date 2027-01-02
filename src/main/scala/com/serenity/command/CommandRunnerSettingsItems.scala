@@ -1,5 +1,7 @@
 package com.serenity.command
 
+import java.util.regex.Pattern
+
 import com.serenity.config.*
 import com.serenity.lsp.config.LanguageId
 import com.serenity.ui.fonts.FontLoader.TextScaleMode
@@ -391,6 +393,8 @@ object CommandRunnerSettingsItems:
       hint = Some(hint)
     )
 
+  private val FamilyIdGap = Pattern.compile("[^a-z0-9]+")
+
   private[command] def fontFamilyGroupItem(
     id: String,
     label: String,
@@ -404,7 +408,7 @@ object CommandRunnerSettingsItems:
       case (family, index) =>
         CommandSurfaceItem.CommandItem(
           Command.typed(
-            s"$id-$index-${family.toLowerCase.replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")}",
+            s"$id-$index-${FamilyIdGap.matcher(family.toLowerCase).replaceAll("-").stripPrefix("-").stripSuffix("-")}",
             hint,
             intent(family),
             CommandCategory.Settings,

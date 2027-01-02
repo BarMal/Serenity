@@ -75,8 +75,18 @@ final private[manager] class StateManagerEditIntentEffects(
             resultSet.results,
             resultSet.currentIndex,
             found.options,
-            resultSet.capped
+            resultSet.capped,
+            origin = Some(FindOrigin(caret, buffer.viewport))
           )
         }
       }
-      .getOrElse(Modal.Find(TextField(), Vector.empty, 0))
+      .getOrElse(
+        Modal.Find(
+          TextField(),
+          Vector.empty,
+          0,
+          origin = activeEditorBufferId(state)
+            .flatMap(state.persisted.buffers.get)
+            .flatMap(buffer => buffer.editing.cursorPositions.headOption.map(FindOrigin(_, buffer.viewport)))
+        )
+      )

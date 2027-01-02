@@ -155,7 +155,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     rect.bottom should be <= paneRect.bottom
   }
 
-  it should "place compact command runner overlays directly below the cursor row" in {
+  it should "place compact command runner overlays directly below the cursor's text line" in {
     val base = baseState()
     val state = base.copy(
       persisted = base.persisted.copy(config =
@@ -187,7 +187,11 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
     val rect = layout.belowCursorOverlayRect.getOrElse(fail("Expected command runner overlay"))
 
-    rect.y shouldBe caretRowOf(state, layout, CursorPosition(6, 18)) + 1
+    val lineBottomRow = LayoutEngine
+      .laidOutPanes(state, layout)
+      .anchorBottomRow(paneId, CursorPosition(6, 18))
+      .getOrElse(fail("Expected the caret's line to be painted"))
+    rect.y shouldBe math.max(caretRowOf(state, layout, CursorPosition(6, 18)) + 1, lineBottomRow)
   }
 
   it should "use the explicit command runner cursor gap instead of the interface gap" in {
@@ -495,7 +499,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     layout.floatingOverlayOffsetRows(SurfaceId("command-runner")) shouldBe 0.5
   }
 
-  it should "size a find overlay to fit its header, query row, result, and footer" in {
+  it should "size a find overlay to fit its header, query row and footer" in {
     val base = baseState()
     val state = base.copy(
       runtime = base.runtime.copy(uiSurfaces =
@@ -513,7 +517,7 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
     val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
-    layout.belowCursorOverlayRect.map(_.height) shouldBe Some(6)
+    layout.belowCursorOverlayRect.map(_.height) shouldBe Some(5)
   }
 
   it should "size a close prompt overlay to fit its text and density-aware action targets" in {
@@ -538,8 +542,10 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  // Five rows -- two fields, the actions, the scope and the status -- of 21 or 27 px and 8 px of padding above and below
+  // them are 121 or 151 px, which take 8 or 10 cells of 16 px.
   it should "size a replace overlay to fit fields, actions, scope, and status" in
-    List(InterfaceDensity.Comfortable, InterfaceDensity.Spacious).foreach { density =>
+    List(InterfaceDensity.Comfortable -> 8, InterfaceDensity.Spacious -> 10).foreach { (density, cells) =>
       val modal = Modal.ReplaceWorkflow(ReplaceWorkflowState(statusMessage = Some("3 matches will be replaced")))
       val base  = baseState()
       val state = base.copy(
@@ -557,8 +563,6 @@ class CursorOverlayLayoutSpec extends AnyFlatSpec with Matchers:
 
       val layout = LayoutEngine.calculateLayout(state, ViewportSize(100, 30))
 
-      layout.belowCursorOverlayRect.map(_.height) shouldBe Some(
-        ModalSurfaceComposition.frameHeight(modal, targetRows = 2, width = 72)
-      )
+      layout.belowCursorOverlayRect.map(_.height) shouldBe Some(cells)
     }
 end CursorOverlayLayoutSpec

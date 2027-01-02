@@ -42,7 +42,7 @@ object PaneTextLayout:
     val memos            = wrappedLines.layoutMemos
     val gridMetrics      = cellMetrics.getOrElse(TextLayoutSnapshot.cellMetricsOf(codeFont, memos))
     val surfaceConfig    = state.persisted.config.surfaceConfig
-    val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
+    val columnModeActive = ColumnMode.shows(state, buffer)
     val font             = if buffer.usesTextFont then textFont else codeFont
     val fontMetrics      = cellMetrics.getOrElse(TextLayoutSnapshot.cellMetricsOf(font, memos))
     val width            = contentRect.width * gridMetrics.charWidth
@@ -52,7 +52,7 @@ object PaneTextLayout:
         buffer,
         contentRect,
         surfaceConfig.wordWrapEnabled,
-        columnModeEnabled = surfaceConfig.columnModeEnabled,
+        columnModeEnabled = columnModeActive,
         surfaceConfig,
         ProseColumn.wrapCells(state)
       )

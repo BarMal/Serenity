@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
 import cats.effect.unsafe.IORuntime
-import com.serenity.keystroke.events.{PageDown, ScrollDown}
+import com.serenity.keystroke.events.{Event, ModalInsertChar, PageDown, ScrollDown, ToggleCommandRunner}
 import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.state.manager.{DamageProducer, RenderCaches}
@@ -184,12 +184,16 @@ private[perf] object SkiaGlFrameBenchmarks:
       )
     ) ++ scrollRow
 
-  /** The states the novel rows step between: a key typed mid-chapter, three lines scrolled, then a page down. */
+  /** The states the novel rows step between: a key typed mid-chapter, three lines scrolled, a page down, then a letter
+    * typed in the palette opened over that page.
+    */
   final private[perf] case class NovelFrames(
       typedBefore: AppState,
       typed: AppState,
       scrolled: AppState,
-      paged: AppState
+      paged: AppState,
+      paletteBefore: AppState,
+      paletteTyped: AppState
   )
 
   private val NovelChapter = 15
@@ -205,8 +209,14 @@ private[perf] object SkiaGlFrameBenchmarks:
     val (typedBefore, typed) = TypingTransition.of(stateManager)
     stateManager.applyEvent(ScrollDown(3)).unsafeRunSync()
     val scrolled = stateManager.getCurrentState.unsafeRunSync()
-    stateManager.applyEvent(PageDown).unsafeRunSync()
-    NovelFrames(typedBefore, typed, scrolled, stateManager.getCurrentState.unsafeRunSync())
+    def after(event: Event): AppState =
+      stateManager.applyEvent(event).unsafeRunSync()
+      stateManager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+      stateManager.getCurrentState.unsafeRunSync()
+    val paged         = after(PageDown)
+    val _             = after(ToggleCommandRunner)
+    val paletteBefore = after(ModalInsertChar('s'))
+    NovelFrames(typedBefore, typed, scrolled, paged, paletteBefore, after(ModalInsertChar('a')))
 
   /** Each row repaints the frame it steps from before it is timed, so it starts from what its first step expects
     * whatever row ran on the arm before it.
@@ -248,11 +258,12 @@ private[perf] object SkiaGlFrameBenchmarks:
     val typing   = ("typing_frame_2x", novel.typedBefore, novel.typed, true)
     val scroll   = ("scroll_frame_2x", novel.typed, novel.scrolled, true)
     val pageDown = ("page_down_frame_2x", novel.scrolled, novel.paged, false)
+    val palette  = ("palette_key_2x", novel.paletteBefore, novel.paletteTyped, true)
     // No CPU scroll row, for the reason benchmarks gives below.
-    val onCpu = List(typing, pageDown).map { (frame, from, to, partial) =>
+    val onCpu = List(typing, pageDown, palette).map { (frame, from, to, partial) =>
       novelRow(s"skia_gl.novel.cpu_raster.$frame", cpu, from, to, partial, () => ())
     }
-    val onGl = List(typing, scroll, pageDown).flatMap { (frame, from, to, partial) =>
+    val onGl = List(typing, scroll, pageDown, palette).flatMap { (frame, from, to, partial) =>
       List(
         novelRow(s"skia_gl.novel.gl.$frame", gl, from, to, partial, () => ()),
         novelRow(s"skia_gl.novel.gl.$frame.gpu_finished", gl, from, to, partial, gpuFinished)

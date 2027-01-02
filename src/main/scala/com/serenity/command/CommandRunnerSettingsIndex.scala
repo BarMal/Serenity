@@ -39,15 +39,11 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
 
   def matchingSettingsResults(term: String): List[CommandSurfaceItem] =
     val lowerTerm = CommandRunnerSearch.normalizedSearchTerm(term)
-    if lowerTerm.length < 3 then Nil
+    if !CommandRunnerSearch.searchesSettings(term) then Nil
     else
-      val leafResults = matchingSettingLeaves(lowerTerm)
-      exactSettingsGroup(lowerTerm) match
-        case Some(exactGroup) => List(exactGroup)
-        case None if leafResults.exists(CommandRunnerSearch.isExactSettingsTarget(_, lowerTerm)) =>
-          leafResults.filter(CommandRunnerSearch.isExactSettingsTarget(_, lowerTerm))
-        case None if CommandRunnerSearch.isSpecificSettingQuery(lowerTerm) && leafResults.nonEmpty => leafResults
-        case None => matchingSettingsGroups(lowerTerm)
+      val exactGroup = exactSettingsGroup(lowerTerm).toList
+      val groups     = matchingSettingsGroups(lowerTerm).filterNot(exactGroup.contains)
+      exactGroup ++ matchingSettingLeaves(lowerTerm, anyGroupMatches = exactGroup.nonEmpty || groups.nonEmpty) ++ groups
 
   private def exactSettingsGroup(term: String): Option[CommandSurfaceItem.GroupItem] =
     def matches(group: SearchableGroup): Boolean = group.label == term || group.id == term
@@ -58,31 +54,37 @@ final class CommandRunnerSettingsIndex(val inputs: CommandRunnerSettingsIndex.In
       .orElse(searchableGroups.find(matches))
       .map(_.group)
 
+  // A group answers for its own name and hint only: its settings are listed themselves, above it. Its hint must hold
+  // the query as written, since a hint is a sentence that holds many words. The global copy of a group comes before a
+  // preset page's copy of the same group.
   private def matchingSettingsGroups(lowerTerm: String): List[CommandSurfaceItem.GroupItem] =
-    val matchingGroups = searchableGroups.zipWithIndex
-      .flatMap {
-        case (searchable, index) =>
-          val groupMatch = searchable.searchText.contains(lowerTerm)
-          val childMatch = searchable.childSearchTexts.exists(_.contains(lowerTerm))
-          Option.when(groupMatch || childMatch)(
-            searchable.group -> (settingsSearchRank(searchable.group, lowerTerm, groupMatch), index)
-          )
-      }
-      .sortBy { case (group, (rank, index)) => (rank, index, group.id) }
-    val directGlobalGroups = matchingGroups.collect {
-      case (group, _) if !group.id.startsWith("settings-preset-") && group.children.exists {
-            case _: CommandSurfaceItem.GroupItem => false
-            case _                               => true
-          } =>
-        group
-    }
-    if directGlobalGroups.size == 1 then directGlobalGroups
-    else directGlobalGroups ++ matchingGroups.map(_._1).filterNot(group => directGlobalGroups.contains(group))
+    val terms                  = lowerTerm.split(" ").filter(_.nonEmpty).toList
+    def allMatch(text: String) = terms.nonEmpty && terms.forall(text.contains)
+    def rank(searchable: SearchableGroup): Option[Int] =
+      if searchable.label.startsWith(lowerTerm) then Some(0)
+      else if allMatch(searchable.named) then Some(1)
+      else Option.when(searchable.searchText.contains(lowerTerm))(2)
+    searchableGroups.zipWithIndex
+      .flatMap((searchable, index) =>
+        rank(searchable).map(searchable.group -> (searchable.group.id.startsWith("settings-preset-"), _, index))
+      )
+      .sortBy(_._2)
+      .map(_._1)
 
-  private def matchingSettingLeaves(term: String): List[CommandSurfaceItem.SettingSearchItem] =
+  // A setting found only in a generated explanation is listed only when nothing else is, a group included.
+  private def matchingSettingLeaves(
+    term: String,
+    anyGroupMatches: Boolean
+  ): List[CommandSurfaceItem.SettingSearchItem] =
     val terms = term.split(" ").filter(_.nonEmpty).toList
-    searchableLeaves
-      .flatMap(leaf => CommandRunnerSearch.settingSearchRank(leaf.haystack, term, terms).map(leaf.searchItem -> _))
+    val ranked = searchableLeaves
+      .flatMap(leaf =>
+        CommandRunnerSearch
+          .settingSearchRank(leaf.haystack, term, terms)
+          .map(leaf.searchItem -> choiceRank(leaf, term, _))
+      )
+    val better = ranked.filter(_._2 < CommandRunnerSearch.LastResortRank)
+    (if better.nonEmpty || anyGroupMatches then better else ranked)
       .sortBy { case (item, rank) => (rank, item.breadcrumb, item.targetItemId) }
       .map(_._1)
       .distinctBy(_.targetItemId)
@@ -105,9 +107,9 @@ object CommandRunnerSettingsIndex:
   final private case class SearchableGroup(
       group: CommandSurfaceItem.GroupItem,
       label: String,
+      named: String,
       id: String,
-      searchText: String,
-      childSearchTexts: List[String]
+      searchText: String
   )
 
   private object SearchableGroup:
@@ -116,16 +118,15 @@ object CommandRunnerSettingsIndex:
       SearchableGroup(
         group = group,
         label = CommandRunnerSearch.normalizedSearchTerm(group.label),
+        named = CommandRunnerSearch.normalizedSearchTerm(s"${group.label} ${CommandRunnerSearch.keywordsOf(group.id)}"),
         id = CommandRunnerSearch.normalizedSearchTerm(group.id),
-        searchText = CommandRunnerSearch.directGroupSearchText(group),
-        childSearchTexts = group.children.collect {
-          case child if !isGroup(child) => CommandRunnerSearch.directItemSearchText(child)
-        }
+        searchText = CommandRunnerSearch.directGroupSearchText(group)
       )
 
   final private case class SettingLeaf(
       item: CommandSurfaceItem,
       isPresetScoped: Boolean,
+      isPickerChoice: Boolean,
       haystack: CommandRunnerSearch.SettingHaystack,
       searchItem: CommandSurfaceItem.SettingSearchItem
   )
@@ -136,37 +137,47 @@ object CommandRunnerSettingsIndex:
     ancestorLabels: List[String]
   ): List[SettingLeaf] =
     group.children.flatMap {
+      // A value picker given search keywords (Text Font) is listed as the setting row it is in its parent, so the
+      // words for it find the row rather than only its choices, which count only by their exact names.
       case child: CommandSurfaceItem.GroupItem =>
-        leavesOf(child, ancestorIds :+ group.id, ancestorLabels :+ group.label)
-      case child =>
-        val breadcrumb     = (("Settings" :: ancestorLabels) :+ group.label).mkString(" > ")
-        val isPresetScoped = ancestorIds.contains("settings-ui-presets") || group.id == "settings-ui-presets"
-        List(
-          SettingLeaf(
-            item = child,
-            isPresetScoped = isPresetScoped,
-            haystack = CommandRunnerSearch.SettingHaystack.of(child, breadcrumb),
-            searchItem = CommandSurfaceItem.SettingSearchItem(
-              id = s"settings-search:${child.id}",
-              targetGroupId = group.id,
-              targetItemId = child.id,
-              label = CommandRunnerSearch.itemLabel(child),
-              breadcrumb = breadcrumb,
-              effectiveValue = CommandRunnerSearch.itemEffectiveValue(child),
-              sourceScope = if isPresetScoped then "Preset" else "Global",
-              category = CommandCategory.Settings,
-              hint = CommandRunnerSearch.itemHint(child)
-            )
-          )
-        )
+        val pickerRow = isValuePickerGroup(child) && CommandRunnerSearch.keywordsOf(child.id).nonEmpty
+        Option.when(pickerRow)(leafOf(group, child, ancestorIds, ancestorLabels)).toList ++
+          leavesOf(child, ancestorIds :+ group.id, ancestorLabels :+ group.label)
+      case child => List(leafOf(group, child, ancestorIds, ancestorLabels))
     }
 
-  private def settingsSearchRank(group: CommandSurfaceItem.GroupItem, term: String, groupMatch: Boolean): Int =
-    val label = group.label.toLowerCase
-    if groupMatch && label == term then 0
-    else if groupMatch && label.startsWith(term) then 1
-    else if groupMatch then 2
-    else 3
+  private def leafOf(
+    group: CommandSurfaceItem.GroupItem,
+    child: CommandSurfaceItem,
+    ancestorIds: List[String],
+    ancestorLabels: List[String]
+  ): SettingLeaf =
+    val breadcrumb     = (("Settings" :: ancestorLabels) :+ group.label).mkString(" > ")
+    val isPresetScoped = ancestorIds.contains("settings-ui-presets") || group.id == "settings-ui-presets"
+    SettingLeaf(
+      item = child,
+      isPresetScoped = isPresetScoped,
+      isPickerChoice = isValuePickerGroup(group),
+      haystack = CommandRunnerSearch.SettingHaystack.of(child, breadcrumb),
+      searchItem = CommandSurfaceItem.SettingSearchItem(
+        id = s"settings-search:${child.id}",
+        targetGroupId = group.id,
+        targetItemId = child.id,
+        label = CommandRunnerSearch.itemLabel(child),
+        breadcrumb = breadcrumb,
+        effectiveValue = CommandRunnerSearch.itemEffectiveValue(child),
+        sourceScope = if isPresetScoped then "Preset" else "Global",
+        category = CommandCategory.Settings,
+        hint = CommandRunnerSearch.itemHint(child)
+      )
+    )
+
+  // A picker's choice (a font family, a buffer language) is one of its row's values: found by its exact name, as
+  // "markdown" finds Buffer Language > Markdown, and otherwise only when nothing else is, so "Unifont" never crowds the
+  // font settings out of a search for "font".
+  private def choiceRank(leaf: SettingLeaf, term: String, rank: Int): Int =
+    val exact = leaf.haystack.label == term || leaf.haystack.id == term
+    if leaf.isPickerChoice && !exact then CommandRunnerSearch.LastResortRank else rank
 
   // issue #1060: a family-of-CommandItems picker (e.g. `code-font`, `rich-text-font-family`) is an inline value
   // editor embedded in its parent settings row, not an independent navigable settings section -- it has no children
@@ -179,11 +190,6 @@ object CommandRunnerSettingsIndex:
       case _: CommandSurfaceItem.CommandItem => true
       case _                                 => false
     }
-
-  private def isGroup(item: CommandSurfaceItem): Boolean =
-    item match
-      case _: CommandSurfaceItem.GroupItem => true
-      case _                               => false
 
   private def distinctGroupsBelow(groups: List[CommandSurfaceItem.GroupItem]): List[CommandSurfaceItem.GroupItem] =
     def loop(level: List[CommandSurfaceItem.GroupItem]): List[CommandSurfaceItem.GroupItem] =

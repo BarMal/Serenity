@@ -1,7 +1,7 @@
 package com.serenity.ui.skia
 
 import com.serenity.testkit.TestFontSpecs
-import com.serenity.ui.fonts.LogicalFontFamilies
+import com.serenity.ui.fonts.{BundledFamily, LogicalFontFamilies}
 import com.serenity.ui.renderer.FontSpec
 import org.jetbrains.skia.{Font as SkFont, FontMgr, FontStyleSet, Typeface}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -9,7 +9,8 @@ import org.scalatest.matchers.should.Matchers
 
 /** The face a family's font is drawn in is the one Skia's own style matching picks for the weight and slant asked for:
   * an independent oracle, not what any other font stack reports. Only real families are compared: the set a logical
-  * alias such as `Serif` names mixes families, which Skia's matching ranks across.
+  * alias such as `Serif` names mixes families, which Skia's matching ranks across. A family the application bundles is
+  * drawn from the bundle instead, even where the machine has its own copy (#2788).
   */
 class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
 
@@ -32,7 +33,7 @@ class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
     )
 
   private val families =
-    List("Inter", "DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono", "Liberation Serif", "Noto Sans")
+    List("Inter", "DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono", "Liberation Serif")
 
   for
     family                <- families;
@@ -51,6 +52,34 @@ class SkiaTypefaceChoiceSpec extends AnyFlatSpec with Matchers:
       withClue(s"chosen ${describe(chosen)}, Skia matches ${describe(oracle)}: ")(
         describe(chosen) shouldBe describe(oracle)
       )
+    }
+
+  /** The `head` table, whose checksum covers the whole file: another release of a family has the same names and may
+    * measure the same.
+    */
+  private def fileOf(face: Typeface): List[Byte] =
+    Option(face.getTableData("head"))
+      .map(_.getBytes.toList)
+      .getOrElse(fail(s"${face.getFamilyName} has no head table"))
+
+  for
+    family <- BundledFamily.all
+    (style, bold, italic) <- List(
+      ("Regular", false, false),
+      ("Bold", true, false),
+      ("Italic", false, true),
+      ("BoldItalic", true, true)
+    )
+  do
+    s"A $style ${family.name} font" should "be drawn in the bundled file, whatever copy the system has" in {
+      val resource = s"/fonts/${family.filePrefix}-$style.ttf"
+      val bundled  = TestBundledTypefaces.load(resource).getOrElse(fail(s"$resource is not on the classpath"))
+      val spec     = FontSpec(family.name, family.name, 14f, bold, italic, ligatures = false, strikethrough = false)
+      val chosen   = SkiaTypefaces.fontFor(spec).getTypeface
+      withClue(s"chosen ${describe(chosen)}, bundled ${describe(bundled)}: ") {
+        describe(chosen) shouldBe describe(bundled)
+        fileOf(chosen) shouldBe fileOf(bundled)
+      }
     }
 
   for

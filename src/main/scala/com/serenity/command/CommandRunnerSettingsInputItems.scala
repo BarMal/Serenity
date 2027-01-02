@@ -111,18 +111,6 @@ object CommandRunnerSettingsInputItems:
         category = CommandCategory.Edit
       ),
       CommandSurfaceItem.InputItem(
-        id = "add-placeholder",
-        label = "Add Placeholder",
-        hint = "Note for the placeholder",
-        currentValue = "",
-        kind = CommandSurfaceItem.InputKind.FreeText,
-        parse = text =>
-          CommandRunnerSettingsTextParsing
-            .nonEmptyText(text)
-            .map(commandIntentArg => CommandIntent.Placeholders(PlaceholderIntent.AddPlaceholder(commandIntentArg))),
-        category = CommandCategory.Edit
-      ),
-      CommandSurfaceItem.InputItem(
         id = "word-goal",
         label = "Word Goal",
         hint = "Target word count, or \"auto\"/blank to clear",
@@ -162,6 +150,7 @@ object CommandRunnerSettingsInputItems:
       ) ++
       CommandRunnerSettingsInputItemsSummon.items(config.summon) ++
       CommandRunnerSettingsInputItemsUiLayout.indentationItems(config.indentation.tabSize) ++
+      CommandRunnerSettingsInputItemsUiLayout.paletteItems(config.surfaceConfig.paletteRecentCount) ++
       CommandRunnerSettingsInputItemsUiLayout.lineNumberSpacingItems(
         v.lineNumberMarginLeftValue,
         v.lineNumberMarginRightValue,

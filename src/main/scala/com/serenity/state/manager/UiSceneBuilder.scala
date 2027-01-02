@@ -26,10 +26,8 @@ private[serenity] object UiSceneBuilder:
     textFont: FontSpec,
     cellMetrics: Option[CellMetrics]
   ): UiSceneSnapshot =
-    val layout           = LayoutEngine.calculateLayoutWithUI(state, viewportSize)
-    val base             = UiSceneSnapshot.from(state, layout, viewportSize)
-    val surfaceConfig    = state.persisted.config.surfaceConfig
-    val columnModeActive = surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled
+    val layout = LayoutEngine.calculateLayoutWithUI(state, viewportSize)
+    val base   = UiSceneSnapshot.from(state, layout, viewportSize)
     val perPane = base.paneLayouts.flatMap {
       case (paneId, paneLayout) =>
         for
@@ -47,7 +45,7 @@ private[serenity] object UiSceneBuilder:
             wrappedLines
           )
           val scroll =
-            Option.when(!columnModeActive && ScrollbarLayout.hasBar(state, paneLayout))(
+            Option.when(ScrollbarLayout.hasBar(state, paneLayout, Some(paneId)))(
               ScrollKey(laidOut.widthPx, buffer.document.contentVersion) -> paneScroll(
                 state,
                 buffer,

@@ -10,6 +10,10 @@ import org.scalatest.matchers.should.Matchers
 
 class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers:
 
+  // The menus write Meta as Cmd on macOS, so Replace's Mac binding reads differently there.
+  private val metaAltF =
+    if HotkeyOverrides.runningOs.toLowerCase(java.util.Locale.ROOT).contains("mac") then "Alt+Cmd+F" else "Alt+Meta+F"
+
   "SurfaceContentResolver" should "resolve command palettes into search chrome, highlighted rows, and scroll metadata once typing begins" in {
     val commands = List(
       Command.typed("open", "Open file", CommandIntent.File(FileIntent.OpenFile)),
@@ -33,7 +37,7 @@ class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers
     floating.header.flatMap(_.cursorColumn) shouldBe Some("search: open file".length)
     floating.rows.exists(_.selected) shouldBe true
     floating.rows.headOption.map(_.layout) match
-      case Some(OverlayRowLayout.List(_, parts)) => parts.trailing.map(_.text) shouldBe Some("Edit  ctrl+o")
+      case Some(OverlayRowLayout.List(_, parts)) => parts.trailing.map(_.text) shouldBe Some("Edit  Ctrl+O")
       case other                                 => fail(s"expected a list row, got $other")
     floating.rows should have size 2
     floating.rows.head.plainText should include("Open")
@@ -54,10 +58,10 @@ class SurfaceContentResolverCommandPaletteSpec extends AnyFlatSpec with Matchers
     )
 
     resolved.rows.find(_.plainText.startsWith("Find")).map(_.segments.map(_.text)) shouldBe Some(
-      List("Find", "Find text in the current file.", "ctrl+alt+f")
+      List("Find", "Find text in the current file.", "Ctrl+Alt+F")
     )
     resolved.rows.find(_.plainText.startsWith("Replace")).map(_.segments.map(_.text)) shouldBe Some(
-      List("Replace", "Find and replace text in the current file.", "alt+meta+f")
+      List("Replace", "Find and replace text in the current file.", metaAltF)
     )
   }
 

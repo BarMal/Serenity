@@ -5,6 +5,7 @@ import cats.syntax.all.*
 import com.serenity.keystroke.events.*
 import com.serenity.rope.{Balance, Rope}
 import com.serenity.state.models.*
+import com.serenity.state.reducers.ModalEventReducer
 import com.serenity.testkit.ReleasesStateManagers
 import com.serenity.ui.renderer.RendererHighlights
 import org.scalatest.flatspec.AnyFlatSpec
@@ -47,6 +48,9 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
         )
       case _ => fail("the scenario has no active editor pane")
 
+  private def shownMatch(driver: UiScenarioDriver): Option[FindResult] =
+    ModalEventReducer.shownFindMatch(driver.state.unsafeRunSync())
+
   private def settle(driver: UiScenarioDriver)(events: Event*): Unit =
     (events.toList.traverse_(driver.dispatch) >> driver.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
 
@@ -56,7 +60,8 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
 
     settle(driver)(OpenFind)
     settle(driver)("needle".map(InsertChar(_))*)
-    caret(driver) shouldBe CursorPosition(2, 0)
+    caret(driver) shouldBe CursorPosition(1, 2)
+    shownMatch(driver) shouldBe Some(FindResult(2, 0))
 
     val theme       = driver.state.unsafeRunSync().persisted.theme
     val frame       = driver.renderFrame("find-matches-painted").unsafeRunSync()
@@ -66,7 +71,8 @@ class FindUiScenarioSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
     frame.evidence.drawnText.map(_.text).exists(_.contains("[ ] case")) shouldBe true
 
     settle(driver)(ModalToggleFindOption(FindOption.MatchCase))
-    caret(driver) shouldBe CursorPosition(4, 0)
+    caret(driver) shouldBe CursorPosition(1, 2)
+    shownMatch(driver) shouldBe Some(FindResult(4, 0))
     val matchCaseFrame = driver.renderFrame("find-match-case").unsafeRunSync()
     matchCaseFrame.evidence.drawnText.map(_.text).exists(_.contains("[x] case")) shouldBe true
 

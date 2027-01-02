@@ -23,7 +23,11 @@ final case class ListChoice(
     // Laid out in label/detail/hint columns even without a hint, as every row of the command picker is.
     columns: Boolean = false,
     // The indices in `label` the query matched, underlined when shown.
-    matched: Vector[Int] = Vector.empty
+    matched: Vector[Int] = Vector.empty,
+    // The heading this choice is listed under; choices without one are listed without headings.
+    section: Option[String] = None,
+    // Whether a completing query may finish as this label: not a settings hit, whose label is a path to a setting.
+    completable: Boolean = true
 )
 
 /** What a picker's choices are recomputed from each time its query changes -- see [[ListPickerSearch.refreshed]]. Data
@@ -81,13 +85,27 @@ final case class ListPicker(
     // Whether a non-empty query's row ends with how many choices it matched.
     countResults: Boolean = false,
     // Whether the source kept only its top matches, so the count is the least the query matched.
-    countIsLowerBound: Boolean = false
+    countIsLowerBound: Boolean = false,
+    // Whether the query offers to finish as the highlighted choice's label (`ui.palette.inline_completion`).
+    inlineCompletion: Boolean = false
 ):
   def selectedChoice: Option[ListChoice] = items.toOption.flatMap(_.selectedItem)
 
   def isPendingOn(command: Command): Boolean = pending.exists(_.action == command)
 
   def queryText: String = query.fold("")(_.text)
+
+  /** The label the query would finish as: the highlighted choice's, when it starts with the query (ignoring case) and
+    * runs past it, while the caret ends the query with nothing selected -- so it never names a choice Enter would not
+    * run, nor completes text the caret is not at.
+    */
+  def completion: Option[String] =
+    for
+      field  <- query.filter(field => inlineCompletion && field.selection.isEmpty && field.caret == field.text.length)
+      choice <- selectedChoice.filter(_.completable)
+      if field.text.nonEmpty && choice.label.length > field.text.length &&
+        choice.label.regionMatches(true, 0, field.text, 0, field.text.length)
+    yield choice.label
 
   def hasMore: Boolean = source.exists(_.hasMore)
 

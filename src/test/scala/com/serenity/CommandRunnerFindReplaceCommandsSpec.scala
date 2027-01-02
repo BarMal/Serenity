@@ -80,7 +80,14 @@ class CommandRunnerFindReplaceCommandsSpec extends AnyFlatSpec with Matchers wit
 
     updatedState.commandRunnerSurface shouldBe None
     modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of(""), Vector.empty, 0))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of(""),
+          Vector.empty,
+          0,
+          origin = Some(FindOrigin(cursor, updatedState.persisted.buffers(BufferId(0)).viewport))
+        )
+      )
     )
     modalSurface.map(_.presentation) shouldBe Some(
       SurfacePresentation.Floating(Some(cursor), SurfacePlacement.BelowCursor)
@@ -113,7 +120,14 @@ class CommandRunnerFindReplaceCommandsSpec extends AnyFlatSpec with Matchers wit
 
     updatedState.commandRunnerSurface shouldBe None
     modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of("alpha"), Vector(FindResult(0, 0), FindResult(2, 0)), 1))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of("alpha"),
+          Vector(FindResult(0, 0), FindResult(2, 0)),
+          1,
+          origin = Some(FindOrigin(CursorPosition(2, 0), updatedState.persisted.buffers(bufferId).viewport))
+        )
+      )
     )
     modalSurface.map(_.presentation) shouldBe Some(
       SurfacePresentation.Floating(Some(CursorPosition(2, 0)), SurfacePlacement.BelowCursor)
@@ -131,7 +145,14 @@ class CommandRunnerFindReplaceCommandsSpec extends AnyFlatSpec with Matchers wit
 
     updatedState.commandRunnerSurface shouldBe None
     modalSurface.map(_.content) shouldBe Some(
-      SurfaceContent.ModalWorkflow(Modal.Find(TextField.of(""), Vector.empty, 0))
+      SurfaceContent.ModalWorkflow(
+        Modal.Find(
+          TextField.of(""),
+          Vector.empty,
+          0,
+          origin = Some(FindOrigin(CursorPosition(0, 0), updatedState.persisted.buffers(BufferId(0)).viewport))
+        )
+      )
     )
     updatedState.persisted.focus shouldBe Focus.Surface(modalSurface.get.id)
   }

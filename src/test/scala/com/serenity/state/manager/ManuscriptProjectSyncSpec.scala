@@ -5,6 +5,7 @@ import java.nio.file.Path
 import com.serenity.rope.Balance
 import com.serenity.state.core.EditorState
 import com.serenity.state.models.*
+import com.serenity.testkit.TestPaths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -27,33 +28,33 @@ class ManuscriptProjectSyncSpec extends AnyFlatSpec with Matchers:
     (EditorState.focusBuffer(EditorState.rebalancePanes(named, Some(bufferId)), bufferId), bufferId)
 
   "The book" should "be read for the folder of a document just moved to" in {
-    val (state, _) = withFile(AppState.initial, Path.of("/books/night/01.md"))
+    val (state, _) = withFile(AppState.initial, TestPaths.absolute("books/night/01.md"))
 
-    ManuscriptProjectSync.loadDue(state, AppState.initial) shouldBe Some(Path.of("/books/night"))
+    ManuscriptProjectSync.loadDue(state, AppState.initial) shouldBe Some(TestPaths.absolute("books/night"))
   }
 
   it should "not be read again while the document stays in the same folder" in {
-    val (before, _) = withFile(AppState.initial, Path.of("/books/night/01.md"))
-    val (after, _)  = withFile(before, Path.of("/books/night/02.md"))
+    val (before, _) = withFile(AppState.initial, TestPaths.absolute("books/night/01.md"))
+    val (after, _)  = withFile(before, TestPaths.absolute("books/night/02.md"))
 
     ManuscriptProjectSync.loadDue(after, before) shouldBe None
   }
 
   it should "be read again when its manuscript.conf is saved" in {
-    val (withDoc, _)       = withFile(AppState.initial, Path.of("/books/night/01.md"))
-    val (withConf, confId) = withFile(withDoc, Path.of("/books/night/manuscript.conf"))
-    val (back, _)          = withFile(withConf, Path.of("/books/night/01.md"))
+    val (withDoc, _)       = withFile(AppState.initial, TestPaths.absolute("books/night/01.md"))
+    val (withConf, confId) = withFile(withDoc, TestPaths.absolute("books/night/manuscript.conf"))
+    val (back, _)          = withFile(withConf, TestPaths.absolute("books/night/01.md"))
     val saved = back.copy(persisted =
       back.persisted.copy(buffers =
         back.persisted.buffers.updatedWith(confId)(_.map(b => b.copy(document = b.document.markedSaved)))
       )
     )
 
-    ManuscriptProjectSync.loadDue(saved, back) shouldBe Some(Path.of("/books/night"))
+    ManuscriptProjectSync.loadDue(saved, back) shouldBe Some(TestPaths.absolute("books/night"))
   }
 
   it should "be read again when one of its sources is saved, so the book's count is up to date once it closes" in {
-    val folder          = Path.of("/books/night")
+    val folder          = TestPaths.absolute("books/night")
     val (state, chapId) = withFile(AppState.initial, folder.resolve("01.md"))
     val book            = BookOutline(folder, Vector(BookSource(folder.resolve("01.md"), None, Right(Nil))))
     val held            = state.copy(runtime = state.runtime.copy(bookOutline = Some(book)))
@@ -67,10 +68,10 @@ class ManuscriptProjectSyncSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be read again when Go to Heading opens" in {
-    val (state, _) = withFile(AppState.initial, Path.of("/books/night/01.md"))
+    val (state, _) = withFile(AppState.initial, TestPaths.absolute("books/night/01.md"))
     val opened     = HeadingPicker.withPickerOpened(state).getOrElse(fail("expected a picker"))
 
-    ManuscriptProjectSync.loadDue(opened, state) shouldBe Some(Path.of("/books/night"))
+    ManuscriptProjectSync.loadDue(opened, state) shouldBe Some(TestPaths.absolute("books/night"))
   }
 
   it should "not be read for a document with no file" in {

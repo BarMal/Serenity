@@ -47,11 +47,27 @@ private[reducers] object ModalListPickerReducer:
     picker: ListPicker,
     state: AppState
   ): Option[(ListPicker, List[AppEffect])] =
+    val completed = for
+      label <- picker.completion.filter(_ => takesCompletion(event))
+      field <- picker.query
+    yield edited(
+      id,
+      picker,
+      field.copy(anchor = Some(0), caret = field.text.length),
+      WidgetInput.InsertText(label),
+      state
+    )
     val edit = for
       field <- picker.query
       input <- queryEditing(event, state)
     yield edited(id, picker, field, input, state)
-    edit.orElse(navigation(event).map(input => moved(picker, input, state) -> Nil))
+    completed.orElse(edit).orElse(navigation(event).map(input => moved(picker, input, state) -> Nil))
+
+  /** Tab, or Right with the caret at the end, take an offered completion; with none, both keep their usual jobs. */
+  private def takesCompletion(event: ModalInputEvent): Boolean =
+    event match
+      case ModalNextField | ModalNavigate(Direction.Right) => true
+      case _                                               => false
 
   private def queryEditing(event: ModalInputEvent, state: AppState): Option[WidgetInput] =
     event match

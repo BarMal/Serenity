@@ -60,6 +60,13 @@ class UpstreamSkikoTest(unittest.TestCase):
         self.assertEqual("0.153.0", added["version"])
         self.assertEqual("pkg:maven/org.jetbrains.skiko/skiko-awt-runtime-linux-x64@0.153.0", added["purl"])
 
+    def test_adds_the_upstream_coordinates_of_the_ganesh_and_platform_runtimes_too(self) -> None:
+        for family in ("skiko-ganesh-awt-runtime", "skiko-platform-awt-runtime"):
+            name = f"{family}-linux-x64"
+            fork = {**_FORK, "name": name, "purl": f"pkg:maven/io.github.barmal/{name}@0.158.0-dngfree.1"}
+            added = scan_sbom.with_upstream_skiko(_bom(fork), "0.158.0")["components"][-1]
+            self.assertEqual(f"pkg:maven/org.jetbrains.skiko/{name}@0.158.0", added["purl"])
+
     def test_keeps_the_fork_itself(self) -> None:
         components = scan_sbom.with_upstream_skiko(_bom(_FORK), "0.153.0")["components"]
         self.assertIn(_FORK, components)

@@ -3,8 +3,8 @@ package com.serenity.ui.layout
 import com.serenity.markdown.MarkdownInlineSpans
 import com.serenity.richtext.RichTextDocument
 import com.serenity.state.models.{IndentationSettings, MeasuredRow}
-import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.FontSlot
+import com.serenity.text.{PrimitiveArrays, TextEditing}
 import com.serenity.ui.openings.ParagraphRoles
 import com.serenity.ui.renderer.FontSpec
 import com.serenity.ui.theme.{HeadingSettings, MarkdownInlineStyling, RichTextStyling, TextStyle}
@@ -300,12 +300,14 @@ private[layout] object TextCaretMeasurement:
   /** How many characters of a row fit, plus -- when they came from summed advances -- the candidate's raw carets, so
     * the chosen row reuses them instead of being measured a second time. A kerned character's caret already holds the
     * kerning of the one before it, which a row ending there does not feel, so `kerningAfter` holds the pull of each
-    * candidate character on its successor, for a row cut short of the candidate.
+    * candidate character on its successor, for a row cut short of the candidate. `ligatureCuts` are the prefix lengths
+    * no row may end at (see [[GlyphAdvances.cannotEndAt]]), whose carets a row ending there would not share.
     */
   final private[layout] case class SegmentFit(
       length: Int,
       reusableRawCarets: Option[IArray[Float]] = None,
-      kerningAfter: IArray[Float] = IArray.empty[Float]
+      kerningAfter: IArray[Float] = IArray.empty[Float],
+      ligatureCuts: IArray[Int] = IArray.empty[Int]
   ):
 
     def caretXsForPrefix(
@@ -314,7 +316,7 @@ private[layout] object TextCaretMeasurement:
       absoluteStartColumn: Int
     ): Option[IArray[Float]] =
       reusableRawCarets
-        .filter(_.length > prefixLength)
+        .filter(raw => raw.length > prefixLength && !ligatureCuts.contains(prefixLength))
         .map { raw =>
           val prefix = raw.take(prefixLength + 1)
           val kerning =
@@ -385,8 +387,10 @@ private[layout] object TextCaretMeasurement:
     val remainingLength = line.length - from
     val width           = panelWidthPx.toFloat + givenBackPx
 
+    // Half a character is not shaped in the fonts the whole one is, so a candidate ends between characters.
     @annotation.tailrec
-    def loop(limit: Int): SegmentFit =
+    def loop(candidate: Int): SegmentFit =
+      val limit = TextEditing.nextGraphemeBoundary(line, from + candidate - 1) - from
       val stops = ExactCaretXs.layoutStops(line.substring(from, from + limit), absoluteStartColumn, resolver, measuring)
       // A row fits when its own trailing edge does, which no kerning with the next row's first character moves.
       val edges      = normalizeCollapsedCarets(stops.edges, resolver, absoluteStartColumn)

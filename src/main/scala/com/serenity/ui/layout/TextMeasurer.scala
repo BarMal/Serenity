@@ -1,6 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.state.models.IndentationSettings
+import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.GlyphCoverage
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.renderer.FontSpec
@@ -28,6 +29,9 @@ trait TextMeasurer:
   def isMonospaced(font: FontSpec): Boolean
 
   def cellMetrics(font: FontSpec): CellMetrics
+
+  /** From the top of `font`'s ascent to the bottom of its descent, its fraction kept for a caller that adds to it. */
+  def linePx(font: FontSpec): Float
 
   /** Which slots of the chain `fallback` describes at `primary` have a glyph for a codepoint, answered from the fonts
     * this measurer shapes and paints with, so the runs layout cuts are the runs painted.
@@ -120,7 +124,7 @@ trait TextMeasurer:
     @annotation.tailrec
     def loop(limit: Int): Int =
       val carets     = exactEdges(line.substring(from, from + limit), startColumn, fonts)
-      val firstOver  = carets.indexWhere(_ > width)
+      val firstOver  = PrimitiveArrays.indexWhere(carets)(_ > width)
       val maxFitting = if firstOver < 0 then limit else math.max(0, firstOver - 1)
       if limit >= remainingLength || carets(limit) > width || maxFitting < limit then math.max(1, maxFitting)
       else loop(math.min(remainingLength, math.max(limit + 1, limit * 2)))

@@ -36,7 +36,7 @@ private[perf] object LayoutSnapshotBenchmarks:
     val prose = (0 until paragraphs).map { index =>
       RichTextParagraph.plain(
         BenchmarkFixtures.longParagraph(240 + index % 7 * 30),
-        alignment = alignments(index % alignments.size)
+        alignment = Some(alignments(index % alignments.size))
       )
     }
     RichTextDocument(leading ++ prose)

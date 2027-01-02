@@ -299,36 +299,47 @@ class ScrollingNavigationSpec extends AnyFlatSpec with Matchers with ReleasesSta
       // under (the real one), so wait for the effects rather than for time to pass.
       _ <- sm.runtimeLifecycle.awaitEffects
 
-      // Then: Live find should scroll to first occurrence (line 50)
+      // Then: Live find scrolls to show the first occurrence (line 50) and leaves the caret where it was
       afterFindState <- sm.getCurrentState
       _ <- IO {
         val pane1   = afterFindState.persisted.layout.editorPanes(paneId)
         val buffer1 = pane1.bufferId.flatMap(afterFindState.persisted.buffers.get).get
-        buffer1.editing.cursorPositions.head.line shouldBe 49 // Line 50 (0-indexed)
-        buffer1.viewport.topLine should be >= (49 - 12)       // Should be visible
+        buffer1.editing.cursorPositions.head.line shouldBe 0
+        buffer1.viewport.topLine should be >= (49 - 12) // Line 50 (0-indexed 49) is visible
         buffer1.viewport.topLine should be <= 49
       }
 
-      // When: Enter advances within the open find overlay
+      // When: Enter takes the shown occurrence
       _ <- sm.applyEvent(Enter)
 
-      // Then: Should scroll to next occurrence (line 100)
-      afterNextState <- sm.getCurrentState
+      // Then: The caret is on line 50
+      afterTakeState <- sm.getCurrentState
       _ <- IO {
-        val pane2   = afterNextState.persisted.layout.editorPanes(paneId)
-        val buffer2 = pane2.bufferId.flatMap(afterNextState.persisted.buffers.get).get
-        buffer2.editing.cursorPositions.head.line shouldBe 99 // Line 100 (0-indexed)
+        val pane2   = afterTakeState.persisted.layout.editorPanes(paneId)
+        val buffer2 = pane2.bufferId.flatMap(afterTakeState.persisted.buffers.get).get
+        buffer2.editing.cursorPositions.head.line shouldBe 49
       }
 
-      // When: Find next again while the overlay remains open
+      // When: Find next while the overlay remains open
       _ <- sm.applyEvent(FindNext)
 
-      // Then: Should scroll to line 150
+      // Then: Should move to line 100
+      afterNextState <- sm.getCurrentState
+      _ <- IO {
+        val pane3   = afterNextState.persisted.layout.editorPanes(paneId)
+        val buffer3 = pane3.bufferId.flatMap(afterNextState.persisted.buffers.get).get
+        buffer3.editing.cursorPositions.head.line shouldBe 99
+      }
+
+      // When: Find next again
+      _ <- sm.applyEvent(FindNext)
+
+      // Then: Should move to line 150
       afterNext2State <- sm.getCurrentState
       _ <- IO {
-        val pane3   = afterNext2State.persisted.layout.editorPanes(paneId)
-        val buffer3 = pane3.bufferId.flatMap(afterNext2State.persisted.buffers.get).get
-        buffer3.editing.cursorPositions.head.line shouldBe 149 // Line 150 (0-indexed)
+        val pane4   = afterNext2State.persisted.layout.editorPanes(paneId)
+        val buffer4 = pane4.bufferId.flatMap(afterNext2State.persisted.buffers.get).get
+        buffer4.editing.cursorPositions.head.line shouldBe 149
       }
     yield ()
 

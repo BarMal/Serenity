@@ -26,6 +26,15 @@ object RendererFloatingPanels:
   ): Unit =
     renderFloatingPanels(state, context, FramePanels.of(state, context, scene))
 
+  /** Paints the floating panel `id` and nothing else: what a frame that has it `lifted` leaves out. */
+  def renderLifted(id: SurfaceId, state: AppState, context: RenderContext, scene: UiSceneSnapshot): Unit =
+    context.surface.text.setFont(context.uiFont)
+    FramePanels
+      .of(state, context, scene)
+      .floating
+      .filter(_.surfaceId.contains(id))
+      .foreach(paintFloating(state, context, _))
+
   private[renderer] def renderFloatingPanels(
     state: AppState,
     context: RenderContext,
@@ -35,44 +44,55 @@ object RendererFloatingPanels:
     val overlays = panels.overlays
 
     def paintOverlay(overlay: TextOverlayView): Unit =
-      def paint(layerContext: RenderContext): Unit =
-        TextOverlayRenderer.render(
-          layerContext.surface,
-          overlay,
-          state.persisted.theme,
-          state.persisted.config,
-          layerContext.cursorVisible,
-          layerContext.uiFont,
-          layerContext.cellMetrics,
-          layerContext.caches.measuredAdvances,
-          windowOf(state, layerContext)
-        )
-      def paintWithContent(layerContext: RenderContext): Unit =
-        paint(layerContext)
-        overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
-          case SurfaceContent.VersionPreview(_, version, firstLine) =>
-            renderVersionPreview(version, firstLine, overlay.resolvedContentRect, state, layerContext)
-          case _ => ()
-        }
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintWithContent)
-        case None => paintWithContent(context)
+          PanelPainting.paint(context, site, panels.kept.contains(site.id))(
+            paintFloating(state, _, overlay, panels.keptEdges.get(site.id))
+          )
+        case None => paintFloating(state, context, overlay)
 
     panels.floating.foreach(paintOverlay)
 
-    // Recorded *after* this frame's panels are painted, so `dirtyRowsFor`'s read of this same state (via `planFrame`,
-    // which always runs before this method for a given frame) still sees last frame's rects while planning this one --
-    // see `RendererFrameState.previousFloatingSurfaceRects`' doc comment.
+    // What each panel painted, which need not be whole cells: held against the cells a panel was placed in, every such
+    // panel would seem to have moved. Recorded *after* this frame's panels are painted, so `dirtyRowsFor`'s read of this
+    // same state (via `planFrame`, which always runs before this method for a given frame) still sees last frame's rects
+    // while planning this one -- see `RendererFrameState.previousFloatingSurfaceRects`' doc comment.
     val currentFloatingRects: Map[SurfaceId, PixelRect] =
-      (overlays.aboveCursorStack ++ panels.belowCursorOverlays ++ overlays.cornerStack).flatMap { overlay =>
-        overlay.surfaceId.map(_ -> floatingPanelPixelRect(overlay.rect, context.cellMetrics))
+      (overlays.aboveCursorStack ++ panels.belowCursorOverlays ++ overlays.cornerStack ++ overlays.modal).flatMap {
+        overlay =>
+          overlay.surfaceId.map { id =>
+            id -> panels.sites.get(id).fold(floatingPanelPixelRect(overlay.rect, context.cellMetrics))(_.painted)
+          }
       }.toMap
     context.caches.frameState.rememberFloatingSurfaceRects(context.surface, currentFloatingRects)
 
+  private def paintFloating(
+    state: AppState,
+    context: RenderContext,
+    overlay: TextOverlayView,
+    keptEdges: Option[KeptEdges] = None
+  ): Unit =
+    TextOverlayRenderer.render(
+      context.surface,
+      overlay,
+      state.persisted.theme,
+      state.persisted.config,
+      context.cursorVisible,
+      context.uiFont,
+      context.cellMetrics,
+      context.caches.measuredAdvances,
+      windowOf(state, context),
+      keptEdges
+    )
+    overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
+      case SurfaceContent.VersionPreview(_, version, firstLine) =>
+        renderVersionPreview(version, firstLine, overlay.resolvedContentRect, state, context)
+      case _ => ()
+    }
+
   /** `rect` (in cell/row units, as every [[LayoutRect]] floating panels are placed with is) converted to the pixel
     * rectangle it occupies on screen, using the same `cellMetrics`-based conversion `paneRowRects` uses for pane
-    * content rows -- the two need to agree for `vacatedFloatingSurfaceRows`'s intersection test to mean anything.
+    * content rows -- the two need to agree for [[PanelCover]]'s intersection test to mean anything.
     */
   private def floatingPanelPixelRect(rect: LayoutRect, cellMetrics: CellMetrics): PixelRect =
     val leftPx = cellMetrics.toPixelX(rect.x)
@@ -84,22 +104,28 @@ object RendererFloatingPanels:
   def renderModalLayer(state: AppState, context: RenderContext, scene: UiSceneSnapshot): Unit =
     renderModalLayer(state, context, scene, FramePanels.of(state, context, scene))
 
+  /** `kept` is what the frame holds from the one before, which dimmed it: dimmed again, it would be darker with every
+    * key typed into the dialog.
+    */
   private[renderer] def renderModalLayer(
     state: AppState,
     context: RenderContext,
     scene: UiSceneSnapshot,
-    panels: FramePanels
+    panels: FramePanels,
+    kept: List[PixelRect] = Nil
   ): Unit =
     scene.modalBackdrop.foreach { backdrop =>
-      LayerCompositor.withEffect(context.surface)(ModalBackdropEffect) {
-        context.surface.setBackgroundColor(state.persisted.theme.margin)
-        context.surface.fillRect(
-          backdrop.frameRect.x,
-          backdrop.frameRect.y,
-          backdrop.frameRect.width,
-          backdrop.frameRect.height,
-          ' '
-        )
+      PreservedPixels.keepingOff(context.surface, kept) {
+        LayerCompositor.withEffect(context.surface)(ModalBackdropEffect) {
+          context.surface.setBackgroundColor(state.persisted.theme.margin)
+          context.surface.fillRect(
+            backdrop.frameRect.x,
+            backdrop.frameRect.y,
+            backdrop.frameRect.width,
+            backdrop.frameRect.height,
+            ' '
+          )
+        }
       }
     }
     panels.overlays.modal.foreach { overlay =>

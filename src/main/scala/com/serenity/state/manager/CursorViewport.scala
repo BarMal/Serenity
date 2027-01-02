@@ -68,9 +68,7 @@ object CursorViewport:
     wrapCache: WrappedLineCache = WrappedLineCache.Uncached,
     placements: Option[PlacementMemo] = None
   ): Viewport =
-    val surfaceConfig = state.persisted.config.surfaceConfig
-    if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then
-      adjustForCursorColumnMode(buffer, state, cursor, wrapCache)
+    if ColumnMode.shows(state, buffer) then adjustForCursorColumnMode(buffer, state, cursor, wrapCache)
     else adjustForCursor(buffer, state, cursor, wrapCache, placements)
 
   private def placeCursor(state: AppState, buffer: Buffer, wrapCache: WrappedLineCache): AppState =

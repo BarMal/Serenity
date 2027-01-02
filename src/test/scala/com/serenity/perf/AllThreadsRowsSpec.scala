@@ -53,7 +53,7 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "laptop.input.state_manager.wired.typing_burst",
       "laptop.input.state_manager.wired.typing_cadence"
     )
-    inSuite should have size 37
+    inSuite should have size 46
   }
 
   it should "flag the novel rows that drive a state manager" in {
@@ -66,6 +66,15 @@ class AllThreadsRowsSpec extends AnyFlatSpec with Matchers:
       "novel.open.squiggles_settled",
       "novel.open.squiggles_settled.varied_vocabulary",
       "novel.typing.mid_chapter",
+      "novel.typing.mid_chapter.typographic_row",
+      "novel.typing.mid_chapter.plain_row",
+      "novel.typing.during_first_check",
+      "novel.typing.during_first_check.burst_worst",
+      "novel.typing.after_first_check",
+      "novel.typing.after_first_check.burst_worst",
+      "novel.typing.during_first_check.with_frame",
+      "novel.typing.after_first_check.with_frame",
+      "novel.typing.mid_first_check.with_frame",
       "novel.page_down",
       "novel.jump.far_chapter",
       "novel.jump.next_heading",

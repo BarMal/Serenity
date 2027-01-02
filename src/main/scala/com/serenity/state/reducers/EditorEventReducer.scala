@@ -128,7 +128,7 @@ object EditorEventReducer:
     columnModeEvent: NavigationEvent
   )(using balance: com.serenity.rope.Balance): ReducerResult =
     val surfaceConfig = currentState.persisted.config.surfaceConfig
-    if surfaceConfig.columnModeEnabled && surfaceConfig.wordWrapEnabled then
+    if ColumnMode.showsIn(currentState, paneId) then
       reduceTextEvent(columnModeEvent, paneId, pane, currentState, geometry)
     else if surfaceConfig.wordWrapEnabled then ReducerResult.noEffects(currentState)
     else

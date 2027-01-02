@@ -35,7 +35,11 @@ class SdlInputHandlerSpec extends AnyFlatSpec with Matchers:
     SdlInputHandler(
       events,
       router,
-      SdlInputTranslation.Settings(() => CellMetrics(8, 16, 13), () => CellMetrics(8, 16, 13), wheelScrollLines = 3)
+      SdlInputTranslation.Settings(
+        () => CellMetrics(8, 16, 13),
+        () => CellMetrics(8, 16, 13),
+        wheelScrollLines = () => 3
+      )
     ).unsafeRunSync()
 
   "SdlInputHandler" should "hand over each batch of events as one batch of inputs, oldest first" in {

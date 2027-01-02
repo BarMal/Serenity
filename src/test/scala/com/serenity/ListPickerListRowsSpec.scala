@@ -1,6 +1,7 @@
 package com.serenity
 
 import com.serenity.command.*
+import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{AppConfig, InterfaceDensity, ListRowShape}
 import com.serenity.rope.Balance
 import com.serenity.state.models.*
@@ -114,12 +115,12 @@ class ListPickerListRowsSpec extends AnyFlatSpec with Matchers:
 
   "CommandPicker.choices" should "put a command's category ahead of its key while searching, and not otherwise" in {
     given registry: CommandRegistry = CommandRegistry.default
-    val runner                      = CommandRunner.empty.activate(registry, AppConfig.default)
+    val runner = CommandRunner.empty.activate(registry, AppConfig.default.withPaletteSectionHeadings(false))
     def goToLine(term: String): Option[ListChoice] =
       CommandPicker.choices(runner, registry, term).find(_.label == "Go to Line")
 
-    goToLine("go to line").flatMap(_.hint) shouldBe Some("Edit  ctrl+g")
-    goToLine("").flatMap(_.hint) shouldBe Some("ctrl+g")
+    goToLine("go to line").flatMap(_.hint) shouldBe Some("Edit  Ctrl+G")
+    goToLine("").flatMap(_.hint) shouldBe Some("Ctrl+G")
   }
 
   "A two-line command picker" should "grow its frame to fit its eight choices" in {
