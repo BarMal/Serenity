@@ -91,6 +91,8 @@ class BenchmarkRunnerWarmupSpec extends AnyFlatSpec with Matchers:
     "laptop.render.typing_frame_2x.spell_marks_every_word.skia_raster",
     "laptop.render.typing_frame_floating_2x.skia_raster",
     "novel.outline.after_edit",
+    "novel.typing.mid_chapter.plain_row",
+    "novel.typing.mid_chapter.typographic_row",
     "novel.typing_frame_2x.mid_chapter_page.skia_raster",
     "outline.section_words.after_edit.novel_120k",
     "panes.split1.typing_frame.skia_raster",
@@ -105,9 +107,9 @@ class BenchmarkRunnerWarmupSpec extends AnyFlatSpec with Matchers:
     "tui.frame.typing.200x60"
   )
 
-  "Every row named after an edit" should "say that it grows its text, or be known to leave it as it was" in {
+  "Every row named after an edit" should "say that it grows its text, start each call afresh, or be known to leave it as it was" in {
     val edits = PerformanceBenchmarks
-      .declared(row => row.name -> row.growing.isDefined)
+      .declared(row => row.name -> (row.growing.isDefined || row.freshFixture.isDefined))
       .filter((name, _) =>
         List("typing", "type_", "keystroke", "two_runtimes", "_enter", "after_edit").exists(name.contains)
       )
