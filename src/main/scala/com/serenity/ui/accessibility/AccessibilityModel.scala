@@ -249,7 +249,6 @@ object AccessibilitySnapshot:
       box           <- boxes.find(_.focusId.contains(ContextMenuSurfaceComposition.itemFocusId(index)))
     yield
       val selected = index == menu.selectedIndex
-      val top      = math.floor(box.rect.y).toInt
       AccessibleNode(
         s"surface:${surfaceId.value}/item:${item.id}",
         AccessibilityRole.Button,
@@ -257,7 +256,7 @@ object AccessibilitySnapshot:
         None,
         selected,
         state.persisted.focus == Focus.Surface(surfaceId) && selected,
-        LayoutRect(box.rect.x.toInt, top, box.rect.width.toInt, math.ceil(box.rect.bottom).toInt - top),
+        cellsHolding(box.rect),
         enabled = item.enabled,
         checked = item.checked,
         expanded = item.action match
@@ -301,7 +300,7 @@ object AccessibilitySnapshot:
               value = None,
               selected = false,
               focused = false,
-              LayoutRect(box.rect.x.toInt, box.rect.y.toInt, box.rect.width.toInt, box.rect.height.toInt)
+              cellsHolding(box.rect)
             )
         }
         val controlNodes = composition.hitRegions.flatMap { hit =>
@@ -323,12 +322,17 @@ object AccessibilitySnapshot:
               // `Focus.Modal` unambiguously means *this* surfaceId when it matches.
               (state.persisted.focus == Focus
                 .Surface(surfaceId) || state.persisted.focus == Focus.Modal) && box.selected,
-              LayoutRect(hit.rect.x.toInt, hit.rect.y.toInt, hit.rect.width.toInt, hit.rect.height.toInt)
+              cellsHolding(hit.rect)
             )
           }
         }
         headingNodes ++ controlNodes
       }
+
+  /** Every row of cells `rect` is drawn in, even in part. */
+  private def cellsHolding(rect: LogicalPixelRect): LayoutRect =
+    val top = math.floor(rect.y).toInt
+    LayoutRect(rect.x.toInt, top, rect.width.toInt, math.ceil(rect.bottom).toInt - top)
 
   private def toolbarControls(
     surfaceId: SurfaceId,
