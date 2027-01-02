@@ -16,14 +16,14 @@ final case class SpellPreview(uri: DocumentUri, content: Rope, first: Int, last:
   */
 object SpellPreview:
 
-  /** The previews of every document awaiting its first check. A dictionary that failed to load shows its notice only
-    * after the whole check, so it previews nothing.
+  /** The previews of every document awaiting its first whole check, typed into since or not. A dictionary that failed
+    * to load shows its notice only after the whole check, so it previews nothing.
     */
   def of(state: AppState, dictionary: DictionaryContext): List[SpellPreview] =
     if dictionary.failures.nonEmpty then Nil
     else
       state.persisted.buffers.values.toList
-        .filter(SpellChecker.awaitsFirstCheck(state, _))
+        .filter(SpellChecker.awaitsWholeCheck(state, _))
         .flatMap(buffer => previewsOf(buffer, dictionary))
 
   /** `state` showing each preview still current: its document's text is the very one previewed and has not been checked
@@ -82,7 +82,7 @@ object SpellPreview:
     state.persisted.buffers.values
       .find(buffer =>
         (buffer.document.content eq preview.content) && SpellChecker.diagnosticsUri(buffer) == preview.uri &&
-          SpellChecker.awaitsFirstCheck(state, buffer)
+          SpellChecker.awaitsWholeCheck(state, buffer)
       )
       .fold(state) { buffer =>
         val before = held.diagnostics.getOrElse(preview.uri, LineDiagnostics.empty)

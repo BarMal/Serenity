@@ -21,7 +21,7 @@ import org.typelevel.log4cats.Logger
 final private[manager] class DocumentAnalysisJob(
     currentState: IO[AppState],
     heldDictionary: HeldDictionary,
-    postResult: EffectResult => IO[Unit],
+    posting: AnalysisPosting,
     announceMissingDictionary: Option[String] => IO[Unit],
     forgetInputs: IO[Unit],
     shutdownRequested: IO[Boolean],
@@ -46,7 +46,7 @@ final private[manager] class DocumentAnalysisJob(
           val spellCheckConfig = snapshot.persisted.config.languageToolsConfig.spellCheck
           // With nothing to check the result needs no dictionary, so it is not parsed until there is (#2422).
           if !SpellChecker.needsDictionary(snapshot) then
-            postResult(
+            posting.post(
               EffectResult.DocumentAnalysisCompleted(
                 SpellChecker.analyzedEntries(snapshot, DictionarySnapshot.unloaded),
                 Map.empty,
@@ -65,7 +65,7 @@ final private[manager] class DocumentAnalysisJob(
                       .when(spellCheckConfig.enabled && hasProseToCheck(snapshot))(dictionary.context.missingDictionary)
                       .flatten
                   ) >>
-                    postResult(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
+                    posting.post(EffectResult.DocumentAnalysisCompleted(analyzed, expected, dictionary.fingerprints)) >>
                     // Idle time after the result is published, so the first request for corrections does not pay for it.
                     detachedBlocking(dictionary.context.stems.foreach(_.prepareSuggestions()))
                 }
@@ -99,10 +99,24 @@ final private[manager] class DocumentAnalysisJob(
         .fold(IO.unit)(wait => IO.sleep(wait.nanos) >> givenWay)
     }
 
+  /** Posts the previews of `snapshot` and waits for them to land. A preview a key beat to its commit is dropped, the
+    * text it read gone, so it is made again on the text the key left, once the key has had its frame.
+    */
   private def postPreviews(snapshot: AppState, dictionary: DictionarySnapshot): IO[Unit] =
     SpellPreview.of(snapshot, dictionary.context) match
-      case Nil      => IO.unit
-      case previews => postResult(EffectResult.SpellPreviewed(previews))
+      case Nil => IO.unit
+      case previews =>
+        posting.committed(EffectResult.SpellPreviewed(previews)).flatMap { landed =>
+          IO.whenA(previews.exists(overtaken(landed, _)))(
+            givenWay >> currentState.flatMap(postPreviews(_, dictionary))
+          )
+        }
+
+  private def overtaken(state: AppState, preview: SpellPreview): Boolean =
+    state.persisted.buffers.values.exists(buffer =>
+      SpellChecker.diagnosticsUri(buffer) == preview.uri && !(buffer.document.content eq preview.content) &&
+        SpellChecker.awaitsWholeCheck(state, buffer)
+    )
 
   /** Work that cannot be interrupted runs on its own fiber, so only the wait for it is cancelled (see
     * [[HeldDictionary]]).

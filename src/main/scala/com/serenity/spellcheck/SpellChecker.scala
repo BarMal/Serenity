@@ -210,7 +210,13 @@ object SpellChecker:
 
   /** [[awaitsFirstCheck]] for `buffer` alone. */
   def awaitsFirstCheck(state: AppState, buffer: Buffer): Boolean =
-    shouldCheck(buffer, state.persisted.config) && !buffer.document.isDirty && buffer.document.content.weight > 0 &&
+    !buffer.document.isDirty && awaitsWholeCheck(state, buffer)
+
+  /** Whether a document spell check reads, with text in it, has had no whole check posted yet, typed into or not: what
+    * its preview shows until one is.
+    */
+  def awaitsWholeCheck(state: AppState, buffer: Buffer): Boolean =
+    shouldCheck(buffer, state.persisted.config) && buffer.document.content.weight > 0 &&
       !state.runtime.languageService.diagnosticsState.spellCheckCache.contains(diagnosticsUri(buffer))
 
   /** Whether any buffer would be checked, so an analysis needs a dictionary at all. */

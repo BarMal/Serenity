@@ -420,7 +420,7 @@ final private[manager] class StateManagerOperationBoundary private (
     DocumentAnalysisJob(
       modelCommit.currentState,
       heldDictionary,
-      postResult,
+      AnalysisPosting.through(dispatcher, modelCommit),
       announceMissingDictionary,
       documentAnalysisInputsRef.set(None),
       effectsShutdownRequested.tryGet.map(_.isDefined),

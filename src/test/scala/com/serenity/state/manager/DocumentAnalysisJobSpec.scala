@@ -35,7 +35,7 @@ class DocumentAnalysisJobSpec extends AnyFlatSpec with Matchers:
       _ <- DocumentAnalysisJob(
         IO.pure(state),
         held,
-        result => results.update(result :: _),
+        AnalysisPosting(result => results.update(result :: _), result => results.update(result :: _).as(state)),
         _ => IO.unit,
         IO.unit,
         IO.pure(shuttingDown),
