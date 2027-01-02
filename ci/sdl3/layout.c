@@ -67,6 +67,8 @@ int main(void) {
   OFFSET(SDL_MouseWheelEvent, integer_x);
   OFFSET(SDL_MouseWheelEvent, integer_y);
 
+  OFFSET(SDL_DropEvent, data);
+
   OFFSET(SDL_Rect, x);
   OFFSET(SDL_Rect, y);
   OFFSET(SDL_Rect, w);
@@ -128,6 +130,9 @@ int main(void) {
   VALUE(SDL_EVENT_MOUSE_BUTTON_DOWN);
   VALUE(SDL_EVENT_MOUSE_BUTTON_UP);
   VALUE(SDL_EVENT_MOUSE_WHEEL);
+  VALUE(SDL_EVENT_DROP_FILE);
+  VALUE(SDL_EVENT_DROP_BEGIN);
+  VALUE(SDL_EVENT_DROP_COMPLETE);
   VALUE(SDL_EVENT_CLIPBOARD_UPDATE);
   VALUE(SDL_EVENT_USER);
 

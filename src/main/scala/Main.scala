@@ -38,13 +38,7 @@ import com.serenity.ui.host.{InputSettings, WindowTitle}
 import com.serenity.ui.layout.ViewportSize
 import com.serenity.ui.renderer.{CacheSlots, FrameSurfaceFactory, PaintExecutionContext}
 import com.serenity.ui.skia.{FontFamilyStore, RememberedFontFamilies, SkiaTextMeasurer}
-import com.serenity.ui.terminal.{
-  AwtScreenInfo,
-  SwingBenchmarkWindows,
-  SwingFailureDialog,
-  SwingWindowHost,
-  WindowIconsAhead
-}
+import com.serenity.ui.terminal.{AwtScreenInfo, SwingBenchmarkWindows, SwingFailureDialog}
 import com.serenity.ui.tui.{TerminalShell, TuiRuntime}
 import fs2.Stream
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -109,7 +103,7 @@ object Main extends IOApp:
                 )
               ) >>
                 // Only once the toolkit is settled: decoding the icons initialises java.awt classes.
-                IO.whenA(graphics.windowed)(WindowIconsAhead.decode()) >>
+                GuiWindowSelection.prepare(options.windowHost, graphics.windowed) >>
                 IO(new ShutdownWatchdog(ShutdownLedger.recording()))
                   .flatMap { watchdog =>
                     IO(watchdog.installSignalDump()) >>
@@ -387,7 +381,8 @@ object Main extends IOApp:
         onQuitPersisted = watchdog.armHalt()
       )
 
-  /** The GUI launch path: constructs a [[SwingWindowHost]] and closes `AppRuntime.run`'s capabilities over it. */
+  /** The GUI launch path: opens the [[GuiWindow]] the launch chose and closes `AppRuntime.run`'s capabilities over it.
+    */
   private def runGui(
     appConfig: AppConfig,
     launchOptions: LaunchOptions,
@@ -410,27 +405,30 @@ object Main extends IOApp:
       sharedSlots = new CacheSlots
       displayState <- RuntimeDisplayState.createSharing(appConfig.editorConfig.fontConfig, sharedSlots)
       initialDisplay = displayState.snapshot
-      frameTimings   = FrameTimings(backend = startup.backend)
+      frameTimings   = FrameTimings(backend = launchOptions.windowHost.timedAs(startup.backend))
       _ <- (
         ShutdownTrace.traced("window")(
-          SwingWindowHost.resource(
-            initialDisplay.codeMetrics,
-            initialDisplay.uiMetrics,
-            appConfig.windowChromeMode,
-            appConfig.preferredWindowSize,
-            frameTimings,
-            startup.plan.windowTitle,
-            surfaces.prepare,
-            new serenity(_)
+          GuiWindowSelection.open(
+            launchOptions.windowHost,
+            GuiWindowSelection.Opening(
+              initialDisplay.codeMetrics,
+              initialDisplay.uiMetrics,
+              appConfig,
+              frameTimings,
+              startup.plan.windowTitle,
+              reason => logger.warn(s"[WINDOW] $reason"),
+              surfaces.prepare,
+              new serenity(_)
+            )
           )
         ),
         ShutdownTrace.traced("paint executor")(PaintExecutionContext.resource),
         FileDrops.create(description => logger.info(s"[DROP] $description"))
       ).tupled
-        .use { (host, paintEc, drops) =>
+        .use { (window, paintEc, drops) =>
+          import window.{host, painter}
           val fileDialogSelection = FileDialogSelection.forThisProcess(appConfig.fileDialogMode)
           val fileDialog          = host.fileDialog(fileDialogSelection)
-          val painter             = TargetFramePainter(host.target)
           val fontFamilies        = RememberedFontFamilies.in(FontFamilyStore(FontFamilyStore.defaultPath))
           val showFonts = (fonts: com.serenity.ui.fonts.FontLoader.FontConfig) =>
             displayState.update(fonts) >> IO.blocking {
@@ -537,7 +535,7 @@ object Main extends IOApp:
               framePresenting = host.framePresenting
             )
 
-            installFileDrop >> logger.info(s"[FILE_DIALOG] ${fileDialogSelection.description}") >> WindowClipboards
+            installFileDrop >> logger.info(fileDialogSelection.logLine(fileDialog)) >> WindowClipboards
               .resource(using logger)
               .use(clipboards =>
                 AppRuntime.run(
@@ -569,7 +567,7 @@ object Main extends IOApp:
                       uiPresetStore = startup.plan.uiPresetStore(session.rootOverride),
                       windowSizeProvider = IO.blocking(Some(host.control.currentPreferredWindowSize)),
                       onPreferredWindowSizeChanged = size => IO.blocking(host.control.resizeToPreferred(size)),
-                      fileDialog = Some(fileDialog),
+                      fileDialog = fileDialog,
                       scrollCounting = scrollCounting,
                       layoutMeasurerFor = SkiaTextMeasurer.forLayout,
                       sharedBackendCaches = sharedSlots,
@@ -589,7 +587,7 @@ object Main extends IOApp:
                   forwardedOpens =
                     session.forwardedOpens.merge(drops.opened).evalTap(_ => IO(host.control.bringToFront())),
                   quitRequests = session.quitRequests,
-                  fileOrFolderOpen = fileDialog.supportsFileOrFolder,
+                  fileOrFolderOpen = fileDialog.exists(_.supportsFileOrFolder),
                   fontFamilies = fontFamilies.catalogue
                 )
               )

@@ -10,7 +10,7 @@ import cats.effect.IO
 import com.serenity.testkit.{SdlNativeTest, TestFontSpecs, TestMeasure}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{CellMetrics, PixelRect}
-import com.serenity.ui.renderer.{BackendCaches, RenderSurface, ScreenIdentity, ThumbPaint}
+import com.serenity.ui.renderer.{BackendCaches, CaretPaint, RenderSurface, ScreenIdentity, ThumbPaint}
 import com.serenity.ui.sdl.{GlProbe, Sdl}
 import org.jetbrains.skia.{Color, Image, Rect, Surface}
 import org.scalatest.DoNotDiscover
@@ -81,8 +81,8 @@ class SkiaGlMovingPanelNativeSpec extends AnyFlatSpec with Matchers with SkiaGlW
   /** Carets enough to keep the GPU busy long after a present that fills them has been given to it. They are part of the
     * present itself because Mesa's software GL finishes a surface before another is drawn from it.
     */
-  private val slowToFill: List[GlCaret] =
-    List.fill(50000)(GlCaret(0, 0, Width, Height, RenderColor.fromArgb(0x100000ff)))
+  private val slowToFill: List[CaretPaint] =
+    List.fill(50000)(CaretPaint(PixelRect(0, 0, Width, Height), RenderColor.fromArgb(0x100000ff)))
 
   "A moving panel" should "be shown over the page where it is, and not be part of the page" taggedAs SdlNativeTest in {
     val (swaps, page) = overRedPage(pixels((25, 15), (19, 15), (40, 15), (25, 9), (25, 30))) { (presenter, swaps) =>
@@ -117,7 +117,10 @@ class SkiaGlMovingPanelNativeSpec extends AnyFlatSpec with Matchers with SkiaGlW
 
   it should "cover the scrollbar thumbs and be covered by the carets" taggedAs SdlNativeTest in {
     val swaps = overRedPage(pixels((62, 15), (62, 35), (62, 50))) { (presenter, swaps) =>
-      presenter.showOverlay(List(ThumbPaint(PixelRect(60, 0, 6, 60), green)), List(GlCaret(60, 32, 6, 6, blue)))
+      presenter.showOverlay(
+        List(ThumbPaint(PixelRect(60, 0, 6, 60), green)),
+        List(CaretPaint(PixelRect(60, 32, 6, 6), blue))
+      )
       await(presenter.drained())
       presenter.showPanel(Some(MovingPanel(whitePicture(20, 20), at(50f, 10f, 30f, 30f), opacity = 1f)))
       await(presenter.drained())

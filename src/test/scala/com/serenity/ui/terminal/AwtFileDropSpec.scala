@@ -25,7 +25,7 @@ class AwtFileDropSpec extends AnyFlatSpec with Matchers:
       AwtFileDrop(
         FileDropHandler(
           onDropped = paths => dropped.update(_ :+ paths).unsafeRunSync(),
-          onOffered = description => offered.update(_ :+ description).unsafeRunSync()
+          log = description => offered.update(_ :+ description).unsafeRunSync()
         )
       )
 

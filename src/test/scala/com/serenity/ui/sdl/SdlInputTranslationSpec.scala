@@ -2,6 +2,7 @@ package com.serenity.ui.sdl
 
 import java.util.concurrent.atomic.AtomicInteger
 
+import com.serenity.config.SummonConfig
 import com.serenity.input.PendingInput
 import com.serenity.keystroke.events.{
   MouseButton,
@@ -29,13 +30,19 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
 
   private val metrics   = CellMetrics(8, 16, 13)
   private val uiMetrics = CellMetrics(10, 20, 15)
-  private val settings  = SdlInputTranslation.Settings(() => metrics, () => uiMetrics, wheelScrollLines = () => 3)
+
+  private val settings = SdlInputTranslation.Settings(
+    () => metrics,
+    () => uiMetrics,
+    wheelScrollLines = () => 3,
+    SdlKeyGestures.Settings(() => SummonConfig(), () => false)
+  )
 
   private def run(events: SdlEvent*): List[PendingInput] =
     events
       .foldLeft((SdlInputTranslation.State.initial, List.empty[PendingInput])) {
         case ((state, out), event) =>
-          val (next, produced) = SdlInputTranslation.step(state, event, settings)
+          val (next, produced) = SdlInputTranslation.step(state, SdlEvent.Stamped(event, 0L), settings)
           (next, out ++ produced)
       }
       ._2
@@ -134,7 +141,8 @@ class SdlInputTranslationSpec extends AnyFlatSpec with Matchers:
     val lines = new AtomicInteger(3)
     val live  = settings.copy(wheelScrollLines = () => lines.get())
     lines.set(7)
-    val produced = SdlInputTranslation.step(SdlInputTranslation.State.initial, wheel(0f, -1f), live)._2
+    val produced =
+      SdlInputTranslation.step(SdlInputTranslation.State.initial, SdlEvent.Stamped(wheel(0f, -1f), 0L), live)._2
 
     produced shouldBe ready(PendingInput.Ready(MouseWheel(2, 2, 7, Some(16), Some(32))))
   }

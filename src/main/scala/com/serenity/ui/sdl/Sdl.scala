@@ -4,6 +4,8 @@ import java.lang.foreign.{Arena, MemorySegment, ValueLayout}
 import java.lang.invoke.MethodHandle
 import java.nio.file.Path
 
+import cats.syntax.all.*
+
 /** SDL3 through the Java foreign-function API, without a binding library (#2380). It covers what a window needs: video,
   * the window's software surface, events, text input, cursors and the clipboard.
   *
@@ -41,13 +43,21 @@ final class Sdl private (
   /** Starts the video subsystem, on `videoDriver` when given (`wayland`, `dummy`, ...) and on SDL's choice otherwise.
     */
   def init(videoDriver: Option[String]): Either[SdlError, Unit] =
-    scratch { area =>
-      videoDriver.fold[Either[SdlError, Unit]](Right(())) { name =>
-        checked(SetHint)(
-          handle(SetHint).invokeExact(area.allocateFrom("SDL_VIDEO_DRIVER"), area.allocateFrom(name)): Boolean
-        )
-      }
-    }.flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
+    (videoDriver.map("SDL_VIDEO_DRIVER" -> _).toList ++ List(KnownAs, DrawsComposition))
+      .traverse_((name, value) => setHint(name, value))
+      .flatMap(_ => checked(Init)(handle(Init).invokeExact(SdlLayouts.InitVideo): Boolean))
+
+  /** What the desktop calls the application, for its icon and window rules; SDL would give the process's name, `java`.
+    */
+  private val KnownAs = "SDL_APP_ID" -> "serenity"
+
+  /** The application shows the text being composed; the candidates stay the input method's own window. */
+  private val DrawsComposition = "SDL_IME_IMPLEMENTED_UI" -> "composition"
+
+  private def setHint(name: String, value: String): Either[SdlError, Unit] =
+    scratch(area =>
+      checked(SetHint)(handle(SetHint).invokeExact(area.allocateFrom(name), area.allocateFrom(value)): Boolean)
+    )
 
   def quit(): Unit = handle(Quit).invokeExact(): Unit
 
@@ -67,6 +77,9 @@ final class Sdl private (
 
   def showWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(ShowWindow)(handle(ShowWindow).invokeExact(window.handle): Boolean)
+
+  def hideWindow(window: SdlWindow): Either[SdlError, Unit] =
+    checked(HideWindow)(handle(HideWindow).invokeExact(window.handle): Boolean)
 
   def raiseWindow(window: SdlWindow): Either[SdlError, Unit] =
     checked(RaiseWindow)(handle(RaiseWindow).invokeExact(window.handle): Boolean)
@@ -278,6 +291,10 @@ final class Sdl private (
 
   def stopTextInput(window: SdlWindow): Either[SdlError, Unit] =
     checked(StopTextInput)(handle(StopTextInput).invokeExact(window.handle): Boolean)
+
+  /** Drops what the input method is composing and leaves text input on. */
+  def clearComposition(window: SdlWindow): Either[SdlError, Unit] =
+    checked(ClearComposition)(handle(ClearComposition).invokeExact(window.handle): Boolean)
 
   /** Tells the input method where the text being edited is, so it can put its candidate window beside it. */
   def setTextInputArea(window: SdlWindow, area: SdlRect, cursorOffset: Int): Either[SdlError, Unit] =

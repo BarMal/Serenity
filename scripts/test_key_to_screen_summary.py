@@ -362,6 +362,16 @@ class SteadyTypingTests(unittest.TestCase):
         self.assertEqual(summary.summarise(both), summary.summarise(mixed))
         self.assertEqual([arm for arm in summary.arms(both) if not arm.steady], summary.arms(mixed))
 
+    def test_the_apps_sdl_window_is_an_arm_of_its_own_set_against_the_swing_one(self):
+        sdl = steady_run([20.0], backend="sdl3")
+        sdl[0] = "[WINDOW] arm=app backend=sdl3 window=1480x1852px source=compositor"
+        found = summary.arms({"a": sdl, "b": steady_run([25.0])})
+        self.assertEqual([arm.name for arm in found if arm.steady], ["app in the SDL3 window", "swing skia steady"])
+        self.assertEqual({size for arm in found for size in arm.windows}, {(1480, 1852)})
+        self.assertIn(
+            "app in the SDL3 window against swing skia steady: p50 -20.0%, p95 -20.0%", summary.steady_comparison(found)
+        )
+
     def test_a_run_that_did_not_paint_every_key_is_unusable(self):
         short = steady_run([10.0, 11.0])
         del short[3]

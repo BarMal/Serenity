@@ -566,3 +566,25 @@ class KeyLatencyTraceSpec extends AnyFlatSpec with Matchers:
     window.keys.map(_.paintedBy) shouldBe Vector(Some(PaintSource.Layer))
     window.keys.head.stage(Paint) shouldBe 5 * Ms
   }
+
+  "A key the window system stamped on a clock of its own" should "be timed from that stamp, to the nanosecond" in {
+    val (trace, clock) = recorder()
+    clock.advanceMs(10)
+    trace.keySent(agoNanos = 3_250_000L)
+    trace.keyEnqueued()
+    trace.keysDequeued(1)
+    trace.keysApplied(1)
+    trace.damageEmitted()
+    trace.frameWoke()
+    trace.frameModelRead()
+    trace.framePublished()
+    clock.advanceMs(2)
+    trace.paintStarted(PaintSource.Swap)
+    trace.paintFinished(PaintSource.Swap)
+
+    val key = trace.drain().keys.headOption.getOrElse(fail("the key was not painted"))
+    stagesMs(key)(EdtToEnqueue) shouldBe 3.25
+    key.whenToEdtMs shouldBe 0
+    key.keyToScreenNanos shouldBe 5_250_000L
+    key.paintedBy shouldBe Some(PaintSource.Swap)
+  }

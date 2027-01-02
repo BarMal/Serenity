@@ -17,9 +17,11 @@ trait SkiaGlWindowFixture extends Assertions:
     case Right(loaded) => loaded
     case Left(error)   => fail(s"libSDL3 did not load: ${error.describe}")
 
-  protected def onWindow[A](use: SdlGlWindow => IO[A]): A =
+  protected def onWindow[A](use: SdlGlWindow => IO[A]): A = onWindowOf(96, 64)(use)
+
+  protected def onWindowOf[A](width: Int, height: Int)(use: SdlGlWindow => IO[A]): A =
     SdlGlWindow
-      .open(sdl, SdlGlWindow.Settings("skia gl spec", 96, 64, Some("offscreen")))
+      .open(sdl, SdlGlWindow.Settings("skia gl spec", width, height, Some("offscreen")))
       .use {
         case Right(window) => use(window)
         case Left(error)   => IO.raiseError(new AssertionError(s"no GL window: ${error.describe}"))

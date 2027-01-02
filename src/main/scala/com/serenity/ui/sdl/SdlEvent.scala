@@ -18,6 +18,13 @@ enum SdlEvent:
   case MouseWheel(x: Float, y: Float, ticksX: Int, ticksY: Int, mouseX: Float, mouseY: Float, flipped: Boolean)
   case ClipboardUpdate
 
+  /** A drag came over the window. Every one ends in a [[DropComplete]], also one that leaves without a drop. */
+  case DropBegin
+
+  /** One of the files dropped, by its path. */
+  case DropFile(path: String)
+  case DropComplete
+
   /** An event type the binding does not model. */
   case Unknown(eventType: Int)
 
@@ -97,6 +104,9 @@ object SdlEvent:
         float("SDL_MouseWheelEvent.mouse_y"),
         int("SDL_MouseWheelEvent.direction") == SdlLayouts.MouseWheelFlipped
       )
+    else if is("SDL_EVENT_DROP_BEGIN") then DropBegin
+    else if is("SDL_EVENT_DROP_FILE") then DropFile(text("SDL_DropEvent.data"))
+    else if is("SDL_EVENT_DROP_COMPLETE") then DropComplete
     else if is("SDL_EVENT_CLIPBOARD_UPDATE") then ClipboardUpdate
     else
       windowKinds

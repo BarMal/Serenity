@@ -12,9 +12,10 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.command.CommandId
 import com.serenity.command.menu.MenuDispatch
-import com.serenity.config.{MenuBarMode, WindowChromeMode}
+import com.serenity.config.{FileDialogMode, MenuBarMode, WindowChromeMode}
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.input.{FileDropHandler, InputHandler, InputRouter}
+import com.serenity.io.FileDialogSelection
 import com.serenity.keystroke.events.{Escape, Event, InsertChar, PageDown}
 import com.serenity.keystroke.translators.TextEntryTranslator
 import com.serenity.testkit.DisplayExclusive
@@ -26,7 +27,7 @@ import org.scalatest.matchers.should.Matchers
 /** The Swing window as the host the application is written against: one window answers for painting and for control. */
 class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
 
-  private def withHost[A](use: WindowHost => A): A =
+  private def withHost[A](use: SwingWindowHost => A): A =
     assume(!GraphicsEnvironment.isHeadless, "A Swing window needs a display")
     DisplayExclusive:
       SwingWindowHost
@@ -66,6 +67,14 @@ class SwingWindowHostSpec extends AnyFlatSpec with Matchers:
         .use(window => IO(Option(window.canvas.getInputMethodRequests) should not be empty))
         .unsafeRunSync()
   }
+
+  it should "show the surface it paints on as its view" in
+    withHost(host => host.view should be theSameInstanceAs host.target)
+
+  it should "offer dialogs of its own" in
+    withHost { host =>
+      host.fileDialog(FileDialogSelection.decide(FileDialogMode.Swing, "Linux", false)) should not be empty
+    }
 
   it should "run a task on the event thread it names" in
     withHost { host =>

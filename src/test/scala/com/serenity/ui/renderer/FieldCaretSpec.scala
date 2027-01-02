@@ -70,6 +70,20 @@ class FieldCaretSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
         RendererCursorOverlay.renderCursorOnly(state, visible, target, font, font, font, metrics, None, caches)
       target.overlayCarets.last
 
+    /** The carets as a window that draws them over its last frame asks for them, as the SDL window does. */
+    def caretsOverLastFrame(state: AppState): Option[List[CaretPaint]] =
+      RendererCursorOverlay.caretsOver(
+        state,
+        SurfaceView.sizedOnce(target),
+        target.caretCanvases,
+        font,
+        font,
+        font,
+        metrics,
+        None,
+        caches
+      )
+
   "A focused field" should "show the one caret, and move it as text is typed" in {
     for open <- List[Event](OpenFind, ToggleCommandRunner) do
       val List(document, empty, typed) = statesAfter(InsertChar('x'), open, InsertChar('a')): @unchecked
@@ -92,6 +106,17 @@ class FieldCaretSpec extends AnyFlatSpec with Matchers with StateManagerTestSupp
     val shown  = window.carets(state)
     window.blinked(state, visible = false) shouldBe empty
     window.blinked(state, visible = true) shouldBe shown
+  }
+
+  it should "keep the one caret when a window draws the carets over a frame it already has" in {
+    val List(document, inField) = statesAfter(InsertChar('x'), OpenFind): @unchecked
+    val window                  = new Window
+    List(document, inField).foreach { state =>
+      val shown = window.carets(state)
+      shown should have size 1
+      window.caretsOverLastFrame(state) shouldBe Some(shown)
+    }
+    window.caretsOverLastFrame(inField) should not be Some(new Window().carets(document))
   }
 
   it should "give the caret back to the document when it closes" in {

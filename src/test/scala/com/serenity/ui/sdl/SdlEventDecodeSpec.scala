@@ -45,6 +45,14 @@ class SdlEventDecodeSpec extends AnyFlatSpec with Matchers:
       bool(event, "SDL_KeyboardEvent.down", false)
     }(_ shouldBe SdlEvent.Key(down = false, repeat = false, scancode = 0, key = 0x1000000d, modifiers = 0))
 
+  it should "read the stages of a drop, with each file's path as UTF-8" in {
+    withEvent("SDL_EVENT_DROP_BEGIN")((_, _) => ())(_ shouldBe SdlEvent.DropBegin)
+    withEvent("SDL_EVENT_DROP_FILE")((event, arena) =>
+      text(event, arena, "SDL_DropEvent.data", "/home/me/café notes.md")
+    )(_ shouldBe SdlEvent.DropFile("/home/me/café notes.md"))
+    withEvent("SDL_EVENT_DROP_COMPLETE")((_, _) => ())(_ shouldBe SdlEvent.DropComplete)
+  }
+
   it should "read committed text as UTF-8 code points, not as bytes" in
     withEvent("SDL_EVENT_TEXT_INPUT")((event, arena) => text(event, arena, "SDL_TextInputEvent.text", "aé中😀"))(
       _ shouldBe SdlEvent.TextInput("aé中😀")

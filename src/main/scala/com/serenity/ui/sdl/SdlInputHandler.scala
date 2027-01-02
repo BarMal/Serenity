@@ -15,6 +15,7 @@ final class SdlInputHandler private (
     events: Stream[IO, SdlEvent.Stamped],
     router: InputRouter[IO, Event],
     settings: SdlInputTranslation.Settings,
+    timings: SdlInputTimings,
     state: Ref[IO, SdlInputTranslation.State],
     stopped: Deferred[IO, Unit]
 ) extends InputHandler[IO]:
@@ -22,6 +23,8 @@ final class SdlInputHandler private (
   override def inputBatches: Stream[IO, Chunk[PendingInput]] =
     events.chunks
       .evalMap(batch => state.modify(translated(_, batch)))
+      .evalTap(sent => IO(timings.taken(sent)))
+      .map(sent => Chunk.from(sent.map(_.input)))
       .filter(_.nonEmpty)
       .interruptWhen(stopped.get.attempt)
 
@@ -39,20 +42,23 @@ final class SdlInputHandler private (
   private def translated(
     start: SdlInputTranslation.State,
     batch: Chunk[SdlEvent.Stamped]
-  ): (SdlInputTranslation.State, Chunk[PendingInput]) =
-    val (end, inputs) = batch.foldLeft((start, Vector.empty[PendingInput])) {
+  ): (SdlInputTranslation.State, Vector[SdlInputTimings.Sent]) =
+    val (reached, inputs) = batch.foldLeft((start, Vector.empty[SdlInputTimings.Sent])) {
       case ((current, taken), stamped) =>
-        val (next, produced) = SdlInputTranslation.step(current, stamped.event, settings)
-        (next, taken ++ produced)
+        val (next, produced) = SdlInputTranslation.step(current, stamped, settings)
+        (next, taken ++ produced.map(SdlInputTimings.Sent(_, stamped.timestampNanos)))
     }
-    (end, Chunk.from(inputs))
+    val (settled, owed) = SdlInputTranslation.settle(reached)
+    val at              = batch.last.fold(0L)(_.timestampNanos)
+    (settled, inputs ++ owed.map(SdlInputTimings.Sent(_, at)))
 
 object SdlInputHandler:
 
   def apply(
     events: Stream[IO, SdlEvent.Stamped],
     router: InputRouter[IO, Event],
-    settings: SdlInputTranslation.Settings
+    settings: SdlInputTranslation.Settings,
+    timings: SdlInputTimings
   ): IO[SdlInputHandler] =
     (Ref.of[IO, SdlInputTranslation.State](SdlInputTranslation.State.initial), Deferred[IO, Unit])
-      .mapN(new SdlInputHandler(events, router, settings, _, _))
+      .mapN(new SdlInputHandler(events, router, settings, timings, _, _))

@@ -1,5 +1,6 @@
 package com.serenity.ui.sdl
 
+import com.serenity.input.SummonChordTracker.Symbol
 import com.serenity.keystroke.{InputKey, KeyStrokeInfo, Modifier}
 
 /** Turns SDL's key and text events into the strokes the Swing handler produces for the same typing.
@@ -50,11 +51,30 @@ object SdlKeyTranslation:
       code("SDLK_F12")       -> InputKey.F12
     )
 
-  private val modifierKeys: Set[Int] =
-    List("LCTRL", "RCTRL", "LSHIFT", "RSHIFT", "LALT", "RALT", "LGUI", "RGUI").map(name => code(s"SDLK_$name")).toSet
+  private val modifierKeys: Map[Int, Modifier] =
+    Map(
+      Modifier.Ctrl  -> List("LCTRL", "RCTRL"),
+      Modifier.Alt   -> List("LALT", "RALT"),
+      Modifier.Shift -> List("LSHIFT", "RSHIFT"),
+      Modifier.Meta  -> List("LGUI", "RGUI")
+    ).flatMap((modifier, names) => names.map(name => code(s"SDLK_$name") -> modifier))
+
+  private[sdl] def modifierOf(key: Int): Option[Modifier] = modifierKeys.get(key)
 
   private val tab: Int          = code("SDLK_TAB")
+  private val space: Int        = code("SDLK_SPACE")
   private val extendedKeys: Int = code("SDLK_SCANCODE_MASK")
+
+  /** What the key stands for in a summon chord. */
+  private[sdl] def symbolOf(key: Int): Symbol =
+    if key == tab then Symbol.Named(InputKey.Tab)
+    else if key == space then Symbol.Glyph(' ')
+    else
+      modifierOf(key)
+        .map(Symbol.Mod(_))
+        .orElse(namedKeys.get(key).map(Symbol.Named(_)))
+        .orElse(chordCharacter(key).map(Symbol.Glyph(_)))
+        .getOrElse(Symbol.Other)
 
   private def pressed(key: Int, modifiers: Set[Modifier]): List[KeyStrokeInfo] =
     if key == tab then List(tabStroke(modifiers))
@@ -94,5 +114,5 @@ object SdlKeyTranslation:
     ).map((modifier, names) => modifier -> names.map(SdlLayouts.keyModifier))
 
   /** Lock and AltGr flags are not modifiers a hotkey can name, so only the four keys' bits count. */
-  private def modifierSet(flags: Int): Set[Modifier] =
+  private[sdl] def modifierSet(flags: Int): Set[Modifier] =
     modifierBits.collect { case (modifier, bits) if bits.exists(bit => (flags & bit) != 0) => modifier }.toSet
