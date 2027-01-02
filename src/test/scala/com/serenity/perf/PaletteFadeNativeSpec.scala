@@ -6,8 +6,9 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.jdk.CollectionConverters.*
 
 import cats.effect.IO
-import com.serenity.config.AppConfig
-import com.serenity.keystroke.events.{ModalDismiss, ModalInsertChar, ToggleCommandRunner}
+import com.serenity.config.AppConfigOps.*
+import com.serenity.config.{AppConfig, MotionSetting}
+import com.serenity.keystroke.events.{Event, ModalDismiss, ModalInsertChar, ToggleCommandRunner}
 import com.serenity.testkit.{ReleasesStateManagers, SdlNativeTest}
 import com.serenity.ui.animation.{AnimationPose, PanelMove}
 import com.serenity.ui.sdl.{RotatedBuffers, Sdl, SdlWindow, WindowBuffers}
@@ -28,11 +29,17 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
   private val (width, height) = (900, 600)
 
   /** What every swap of `script` showed, on buffers of which `count` go round. */
-  private def shownBy(scale: Double, config: AppConfig = animated, count: Int = 2, tellsAge: Boolean = true)(
+  private def shownBy(
+    scale: Double,
+    config: AppConfig = animated,
+    count: Int = 2,
+    tellsAge: Boolean = true,
+    systemReducesMotion: Boolean = false
+  )(
     script: FadingEditor => Unit
   ): Run =
     run(count, tellsAge, (width * scale).toInt, (height * scale).toInt) { window =>
-      val editor = FadingEditor(window.presenter, width, height, scale, config)
+      val editor = FadingEditor(window.presenter, width, height, scale, config, systemReducesMotion)
       editor.start()
       script(editor)
       editor.reported shouldBe empty
@@ -105,6 +112,36 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
     val partial = shownBy(1.0, zooming)(script)
     differences(whole.shown, partial.shown, width, height) shouldBe empty
     same(partial.shown.last, shownBy(1.0, still)(_.after(ToggleCommandRunner)).shown.last)
+  }
+
+  "A palette with motion reduced" should "fade in and out where it stands, and show what copying every frame whole does" taggedAs SdlNativeTest in {
+    val reduced = animated.withMotion(MotionSetting.Reduced).withOpeningZoom(true)
+    def script(editor: FadingEditor): Unit =
+      for event <- List[Event](ToggleCommandRunner, ModalDismiss) do
+        editor.after(event)
+        val poses = editor.poses(60)
+        poses.map(_.copy(opacity = 1f)).distinct shouldBe Vector(AnimationPose.Rest)
+        poses.map(_.opacity).distinct.size should be > 5
+        val _ = editor.play(60)
+    val whole   = shownBy(1.0, reduced, tellsAge = false)(script)
+    val partial = shownBy(1.0, reduced)(script)
+    differences(whole.shown, partial.shown, width, height) shouldBe empty
+  }
+
+  "The system's setting" should "reduce the palette's motion, unless Serenity's own says otherwise" taggedAs SdlNativeTest in {
+    for (setting, moves) <- List(MotionSetting.System -> false, MotionSetting.Full -> true) do
+      val _ = shownBy(1.0, animated.withMotion(setting), systemReducesMotion = true) { editor =>
+        editor.after(ToggleCommandRunner)
+        editor.poses(60).exists(_.offsetY != 0f) shouldBe moves
+      }
+  }
+
+  "With motion off, the palette" should "be in the page at once, with nothing asked of the clock" taggedAs SdlNativeTest in {
+    val _ = shownBy(1.0, animated.withMotion(MotionSetting.Off)) { editor =>
+      editor.after(ToggleCommandRunner)
+      editor.moves shouldBe None
+      editor.animator.shown shouldBe None
+    }
   }
 
   "A letter typed while the palette fades in" should "be in it, and leave it fading" taggedAs SdlNativeTest in {

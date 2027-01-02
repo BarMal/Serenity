@@ -15,13 +15,19 @@ object PanelMove:
   private val LeaveDuration   = 190.millis
   private val AppearFadeShare = 1f / 3f
 
-  /** A panel rises into its place, readable long before it has settled there, growing slightly if it is to `zoom`. */
-  def appearing(zoom: Boolean): PanelMove =
-    PanelMove(AnimationPose.Rest, away(AppearTravelPx, zoom), AppearDuration, AppearFadeShare)
+  /** A panel rises into its place, readable long before it has settled there, growing slightly if it is to `zoom`. With
+    * `reduced` motion it fades in where it stands, and takes the whole time to, as nothing else shows it is coming.
+    */
+  def appearing(zoom: Boolean, reduced: Boolean = false): PanelMove =
+    if reduced then PanelMove(AnimationPose.Rest, Unseen, AppearDuration, fadeShare = 1f)
+    else PanelMove(AnimationPose.Rest, away(AppearTravelPx, zoom), AppearDuration, AppearFadeShare)
 
   /** It goes the way it came, sooner and less far. */
-  def leaving(zoom: Boolean): PanelMove =
-    PanelMove(away(LeaveTravelPx, zoom), AnimationPose.Rest, LeaveDuration, fadeShare = 1f)
+  def leaving(zoom: Boolean, reduced: Boolean = false): PanelMove =
+    val gone = if reduced then Unseen else away(LeaveTravelPx, zoom)
+    PanelMove(gone, AnimationPose.Rest, LeaveDuration, fadeShare = 1f)
+
+  private val Unseen = AnimationPose.Rest.copy(opacity = 0f)
 
   private def away(travelPx: Float, zoom: Boolean): AnimationPose =
     AnimationPose(0f, travelPx, if zoom then ZoomedOut else 1f, opacity = 0f)

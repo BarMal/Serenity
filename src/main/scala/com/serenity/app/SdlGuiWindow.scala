@@ -9,6 +9,7 @@ import com.serenity.ui.display.RefreshRate
 import com.serenity.ui.layout.CellMetrics
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlWindowControl, SdlWindowHost}
 import com.serenity.ui.skia.{MovingPanel, SkiaGlPresenter}
+import com.serenity.ui.theme.appearance.OsMotionDetector
 
 object SdlGuiWindow:
 
@@ -32,9 +33,11 @@ object SdlGuiWindow:
         presenter <- EitherT(SkiaGlPresenter.open(window, timings = timings))
         host      <- EitherT.liftF(Resource.eval(SdlWindowHost(window, control)))
         animator = PanelAnimator(stageOf(presenter))
-        clock <- EitherT.liftF(PanelClock.posing(animator, refreshOf(window), report))
+        clock  <- EitherT.liftF(PanelClock.posing(animator, refreshOf(window), report))
+        motion <- EitherT.liftF(SystemMotion.resource(OsMotionDetector.system))
       yield
         presenter.panelFrom(() => animator.shown)
+        control.setOnFocusGained(() => motion.askAgain())
         GuiWindow(
           host,
           SdlFramePainter(
@@ -45,7 +48,8 @@ object SdlGuiWindow:
             control.textInputAt,
             control.caretPainted,
             animator,
-            clock
+            clock,
+            () => motion.reduces
           )
         )
     opened.value

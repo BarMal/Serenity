@@ -89,6 +89,7 @@ private[command] object GeneratedSettings:
       GeneratedSetting("ui.context_menu.contents", "Context Menu Contents"),
       GeneratedSetting("ui.context_menu.dividers", "Context Menu Dividers", GuiOnly),
       GeneratedSetting("ui.file_dialog", "File Dialog", GuiOnly),
+      GeneratedSetting("ui.transitions.level", "Motion", GuiOnly),
       GeneratedSetting("ui.transitions.panels", "Animate the Palette", GuiOnly)
     ),
     "settings-cursor" -> List(

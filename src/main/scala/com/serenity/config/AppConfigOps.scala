@@ -50,6 +50,9 @@ object AppConfigOps:
     def withPaletteInlineCompletion(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(paletteInlineCompletion = enabled))
 
+    def withMotion(motion: MotionSetting): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(motion = motion))
+
     def withPanelAnimation(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(panelAnimation = enabled))
 

@@ -28,7 +28,8 @@ final private[perf] class FadingEditor(
     widthPx: Int,
     heightPx: Int,
     scale: Double,
-    config: AppConfig = FadingEditor.animated
+    config: AppConfig = FadingEditor.animated,
+    systemReducesMotion: Boolean = false
 )(using StateManagerOwner):
   import FadingEditor.{given, *}
 
@@ -69,6 +70,8 @@ final private[perf] class FadingEditor(
     new PanelClock:
       def play(move: PanelMove): Unit = asked.set(Some(move))
       def stop(): Unit                = asked.set(None)
+    ,
+    () => systemReducesMotion
   )
 
   def moves: Option[PanelMove] = asked.get

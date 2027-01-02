@@ -9,7 +9,7 @@ import cats.syntax.all.*
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage, SurfaceId}
-import com.serenity.ui.animation.{AnimationPose, PanelMove}
+import com.serenity.ui.animation.{AnimationPose, MotionLevel, PanelMove}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{FrameGeometry, PixelRect}
 import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, RendererCursorOverlay, SurfaceView}
@@ -37,7 +37,8 @@ final class SdlFramePainter(
     typingAt: PixelRect => Unit,
     caretPainted: Option[Int] => Unit,
     animator: PanelAnimator,
-    clock: PanelClock
+    clock: PanelClock,
+    systemReducesMotion: () => Boolean
 ) extends FramePainter:
 
   private val caretCanvases = new SkiaCaretCanvases
@@ -54,11 +55,13 @@ final class SdlFramePainter(
     val now      = PanelScene(state, currentView(), display, caches)
     val before   = painted.getAndSet(Some(now))
     val surfaces = state.persisted.config.surfaceConfig
-    PanelStep.of(surfaces.panelAnimation, before, now, animator.current, damage) match
+    val motion   = if surfaces.panelAnimation then surfaces.motion.level(systemReducesMotion()) else MotionLevel.Off
+    val reduced  = motion == MotionLevel.Reduced
+    PanelStep.of(motion != MotionLevel.Off, before, now, animator.current, damage) match
       case PanelStep.AllOnPage => paintWhole(now, cursorVisible, cursorColor, damage)
       case PanelStep.LeaveOn   => paintPage(now, cursorVisible, cursorColor, damage, Set.empty)(() => true): Unit
       case PanelStep.Leave(id) =>
-        val move = PanelMove.leaving(surfaces.openingZoom)
+        val move = PanelMove.leaving(surfaces.openingZoom, reduced)
         val leaves =
           animator.change(_.copy(move = move)) || before.exists(lift(_, id, AnimationPose.Rest, move))
         if leaves then
@@ -68,7 +71,7 @@ final class SdlFramePainter(
       case PanelStep.Carry(id, redraw) =>
         withoutPanel(now, id, cursorVisible, cursorColor, damage)(!redraw || redrawn(now, id))
       case PanelStep.Appear(id) =>
-        val move = PanelMove.appearing(surfaces.openingZoom)
+        val move = PanelMove.appearing(surfaces.openingZoom, reduced)
         withoutPanel(now, id, cursorVisible, cursorColor, damage) {
           val appears = (animator.change(_.copy(move = move)) && redrawn(now, id)) || lift(now, id, move.from, move)
           if appears then clock.play(move)

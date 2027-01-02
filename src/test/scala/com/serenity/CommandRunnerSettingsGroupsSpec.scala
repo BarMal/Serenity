@@ -155,9 +155,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-ui.menu_bar_letters",
       "setting-ui.context_menu.contents",
       "setting-ui.context_menu.dividers",
-      "setting-ui.file_dialog",
-      "setting-ui.transitions.panels"
-    )
+      "setting-ui.file_dialog"
+    ).concat(rowsUnder("ui.transitions", "level", "panels"))
     // Blur, spacing, corners, outlines, render cadence and decorative extras are one Advanced leaf, not five groups.
     nestedGroup("settings-look-advanced").label shouldBe "Advanced"
     nestedGroup("settings-look-advanced").children.map(_.id) shouldBe List(

@@ -481,6 +481,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "ui.palette.inline_completion",
       "Offer to finish the palette's query as the highlighted result, Tab taking it"
     ),
+    field("ui.transitions.level", "How much moves: system (as the desktop asks), full, reduced (fades only) or off"),
     field("ui.transitions.panels", "Fade the palette in and out, on a window drawn by the GPU"),
     field("ui.transitions.opening_zoom", "Grow a panel slightly as it fades in"),
     field(

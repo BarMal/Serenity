@@ -175,6 +175,7 @@ class CommandRunnerActivationSpec extends AnyFlatSpec with Matchers with Release
         "setting-ui.context_menu.contents",
         "setting-ui.context_menu.dividers",
         "setting-ui.file_dialog",
+        "setting-ui.transitions.level",
         "setting-ui.transitions.panels"
       )
     )
