@@ -67,8 +67,8 @@ object ThemeContrastSpec:
   /** How many of 30 pairs the light and dark themes miss the high-contrast target by today; a ratchet, to be lowered as
     * they are fixed and never raised.
     */
-  val LightPairsBelowTarget: Int = 16
-  val DarkPairsBelowTarget: Int  = 12
+  val LightPairsBelowTarget: Int = 14
+  val DarkPairsBelowTarget: Int  = 10
 
   enum PairKind(val minimum: Double):
     case Text    extends PairKind(TextMinimum)

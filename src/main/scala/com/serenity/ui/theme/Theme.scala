@@ -29,7 +29,9 @@ final case class Theme(
     info: ThemeColor = Theme.DefaultInfo,
     ownAccent: Option[RenderColor] = None,
     ownActivePane: Option[RenderColor] = None,
-    ownTextSelection: Option[ThemeColor] = None
+    ownTextSelection: Option[ThemeColor] = None,
+    ownFocus: Option[RenderColor] = None,
+    ownAdded: Option[ThemeColor] = None
 ):
   /** Accent for interactive affordances such as primary controls: the caret's colour unless the theme names one. */
   def accent: RenderColor = ownAccent.getOrElse(cursor)
@@ -42,8 +44,13 @@ final case class Theme(
     */
   def textSelection: ThemeColor = ownTextSelection.getOrElse(selection)
 
-  /** Focus outline colour. Focused controls also retain their border/outline treatment. */
-  def focus: RenderColor = border
+  /** Focus outline colour: the border's unless the theme names one, as a border quiet enough for a panel can be too
+    * faint to mark focus. Focused controls also retain their border/outline treatment.
+    */
+  def focus: RenderColor = ownFocus.getOrElse(border)
+
+  /** Text that was added, as in a comparison; what was removed is drawn in [[error]]. */
+  def added: ThemeColor = ownAdded.getOrElse(Theme.addedFor(background))
 
   /** Non-colour focus cue used for selected actions and controls. */
   def focusStyle: TextStyle = TextStyle.bold
@@ -53,6 +60,10 @@ final case class Theme(
 
   /** Raised surface colour pair used by panels, overlays, and chrome. */
   def surface: ThemeColor = panel
+
+  /** Judged by the page, not the name. */
+  def tone: ThemeTone =
+    if Theme.luminance(background) < Theme.EqualContrastLuminanceThreshold then ThemeTone.Dark else ThemeTone.Light
 
   /** Scrollbar thumb colours, derived from the theme's own background and foreground. */
   def scrollbar: ScrollbarColors = ScrollbarColors.derive(this)
@@ -97,6 +108,13 @@ final case class ThemeStatus(error: ThemeColor, warning: ThemeColor)
 object Theme:
 
   val DefaultInfo: ThemeColor = ThemeColor(RenderColor.fromArgb(0xff5dade2), RenderColor.fromArgb(0xff10253a))
+
+  val AddedOnDark: ThemeColor  = ThemeColor(RenderColor.fromArgb(0xff7fd1a0), RenderColor.fromArgb(0xff12291e))
+  val AddedOnLight: ThemeColor = ThemeColor(RenderColor.fromArgb(0xff2f6540), RenderColor.fromArgb(0xffe4f0d8))
+
+  /** The added pair for a theme that names none, by how bright its page is. */
+  def addedFor(page: RenderColor): ThemeColor =
+    if luminance(page) < EqualContrastLuminanceThreshold then AddedOnDark else AddedOnLight
 
   /** Relative luminance contrast ratio defined by WCAG 2.x.
     *
