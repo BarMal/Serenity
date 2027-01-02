@@ -46,7 +46,9 @@ object RendererFloatingPanels:
     def paintOverlay(overlay: TextOverlayView): Unit =
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintFloating(state, _, overlay))
+          PreservedPixels.keepingOff(context.surface, panels.keptEdges.getOrElse(site.id, Nil)) {
+            PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintFloating(state, _, overlay))
+          }
         case None => paintFloating(state, context, overlay)
 
     panels.floating.foreach(paintOverlay)

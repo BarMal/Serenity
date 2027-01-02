@@ -57,33 +57,28 @@ private[renderer] object PanelCover:
     state: AppState,
     context: RenderContext,
     persistenceKey: SurfaceContentIdentity,
-    panels: FramePanels
+    panels: FramePanels,
+    steady: Set[SurfaceId]
   ): PanelCover =
     PanelCover(
       context.caches.frameState.previousFloatingSurfaceRectsFor(persistenceKey),
       (panels.sites -- quietLines).view.mapValues(_.painted).toMap,
-      id => panels.sites.get(id).flatMap(hiddenBy(_, state, context)),
+      id =>
+        panels.sites.get(id).flatMap(site => if steady(id) then Some(site.painted) else hiddenBy(site, state, context)),
       RendererChromePlan.withBleed(context)
     )
 
   /** The pixels `site`'s panel paints opaquely, however they stood before. Its rounded corners are not among them:
     * their antialiased edge is composited with what is under it, so that has to be painted afresh. Nor is anything
-    * under a panel that lets the page through, or one whose edges do not fall on device pixels. The status line, tab
-    * strip and menu bar are left out: they have colours of their own and cover no text to spare.
+    * under a panel that lets the page through, or one whose edges do not fall on device pixels. A panel that is steady
+    * ([[PanelEdges.steady]]) hides them too, as its edges are not painted again.
     */
   private def hiddenBy(site: PanelSite, state: AppState, context: RenderContext): Option[PixelRect] =
-    val surface      = context.surface
-    val wholePixels  = surface.devicePixelScaleX.isWhole && surface.devicePixelScaleY.isWhole
-    val opaqueColour = state.persisted.theme.panel.background.alpha == 255
-    val cornerPx     = state.persisted.config.scaledUiCornerRadiusPx
+    val surface     = context.surface
+    val wholePixels = surface.devicePixelScaleX.isWhole && surface.devicePixelScaleY.isWhole
+    val cornerPx    = state.persisted.config.scaledUiCornerRadiusPx
     val betweenCorners =
       site.painted.copy(yPx = site.painted.yPx + cornerPx, heightPx = site.painted.heightPx - 2 * cornerPx)
     Option.when(
-      wholePixels && opaqueColour && !quietLines(site.id) && standsStillAndOpaque(site) && betweenCorners.heightPx > 0
+      wholePixels && PanelEdges.hidesThePage(site, state) && betweenCorners.heightPx > 0
     )(betweenCorners)
-
-  private def standsStillAndOpaque(site: PanelSite): Boolean =
-    site.content match
-      case overlay: TextOverlayView =>
-        overlay.alphaMultiplier == 1.0f && overlay.noticeLevel.isEmpty && overlay.verticalOffsetRows == 0.0
-      case _ => false

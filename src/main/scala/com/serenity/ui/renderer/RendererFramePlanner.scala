@@ -19,7 +19,8 @@ final case class FramePlan(
     repaintedChrome: List[PixelRect] = Nil,
     inkModes: Map[PaneId, RowInkMode] = Map.empty,
     columnRails: FrameColumnRails = FrameColumnRails.empty,
-    counterBands: FrameCounterBands = FrameCounterBands.empty
+    counterBands: FrameCounterBands = FrameCounterBands.empty,
+    keptEdges: Map[SurfaceId, List[PixelRect]] = Map.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -168,7 +169,7 @@ object RendererFramePlanner:
             RendererScrollReuse.clearKeeping(surface, state.persisted.theme.background, plan)
           case _ =>
             surface.clearViewport(state.persisted.theme.background)
-        val framePanels = panels.keeping(framePlan.fold(Set.empty[SurfaceId])(_.keptPanels))
+        val framePanels = framePlan.fold(panels)(plan => panels.keeping(plan.keptPanels, plan.keptEdges))
         paintFrameLayers(state, context, editorRenderPlan, finalizedScene, framePlan, frameDamage, framePanels)
         RendererScrollbars.paintTerminal(state, context, editorRenderPlan, panels)
         commitFramePlan(framePlan, output)
@@ -344,7 +345,8 @@ object RendererFramePlanner:
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
         val widened               = !PreservedPixels.clipsKeptPixels(context.surface)
-        val cover                 = PanelCover.of(state, context, persistenceKey, panels)
+        val steady                = PanelEdges.steady(state, context, persistenceKey, panels)
+        val cover                 = PanelCover.of(state, context, persistenceKey, panels, steady.keySet)
         def moves(paneId: PaneId) = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
         def dirtyFrom(damage: Damage, paneId: PaneId, record: PaneFrameRecord) =
           damageDirtyRows(damage, record, cover, !moves(paneId), widened)
@@ -478,7 +480,8 @@ object RendererFramePlanner:
           repaintedChrome = repaintedChrome,
           inkModes = inkModes,
           columnRails = rails,
-          counterBands = counters
+          counterBands = counters,
+          keptEdges = PanelEdges.within(steady, preserved)
         )
       }
 

@@ -8,6 +8,7 @@ import com.serenity.keystroke.events.{
   ModalDismiss,
   ModalInsertChar,
   ModalNavigate,
+  OpenFind,
   ToggleCommandRunner
 }
 import com.serenity.state.manager.EditorMenuFixture
@@ -51,6 +52,24 @@ class PanelCoverFrameSpec extends AnyFlatSpec with FramesFromNothing:
         session.shouldDrawChangeAsFromNothing("the first row")(ContextMenuChain.pointedAt(_, 0, 0))
 
         session.rowsDrawnBy(ContextMenuChain.pointedAt(_, 0, 1)) shouldBe 0L
+      }
+
+  for
+    (name, opening)   <- List[(String, Event)]("Find" -> OpenFind, "The palette" -> ToggleCommandRunner)
+    (scale, radiusPx) <- List((1.0, 0), (1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 0), (2.0, 4), (2.0, 12))
+  do
+    s"$name at ${scale}x with corners of $radiusPx px" should
+      "draw none of the page for a letter that finds nothing, and look as if drawn from nothing" in {
+        val session = Session(scale, withCorners(radiusPx))
+        // At a fractional scale a row can measure wider than its pane, and is then drawn in every frame.
+        val drawnAnyway = session.rowsDrawnBy(identity)
+        if scale.isWhole then drawnAnyway shouldBe 0L
+        session.shouldDrawAsFromNothing(opening :: ModalInsertChar('z') :: ModalInsertChar('q') :: Nil)
+        session.countsOf(ModalInsertChar('x'))(FrameCounter.RowsDrawn) shouldBe drawnAnyway
+        session.shouldDrawAsFromNothing(ModalInsertChar('z') :: ModalDeleteBackward :: Nil)
+        session.countsOf(ModalDeleteBackward)(FrameCounter.RowsDrawn) shouldBe drawnAnyway
+        session.insertBehind("gjpqy ", 5)
+        session.shouldDrawAsFromNothing(ModalInsertChar('x') :: ModalDismiss :: Nil)
       }
 
   for (scale, radiusPx) <- List((1.0, 0), (1.0, 12), (1.25, 12), (1.5, 0), (1.5, 12), (2.0, 0), (2.0, 12))
