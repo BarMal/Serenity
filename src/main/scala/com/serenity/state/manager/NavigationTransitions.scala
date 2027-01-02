@@ -50,7 +50,6 @@ private[manager] object NavigationTransitions:
   ): NavigationOutcome =
     given WrappedLineCache = wrapCache
     intent match
-      case PlaceholderIntent.AddPlaceholder(note) => addPlaceholder(state, note)
       case PlaceholderIntent.DeletePlaceholder    => deletePlaceholder(state)
       case PlaceholderIntent.NextPlaceholder      => navigatePlaceholder(state, DocumentNavigation.nextSymbol)
       case PlaceholderIntent.PreviousPlaceholder  => navigatePlaceholder(state, DocumentNavigation.previousSymbol)
@@ -456,27 +455,6 @@ private[manager] object NavigationTransitions:
         )
       case None =>
         ignored("[CMD] Delete document comment requested without an active editor buffer")
-
-  private def addPlaceholder(state: AppState, note: String): NavigationOutcome =
-    activeEditorBuffer(state) match
-      case Some((_, buffer)) =>
-        val cursor               = snapCursorAfterGrapheme(buffer, primaryCursor(buffer))
-        val placeholderNote      = Option(note.trim).filter(_.nonEmpty).getOrElse("TODO")
-        val existingPlaceholders = buffer.annotations.placeholders
-        val updated =
-          (Placeholder(cursor, placeholderNote) :: existingPlaceholders.filterNot(_.position == cursor))
-            .sortBy(placeholder => (placeholder.position.line, placeholder.position.column))
-        applied(
-          withBuffer(
-            state,
-            buffer.copy(
-              annotations = buffer.annotations.copy(placeholders = updated),
-              document = buffer.document.withUnrecordedChange
-            )
-          )
-        )
-      case None =>
-        ignored("[CMD] Add placeholder requested without an active editor buffer")
 
   private def deletePlaceholder(state: AppState): NavigationOutcome =
     activeEditorBuffer(state) match
