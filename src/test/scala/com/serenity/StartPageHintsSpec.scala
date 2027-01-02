@@ -36,7 +36,9 @@ class StartPageHintsSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
     (d.dispatch(RunCommand("open")) >> d.stateManager.runtimeLifecycle.awaitEffects).unsafeRunSync()
     val focus = d.state.unsafeRunSync().persisted.focus
     withClue(s"the dialog holds the keyboard ($focus): ") {
-      focus should not be Focus.Surface(d.state.unsafeRunSync().startPageSurface.map(_.id).getOrElse(fail("no start page")))
+      focus should not be Focus.Surface(
+        d.state.unsafeRunSync().startPageSurface.map(_.id).getOrElse(fail("no start page"))
+      )
     }
 
     val texts = drawn(d, "start-page-under-dialog")
