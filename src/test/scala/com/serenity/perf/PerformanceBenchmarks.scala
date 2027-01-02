@@ -29,17 +29,20 @@ object PerformanceBenchmarks:
       }
       BenchmarkRunner.printResults(results, warmup)
 
-  /** The suite's names, in the order it runs. Declaring a benchmark builds no window and no fixture, so this needs
-    * neither.
+  /** The suite's names, in the order it runs. */
+  private[perf] def names: List[String] = declared(_.name)
+
+  /** What `read` finds of each benchmark, in the order the suite runs. Declaring a benchmark builds no window and no
+    * fixture, so this needs neither.
     */
-  private[perf] def names: List[String] = StateManagerOwner.scoped {
+  private[perf] def declared[A](read: BenchmarkRunner.Benchmark => A): List[A] = StateManagerOwner.scoped {
     import cats.effect.unsafe.implicits.global
 
     suite(
       unavailable("the benchmark window"),
       unavailable("the present window"),
       unavailable("the project task fixture")
-    ).map(_.name)
+    ).map(read)
   }
 
   private def unavailable[A](what: String): A = sys.error(s"$what exists only while the suite runs")

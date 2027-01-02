@@ -106,7 +106,8 @@ private[perf] object BoundaryCacheBenchmarks:
           Warmups,
           Iterations,
           () => assert(keystroke() > 0, "keystroke found no boundaries"),
-          () => keystroke()
+          () => keystroke(),
+          growing = Some(BenchmarkRunner.Growing(warmups = 50000, batch = 512))
         )
       )
     )

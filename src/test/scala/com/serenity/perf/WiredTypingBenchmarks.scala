@@ -64,7 +64,8 @@ private[perf] object WiredTypingBenchmarks:
           assert(length == before.map(_ + 1), s"a key did not grow the document by one: $before -> $length")
         ,
         () => key(),
-        fixedSampleCount = true,
+        growing =
+          Some(BenchmarkRunner.Growing(warmups = if paced then Warmups else 400, batch = if paced then 1 else 4)),
         freshFixture = Option.when(paced)(() => gap())
       )
     )

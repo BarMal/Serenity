@@ -57,7 +57,7 @@ private[perf] object LigatureTypingBenchmarks:
             assert(LaptopFrameBenchmarks.hasPixels(typeAndShow()), "typing a letter drew nothing")
           ,
           () => typeAndShow(),
-          fixedSampleCount = true
+          growing = Some(BenchmarkRunner.Growing(warmups = 40))
         )
       )
     )

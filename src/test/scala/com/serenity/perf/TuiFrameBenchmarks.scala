@@ -86,6 +86,6 @@ private[perf] object TuiFrameBenchmarks:
           assert(length == before + 1, s"the keystroke did not grow the document: $before -> $length")
         ,
         () => keystroke(),
-        fixedSampleCount = true
+        growing = Some(BenchmarkRunner.Growing(warmups = 40))
       )
     )
