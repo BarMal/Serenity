@@ -139,4 +139,3 @@ private[command] trait CommandRunnerLifecycle:
         withDrilledSettingsSurface(surface.copy(current = SettingsPage.Group(surface.current.groupId, 0, term)))
       case None =>
         this
-

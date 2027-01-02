@@ -66,9 +66,9 @@ private[command] trait CommandRunnerSubmenuEditing:
         this
 
   /** Clears all in-progress editing/recording sub-state for the current submenu item -- used when Escape cancels an
-    * edit, and once a value has been submitted, a conflict resolved, or a recording finished. Always rebuilds the current page as a Group; there is no
-    * separate recording sub-state left to clear once the page is rebuilt this way, since `Editing.recording` only
-    * exists on an `Editing` page.
+    * edit, and once a value has been submitted, a conflict resolved, or a recording finished. Always rebuilds the
+    * current page as a Group; there is no separate recording sub-state left to clear once the page is rebuilt this way,
+    * since `Editing.recording` only exists on an `Editing` page.
     */
   def clearSubmenuEditingAndRecording: CommandRunner =
     activeSettingsSurface match
