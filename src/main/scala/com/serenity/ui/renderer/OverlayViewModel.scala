@@ -402,6 +402,8 @@ object OverlayViewModel:
         ModalSurfaceComposition.forState(modal, rect, state)
       case SurfaceContent.ContextMenu(menu) =>
         Some(ContextMenuSurfaceComposition.forState(menu, rect, state))
+      case info: SurfaceContent.QuickInfo =>
+        QuickInfoComposition.forState(info, rect, state)
       case SurfaceContent.CommandPalette(runner) =>
         Some(
           CommandRunnerSurfaceComposition.forRunner(

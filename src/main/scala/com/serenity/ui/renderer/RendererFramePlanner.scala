@@ -19,7 +19,8 @@ final case class FramePlan(
     repaintedChrome: List[PixelRect] = Nil,
     inkModes: Map[PaneId, RowInkMode] = Map.empty,
     columnRails: FrameColumnRails = FrameColumnRails.empty,
-    counterBands: FrameCounterBands = FrameCounterBands.empty
+    counterBands: FrameCounterBands = FrameCounterBands.empty,
+    keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 )
 
 /** Decides what a frame actually has to (re)draw and paints the resulting layer stack: the row-level reuse plan
@@ -64,12 +65,12 @@ object RendererFramePlanner:
   ): Option[EditorPaneRenderPlan] =
     surface.hideCursor()
 
-    val editorRenderPlan = state.startPageSurface.flatMap {
-      _.content match
-        case SurfaceContent.StartPage(page) => Some(page)
+    val editorRenderPlan = state.startPageSurface.flatMap { startPage =>
+      startPage.content match
+        case SurfaceContent.StartPage(page) => Some(page -> startPage.id)
         case _                              => None
     } match
-      case Some(page) =>
+      case Some((page, startPageId)) =>
         surface.clearViewport(state.persisted.theme.background)
         forgetPreservedContent(surface, output, caches)
         FrameCounting.planned(caches.frameCounters, None, viewportSize, cellMetrics)
@@ -82,7 +83,9 @@ object RendererFramePlanner:
           uiFont,
           cellMetrics,
           uiMetrics,
-          Option.when(surface.text.measuresText)(caches.measurer).flatten
+          Option.when(surface.text.measuresText)(caches.measurer).flatten,
+          // Its keys go to whatever holds the keyboard, so the page names them only while that is the page itself.
+          showHints = state.persisted.focus == Focus.Surface(startPageId)
         )
         val floatContext =
           RenderContext(
@@ -168,7 +171,7 @@ object RendererFramePlanner:
             RendererScrollReuse.clearKeeping(surface, state.persisted.theme.background, plan)
           case _ =>
             surface.clearViewport(state.persisted.theme.background)
-        val framePanels = panels.keeping(framePlan.fold(Set.empty[SurfaceId])(_.keptPanels))
+        val framePanels = framePlan.fold(panels)(plan => panels.keeping(plan.keptPanels, plan.keptEdges))
         paintFrameLayers(state, context, editorRenderPlan, finalizedScene, framePlan, frameDamage, framePanels)
         RendererScrollbars.paintTerminal(state, context, editorRenderPlan, panels)
         commitFramePlan(framePlan, output)
@@ -344,15 +347,13 @@ object RendererFramePlanner:
         val movable =
           RendererScrollReuse.rowsMayMove(state, context, renderPlan, persistenceKey, effectiveDamage, geometryChanged)
         val widened               = !PreservedPixels.clipsKeptPixels(context.surface)
-        val cover                 = PanelCover.of(state, context, persistenceKey, panels)
+        val chromeRegions         = RendererChromePlan.regions(context, renderPlan, panes)
         def moves(paneId: PaneId) = movable && renderPlan.columnSnapshotsFor(paneId).isEmpty
-        def dirtyFrom(damage: Damage, paneId: PaneId, record: PaneFrameRecord) =
+        def dirtyFrom(cover: PanelCover, damage: Damage, paneId: PaneId, record: PaneFrameRecord) =
           damageDirtyRows(damage, record, cover, !moves(paneId), widened)
-        val frameDamage = cover.withPanelsOver(effectiveDamage)(damage =>
-          panes.toList.flatMap((paneId, record) =>
-            dirtyFrom(damage, paneId, record).toList.flatMap(record.rowRects.lift)
-          )
-        )
+        val (cover, frameDamage) = PanelCover
+          .of(state, context, persistenceKey, panels, chromeRegions)
+          .settled(effectiveDamage, panes, previousGhosts)(dirtyFrom)
         val redraws = panes.map { (paneId, record) =>
           // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.
           def overlayRows(previousRowOf: Int => Int) = DropCapLayout.closedOverGlyphs(
@@ -370,7 +371,7 @@ object RendererFramePlanner:
             paneId,
             record,
             persistenceKey,
-            dirtyFrom(frameDamage, paneId, record),
+            dirtyFrom(cover, frameDamage, paneId, record),
             moves(paneId),
             overlayRows
           )
@@ -387,7 +388,8 @@ object RendererFramePlanner:
           dirtyRowsByPane,
           geometryChanged || DialogRepaint.keepsNoChrome(state),
           redraws.collect { case (paneId, redraw) if redraw.blits.nonEmpty => paneId }.toSet,
-          counters
+          counters,
+          chromeRegions
         )
         val keptRows = panes.toList.flatMap {
           case (paneId, record) =>
@@ -478,7 +480,8 @@ object RendererFramePlanner:
           repaintedChrome = repaintedChrome,
           inkModes = inkModes,
           columnRails = rails,
-          counterBands = counters
+          counterBands = counters,
+          keptEdges = PanelEdges.keptBy(cover.steady, panels, state, context)
         )
       }
 

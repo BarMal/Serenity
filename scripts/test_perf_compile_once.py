@@ -43,7 +43,10 @@ class PerfCompileJobTests(unittest.TestCase):
         self.assertIn("Test/compile", job)
 
     def test_it_runs_whenever_either_benchmark_job_would(self) -> None:
-        self.assertIn(f"    if: {_PERF_GATE} || {_PERF_2X_GATE}\n", _job("perf-compile") + "\n")
+        gate = f"({_PERF_GATE} || {_PERF_2X_GATE})"
+        self.assertIn(
+            f"    if: \"!cancelled() && needs.master-changes.outputs.perf != 'false' && {gate}\"\n", _job("perf-compile") + "\n"
+        )
 
     def test_the_base_is_compiled_where_the_shards_benchmark_it(self) -> None:
         job = _job("perf-compile")

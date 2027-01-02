@@ -39,7 +39,7 @@ class SelectionFontStyleConsistencySpec extends AnyFlatSpec with Matchers:
       List(
         RichTextParagraph(
           List(RichTextRun(proseText, RichTextStyle(fontSize = Some(30.0f)))),
-          ParagraphAlignment.Left,
+          Some(ParagraphAlignment.Left),
           ParagraphRole.Body
         )
       )

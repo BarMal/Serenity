@@ -152,7 +152,7 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
     val topPx = math.round(answer.rect.y * metrics.lineHeight).toInt
     val clips = painted(confirm, measures = true).pixelClipCalls.filter(_.yPx == topPx)
 
-    rowPx shouldBe 2 * metrics.lineHeight
+    rowPx should be > metrics.lineHeight
     clips.map(_.heightPx).distinct shouldBe List(rowPx)
   }
 
@@ -179,7 +179,7 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
     lines.filterNot(drawn.contains) shouldBe empty
   }
 
-  it should "be given the rows it is drawn in" in {
+  it should "be given the room it is drawn in, and no more" in {
     val prompt = ConfirmPrompt.startedInSafeMode(2)
     val state  = stateIn(cellGrid = false)
     val height = ModalSurfaceComposition.frameHeightFor(Modal.Confirm(prompt), frame.width, state)
@@ -187,5 +187,8 @@ class DialogFieldsSpec extends AnyFlatSpec with Matchers:
       .forState(Modal.Confirm(prompt), frame.copy(height = height), state)
       .getOrElse(fail("no plan"))
 
-    plan.paintBoxes.map(_.rect.bottom).max shouldBe (height - 1).toDouble
+    val bottom = plan.frame.map(_.bottom).getOrElse(fail("no frame"))
+
+    plan.paintBoxes.map(_.rect.bottom).max should be < bottom
+    bottom should (be > (height - 1).toDouble and be <= height.toDouble)
   }

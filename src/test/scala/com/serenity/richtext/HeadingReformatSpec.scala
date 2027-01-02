@@ -84,7 +84,7 @@ class HeadingReformatSpec extends AnyFlatSpec with Matchers:
     result.report shouldBe HeadingReformat.Report.none
   }
 
-  it should "leave a heading's links, raw properties and alignment alone" in {
+  it should "leave a heading's links and raw properties alone and free it of its own alignment" in {
     val raw = RawProperty("w:kern", "<w:kern w:val=\"2\"/>")
     val styled = RichTextStyle(
       marks = Set(InlineMark.Bold),
@@ -95,7 +95,7 @@ class HeadingReformatSpec extends AnyFlatSpec with Matchers:
       List(
         RichTextParagraph(
           List(RichTextRun("Linked", styled)),
-          alignment = ParagraphAlignment.Center,
+          alignment = Some(ParagraphAlignment.Center),
           role = ParagraphRole.Heading(1)
         )
       )
@@ -107,8 +107,8 @@ class HeadingReformatSpec extends AnyFlatSpec with Matchers:
     paragraph.runs shouldBe List(
       RichTextRun("Linked", RichTextStyle(link = Some("https://example.org"), extras = List(raw)))
     )
-    paragraph.alignment shouldBe ParagraphAlignment.Center
-    result.report shouldBe HeadingReformat.Report(headings = 1, attributes = 1)
+    paragraph.alignment shouldBe None
+    result.report shouldBe HeadingReformat.Report(headings = 1, attributes = 2)
   }
 
   it should "ignore inline atoms when it decides what the whole heading has, and leave them where they are" in {

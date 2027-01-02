@@ -28,7 +28,7 @@ class HeadingLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
   private val bufferId = BufferId(1)
   private val viewport = ViewportSize(80, 24)
 
-  private def document(headingAlignment: ParagraphAlignment = ParagraphAlignment.Left) =
+  private def document(headingAlignment: Option[ParagraphAlignment] = None) =
     RichTextDocument(
       List(
         RichTextParagraph.plain("Title", alignment = headingAlignment, role = ParagraphRole.Heading(1)),
@@ -41,7 +41,7 @@ class HeadingLayoutInvalidationSpec extends AnyFlatSpec with Matchers:
 
   // One buffer per document, so two states differ only in their config and share the buffer's rope identity.
   private val defaultBuffer = bufferOf(document())
-  private val rightBuffer   = bufferOf(document(ParagraphAlignment.Right))
+  private val rightBuffer   = bufferOf(document(Some(ParagraphAlignment.Right)))
 
   private def stateWith(config: AppConfig, aligned: ParagraphAlignment = ParagraphAlignment.Left): AppState =
     val buffer = if aligned == ParagraphAlignment.Right then rightBuffer else defaultBuffer

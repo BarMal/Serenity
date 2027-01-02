@@ -107,7 +107,7 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
   it should "preserve paragraph-level alignment independently from inline marks" in {
     val document = RichTextDocument(
       List(
-        RichTextParagraph.plain("Centered", alignment = ParagraphAlignment.Center)
+        RichTextParagraph.plain("Centered", alignment = Some(ParagraphAlignment.Center))
       )
     )
 
@@ -116,7 +116,7 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
       InlineMark.Bold
     )
 
-    marked.paragraphs.head.alignment shouldBe ParagraphAlignment.Center
+    marked.paragraphs.head.alignment shouldBe Some(ParagraphAlignment.Center)
     marked.paragraphs.head.runs.head.style.marks shouldBe Set(InlineMark.Bold)
   }
 
@@ -254,9 +254,9 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
     )
 
     updated.paragraphs.map(_.alignment) shouldBe List(
-      ParagraphAlignment.Left,
-      ParagraphAlignment.Center,
-      ParagraphAlignment.Center
+      None,
+      Some(ParagraphAlignment.Center),
+      Some(ParagraphAlignment.Center)
     )
     updated.plainText shouldBe document.plainText
   }
@@ -310,10 +310,10 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
     val bold = RichTextStyle(marks = Set(InlineMark.Bold))
     val source = RichTextDocument(
       List(
-        RichTextParagraph(List(RichTextRun("alpha "), RichTextRun("bold", bold)), ParagraphAlignment.Center),
+        RichTextParagraph(List(RichTextRun("alpha "), RichTextRun("bold", bold)), Some(ParagraphAlignment.Center)),
         RichTextParagraph(
           List(RichTextRun("italic", RichTextStyle(marks = Set(InlineMark.Italic)))),
-          ParagraphAlignment.Right
+          Some(ParagraphAlignment.Right)
         )
       )
     )
@@ -326,7 +326,7 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
     updated.paragraphs shouldBe List(
       RichTextParagraph(
         List(RichTextRun("alpha plain"), RichTextRun("italic", RichTextStyle(marks = Set(InlineMark.Italic)))),
-        ParagraphAlignment.Center
+        Some(ParagraphAlignment.Center)
       )
     )
   }
@@ -337,7 +337,7 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
       List(
         RichTextParagraph(
           List(RichTextRun("alpha "), RichTextRun("bold", bold)),
-          ParagraphAlignment.Center,
+          Some(ParagraphAlignment.Center),
           ParagraphRole.Heading(2)
         )
       )
@@ -351,10 +351,10 @@ class RichTextDocumentSpec extends AnyFlatSpec with Matchers:
     updated.paragraphs shouldBe List(
       RichTextParagraph(
         List(RichTextRun("alpha "), RichTextRun("bo", bold)),
-        ParagraphAlignment.Center,
+        Some(ParagraphAlignment.Center),
         ParagraphRole.Heading(2)
       ),
-      RichTextParagraph(List(RichTextRun("newld", bold)), ParagraphAlignment.Center, ParagraphRole.Heading(2))
+      RichTextParagraph(List(RichTextRun("newld", bold)), Some(ParagraphAlignment.Center), ParagraphRole.Heading(2))
     )
   }
 

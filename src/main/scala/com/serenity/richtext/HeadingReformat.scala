@@ -6,8 +6,8 @@ package com.serenity.richtext
   * A heading's definition is the base of its look and a run's own size, family, colour and marks win over it, so a
   * heading imported with direct formatting keeps that look when the definition changes. Reformatting removes a
   * formatting value from a heading only when every text run of the heading has it, which is what an import produces for
-  * a heading set as a whole; emphasis on part of a heading is the author's and stays, as do links, raw properties,
-  * inline atoms and the paragraph's alignment.
+  * a heading set as a whole; emphasis on part of a heading is the author's and stays, as do links, raw properties and
+  * inline atoms. A heading's own alignment goes too, so it takes its level's.
   */
 object HeadingReformat:
 
@@ -52,12 +52,13 @@ object HeadingReformat:
       case ParagraphRole.Heading(_) if !paragraph.isOpaqueBlock =>
         val textStyles = paragraph.runs.filter(isText).map(_.style)
         val removed    = attributes.filter(sharedByAll(_, textStyles))
-        if removed.isEmpty then (paragraph, 0)
+        val alignment  = if paragraph.alignment.isDefined then 1 else 0
+        if removed.isEmpty && alignment == 0 then (paragraph, 0)
         else
           val stripped = paragraph.runs.map { run =>
             if isText(run) then
               run.copy(style = removed.foldLeft(run.style)((style, attribute) => attribute.cleared(style)))
             else run
           }
-          (paragraph.copy(runs = stripped).normalized, removed.size)
+          (paragraph.copy(runs = stripped, alignment = None).normalized, removed.size + alignment)
       case _ => (paragraph, 0)
