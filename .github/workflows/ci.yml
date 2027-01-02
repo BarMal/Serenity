@@ -22,6 +22,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A push to master is a hand merge (a merge train raises none); most change only workflows and scripts, and were
+  # benchmarked for about four runner-hours each. The nightly still benchmarks master whatever changed.
+  master-changes:
+    name: Look for changes the benchmarks measure
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      perf: ${{ steps.changes.outputs.perf }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compare with master before the push
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch --depth=1 origin "${BEFORE}"
+          python3 -m scripts.master_changes "${BEFORE}" HEAD | tee -a "$GITHUB_OUTPUT"
+
   # The source checks share one job: each is cheap, and a job slot is what the shared runner cap rations (#2553 item 6).
   # Every check after the first runs even when an earlier one failed, so one red check never hides another.
   checks:
@@ -201,6 +222,7 @@ jobs:
             scripts.test_launcher_java_options \
             scripts.test_linux_clipboard_tools \
             scripts.test_linux_only_ci \
+            scripts.test_master_changes \
             scripts.test_merge_train \
             scripts.test_module_graph_baseline_growth \
             scripts.test_osv_gate \
@@ -495,7 +517,8 @@ jobs:
     # The base goes in the same worktree path the shards use, and runner paths are the same from job to job, so the
     # shards restore the archives and zinc finds nothing to rebuild (the Cross-OS Test Shards pattern). One compile alone
     # takes about 400 s (#2618); two side by side on one shard's runner took about 11 minutes.
-    if: (github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf')))
+    needs: master-changes
+    if: "!cancelled() && needs.master-changes.outputs.perf != 'false' && ((github.event_name != 'pull_request' || (!github.event.pull_request.draft && vars.MERGE_TRAIN_MODE != 'live') || contains(github.event.pull_request.labels.*.name, 'perf')) || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/heads/train/')) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf'))))"
     name: Compile for benchmarks (${{ matrix.side }})
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -950,7 +973,7 @@ jobs:
   # A pull request's runs raise workflow_run as usual, and merge-train.yml takes a green one as its cue (#2860).
   wake-train:
     name: Wake the merge train
-    needs: [checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
+    needs: [master-changes, checks, scripts, aot-cache, test, test-gate, sdl-native, perf-compile, perf, perf-2x]
     if: always() && startsWith(github.ref, 'refs/heads/train/')
     runs-on: ubuntu-latest
     timeout-minutes: 5

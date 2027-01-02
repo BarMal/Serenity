@@ -43,7 +43,8 @@ class JobLayoutTests(unittest.TestCase):
         # wake-train is not a check: it only dispatches the next merge train step on a train branch. sdl-native is the
         # SDL3 binding's own job (a built libSDL3 and the specs tagged SdlNativeTest), kept apart from Test.
         # aot-cache trains the start-up cache from the assembled jar, which no other job builds (#3271).
-        self.assertEqual(["checks", "scripts", "aot-cache", "test", "test-gate", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
+        # master-changes says whether a push to master changes anything the benchmarks measure.
+        self.assertEqual(["master-changes", "checks", "scripts", "aot-cache", "test", "test-gate", "sdl-native", "perf-compile", "perf", "perf-2x", "wake-train"], _jobs())
 
     def test_the_aot_cache_job_trains_from_the_jar_it_assembles(self) -> None:
         job = _job("aot-cache")
@@ -52,6 +53,18 @@ class JobLayoutTests(unittest.TestCase):
         train = next(i for i, step in enumerate(steps) if "scripts/check-aot-trains.sh target/scala-*/Serenity.jar" in step)
         self.assertLess(assemble, train)
         self.assertIn("xvfb-run", steps[train])
+
+    def test_only_a_push_to_master_asks_whether_it_changes_what_the_benchmarks_measure(self) -> None:
+        job = _job("master-changes")
+        self.assertIn("\n    if: github.event_name == 'push'\n", job)
+        self.assertIn('python3 -m scripts.master_changes "${BEFORE}" HEAD', job)
+        self.assertIn("BEFORE: ${{ github.event.before }}", job)
+
+    def test_the_benchmarks_skip_a_master_push_that_changes_nothing_they_measure(self) -> None:
+        # perf and perf-2x need perf-compile, so skipping it skips them; every other event leaves the answer empty.
+        job = _job("perf-compile")
+        self.assertIn("\n    needs: master-changes\n", job)
+        self.assertIn("\n    if: \"!cancelled() && needs.master-changes.outputs.perf != 'false' && (", job)
 
     def test_every_job_has_a_time_limit_so_a_hang_cannot_hold_a_runner_for_six_hours(self) -> None:
         for name in _jobs():
