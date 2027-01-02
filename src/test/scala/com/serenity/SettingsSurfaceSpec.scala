@@ -99,10 +99,10 @@ class SettingsSurfaceSpec extends AnyFlatSpec with Matchers:
       .withSelectedFocusedSubmenuIndex(4)
       .enterSelectedSubmenuGroup
       .withSelectedFocusedSubmenuIndex(0)
-      .beginSubmenuEditMode
+    val typedInto = runnerFrom(CommandRunnerReducer.reduce(RunnerInsertChar('1'), stateFor(runner), registry).state)
 
     val resolved = SurfaceContentResolver.resolve(
-      SurfaceContent.CommandPalette(runner),
+      SurfaceContent.CommandPalette(typedInto),
       LayoutRect(0, 0, 90, 16),
       SurfaceRenderMode.Floating
     )
