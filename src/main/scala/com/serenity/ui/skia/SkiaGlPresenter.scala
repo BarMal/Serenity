@@ -7,6 +7,7 @@ import scala.util.Try
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
+import com.serenity.ui.animation.AnimationPose
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretPaint, DeviceArea, DevicePixels, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow, SdlWindow, WindowBuffers}
@@ -21,7 +22,15 @@ final case class MovingPanel(
     opacity: Float,
     carets: List[CaretPaint] = Nil,
     rest: Option[Rect] = None
-)
+):
+
+  /** This panel, which is at rest, in `pose`; `scale` is the device pixels of a logical one. */
+  def posed(pose: AnimationPose, scale: Double): MovingPanel =
+    val width  = area.getWidth * pose.scale
+    val height = area.getHeight * pose.scale
+    val left   = area.getLeft + (area.getWidth - width) / 2 + (pose.offsetX * scale).toFloat
+    val top    = area.getTop + (area.getHeight - height) / 2 + (pose.offsetY * scale).toFloat
+    copy(area = Rect.Companion.makeXYWH(left, top, width, height), opacity = pose.opacity, rest = Some(area))
 
 /** The device pixels one present copied from the frame, covered with a moving panel, and told the window had changed.
   */

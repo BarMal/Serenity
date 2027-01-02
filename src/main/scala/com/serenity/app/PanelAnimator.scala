@@ -8,7 +8,6 @@ import com.serenity.state.models.SurfaceId
 import com.serenity.ui.animation.{AnimationPose, PanelMove}
 import com.serenity.ui.renderer.CaretPaint
 import com.serenity.ui.skia.MovingPanel
-import org.jetbrains.skia.Rect
 
 /** A panel kept off the page while it moves: its picture `atRest`, the pose it is in, and the move that takes it where
   * it is going. `scale` is the device pixels of a logical one.
@@ -25,13 +24,7 @@ final private[app] case class LiftedPanel(
 
   def settled: Boolean = pose == move.to
 
-  def shown: MovingPanel =
-    val rest   = atRest.area
-    val width  = rest.getWidth * pose.scale
-    val height = rest.getHeight * pose.scale
-    val left   = rest.getLeft + (rest.getWidth - width) / 2 + (pose.offsetX * scale).toFloat
-    val top    = rest.getTop + (rest.getHeight - height) / 2 + (pose.offsetY * scale).toFloat
-    atRest.copy(area = Rect.Companion.makeXYWH(left, top, width, height), opacity = pose.opacity, rest = Some(rest))
+  def shown: MovingPanel = atRest.posed(pose, scale)
 
 /** Where an animator shows its panel. */
 trait PanelStage:
