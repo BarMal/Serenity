@@ -38,28 +38,48 @@ object OsMotionParsers:
 
   private def answered(output: Option[ProcessOutput]): Option[String] = output.filter(_.succeeded).map(_.text)
 
+/** What each source of an OS's setting said, in the order asked, up to the first that asks for less motion. */
+final case class OsMotion(answers: List[(String, Option[Boolean])]):
+
+  /** An OS that does not say is taken not to ask. */
+  def reduces: Boolean = answers.exists((_, reduces) => reduces.contains(true))
+
+  def describe: String =
+    val said = answers.map {
+      case (source, Some(true))  => s"$source asks for less"
+      case (source, Some(false)) => s"$source does not ask for less"
+      case (source, None)        => s"$source gives no answer"
+    }
+    s"${if reduces then "reduced" else "full"} (${if said.isEmpty then "nothing to ask" else said.mkString(", ")})"
+
 trait OsMotionDetector:
-  /** Whether the OS asks for less motion. Never fails: an OS that does not say is taken not to ask. */
-  def reduces: IO[Boolean]
+  /** Never fails: a source that cannot be asked gives no answer. */
+  def detect: IO[OsMotion]
 
 object OsMotionDetector:
 
   lazy val system: OsMotionDetector = forOs(System.getProperty("os.name", ""), ProcessRunner.system)
 
+  private type Source = (String, IO[Option[Boolean]])
+
   def forOs(osName: String, run: ProcessRunner): OsMotionDetector =
     val name = osName.toLowerCase(Locale.ROOT)
-    val questions: List[IO[Option[Boolean]]] =
-      if name.contains("mac") then List(run(MacOsReduceMotion).map(OsMotionParsers.macOs))
-      else if name.contains("win") then List(run(WindowsPreferencesMask).map(OsMotionParsers.windows))
+    val sources: List[Source] =
+      if name.contains("mac") then List("macOS" -> run(MacOsReduceMotion).map(OsMotionParsers.macOs))
+      else if name.contains("win") then List("Windows" -> run(WindowsPreferencesMask).map(OsMotionParsers.windows))
       else if name.contains("linux") || name.contains("bsd") || name.contains("nix") then
         List(
-          run(PortalReducedMotion).map(OsMotionParsers.portal),
-          run(GnomeEnableAnimations).map(OsMotionParsers.gnome),
-          run(KdeAnimationDuration).map(OsMotionParsers.kde)
+          "the desktop portal" -> run(PortalReducedMotion).map(OsMotionParsers.portal),
+          "GNOME"              -> run(GnomeEnableAnimations).map(OsMotionParsers.gnome),
+          "KDE"                -> run(KdeAnimationDuration).map(OsMotionParsers.kde)
         )
       else Nil
     new OsMotionDetector:
-      def reduces: IO[Boolean] = questions.existsM(_.map(_.contains(true)).handleError(_ => false))
+      def detect: IO[OsMotion] = (OsMotion(Nil), sources).tailRecM {
+        case (so, (source, ask) :: rest) if !so.reduces =>
+          ask.handleError(_ => None).map(answer => Left((OsMotion(so.answers :+ (source -> answer)), rest)))
+        case (so, _) => IO.pure(Right(so))
+      }
 
   private val MacOsReduceMotion = List("defaults", "read", "com.apple.universalaccess", "reduceMotion")
 

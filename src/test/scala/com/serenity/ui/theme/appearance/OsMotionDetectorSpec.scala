@@ -55,7 +55,7 @@ class OsMotionDetectorSpec extends AnyFlatSpec with Matchers:
       asked <- Ref.of[IO, List[String]](Nil)
       answers = (command: List[String]) =>
         asked.update(_ :+ command.head).as(answer.lift(command.mkString(" ")).map(ProcessOutput(0, _)))
-      reduces <- OsMotionDetector.forOs(osName, answers).reduces
+      reduces <- OsMotionDetector.forOs(osName, answers).detect.map(_.reduces)
       names   <- asked.get
     yield (reduces, names)).unsafeRunSync()
 
@@ -84,6 +84,24 @@ class OsMotionDetectorSpec extends AnyFlatSpec with Matchers:
     detected("Plan 9")(PartialFunction.empty) shouldBe (false, Nil)
     OsMotionDetector
       .forOs("Mac OS X", _ => IO.raiseError(new java.io.IOException("no")))
-      .reduces
+      .detect
+      .map(_.reduces)
       .unsafeRunSync() shouldBe false
+  }
+
+  "What it found" should "say which source asked for less, and which were asked before it" in {
+    def described(osName: String)(answer: PartialFunction[String, String]): String =
+      OsMotionDetector
+        .forOs(osName, command => IO.pure(answer.lift(command.head).map(ProcessOutput(0, _))))
+        .detect
+        .unsafeRunSync()
+        .describe
+
+    described("Linux") { case "gsettings" => "false\n" } shouldBe
+      "reduced (the desktop portal gives no answer, GNOME asks for less)"
+    described("Linux") {
+      case "gdbus"     => "(<uint32 0>,)\n"
+      case "gsettings" => "true\n"
+    } shouldBe "full (the desktop portal does not ask for less, GNOME does not ask for less, KDE gives no answer)"
+    described("Plan 9")(PartialFunction.empty) shouldBe "full (nothing to ask)"
   }

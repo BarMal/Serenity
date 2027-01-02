@@ -6,7 +6,7 @@ import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.serenity.config.MotionSetting
 import com.serenity.ui.animation.MotionLevel
-import com.serenity.ui.theme.appearance.OsMotionDetector
+import com.serenity.ui.theme.appearance.{OsMotion, OsMotionDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -16,12 +16,14 @@ class SystemMotionSpec extends AnyFlatSpec with Matchers:
     private val waiting = new AtomicReference(Vector.empty[IO[Unit]])
     private val says    = new AtomicReference(false)
     private val asks    = new AtomicReference(0)
+    val told            = new AtomicReference(Vector.empty[Boolean])
 
     val motion: SystemMotion = SystemMotion(
       new OsMotionDetector:
-        def reduces: IO[Boolean] = IO(asks.updateAndGet(_ + 1)) >> IO(says.get)
+        def detect: IO[OsMotion] = IO(asks.updateAndGet(_ + 1)) >> IO(OsMotion(List("GNOME" -> Some(says.get))))
       ,
-      effect => waiting.updateAndGet(_ :+ effect): Unit
+      effect => waiting.updateAndGet(_ :+ effect): Unit,
+      answer => IO(told.updateAndGet(_ :+ answer.reduces): Unit)
     )
 
     def systemReduces(reduces: Boolean): Unit = says.set(reduces)
@@ -54,6 +56,16 @@ class SystemMotionSpec extends AnyFlatSpec with Matchers:
     asked.answered()
     asked.motion.reduces shouldBe false
     asked.times shouldBe 2
+  }
+
+  it should "be told of when its answer changes, and not each time it gives the same" in {
+    val asked = new Asked
+    for says <- List(false, false, true, true, false) do
+      asked.systemReduces(says)
+      asked.motion.askAgain()
+      val _ = asked.motion.reduces
+      asked.answered()
+    asked.told.get shouldBe Vector(false, true, false)
   }
 
   "The motion setting" should "follow the system only when told to, and otherwise not look at it" in {
