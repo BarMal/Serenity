@@ -49,12 +49,13 @@ private[renderer] object PanelSite:
     PanelSite(id, rect, painted, inflated.intersection(window).getOrElse(window), content)
 
 /** What one frame knows about its panels, worked out once: the overlay view model every layer reads from, where each
-  * panel sits, and which panels the frame keeps from the pixels it started with instead of compositing them again.
+  * panel sits, and which panels, or which edges of one painted again, the frame keeps from the pixels it started with.
   */
 final private[renderer] case class FramePanels(
     overlays: OverlayViews,
     sites: Map[SurfaceId, PanelSite],
-    kept: Set[SurfaceId]
+    kept: Set[SurfaceId],
+    keptEdges: Map[SurfaceId, KeptEdges] = Map.empty
 ):
 
   /** Floating overlays in paint order. */
@@ -65,7 +66,8 @@ final private[renderer] case class FramePanels(
   def belowCursorOverlays: List[TextOverlayView] =
     if overlays.belowCursorStack.nonEmpty then overlays.belowCursorStack else overlays.belowCursor.toList
 
-  def keeping(panelIds: Set[SurfaceId]): FramePanels = copy(kept = panelIds)
+  def keeping(panelIds: Set[SurfaceId], edges: Map[SurfaceId, KeptEdges]): FramePanels =
+    copy(kept = panelIds, keptEdges = edges)
 
   /** Every panel on screen this frame, for dropping the records of those that have gone. */
   def activeIds(state: AppState): Set[SurfaceId] =
