@@ -6,7 +6,7 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.manager.DamageProducer
+import com.serenity.state.manager.{AnalysisHooks, DamageProducer}
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.testkit.StateManagerOwner
 import com.serenity.{FramePixels, setCursorPosition}
@@ -80,7 +80,7 @@ private[perf] object FirstCheckTypingBenchmarks:
     val armed   = Ref.unsafe[IO, Boolean](false)
     val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding(
       "",
-      beforeDocumentAnalysisJob = armed.get.ifM(begun.complete(()) >> release.get, IO.unit)
+      analysisHooks = AnalysisHooks(beforeJob = armed.get.ifM(begun.complete(()) >> release.get, IO.unit))
     )
     if settled then release.complete(()).void.unsafeRunSync()
     armed.set(true).unsafeRunSync()

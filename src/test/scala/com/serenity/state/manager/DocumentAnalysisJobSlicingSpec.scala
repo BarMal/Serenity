@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 
 import cats.effect.testkit.TestControl
 import cats.effect.unsafe.implicits.global
-import cats.effect.{IO, Ref}
+import cats.effect.{Deferred, IO, Ref}
 import com.serenity.config.AppConfig
 import com.serenity.rope.Rope
 import com.serenity.spellcheck.{IncrementalSpellFixture, SpellChecker}
@@ -44,7 +44,7 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
       posted: Ref[IO, List[EffectResult]]
   )
 
-  private def rig(sliceBudget: FiniteDuration): IO[Rig] =
+  private def rig(sliceBudget: FiniteDuration, beforeSlice: IO[Unit] = IO.unit): IO[Rig] =
     for
       source <- Ref.of[IO, IO[AppState]](IO.pure(opened(text)))
       posted <- Ref.of[IO, List[EffectResult]](Nil)
@@ -58,7 +58,8 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
         IO.unit,
         IO.pure(false),
         NoOpLogger.impl[IO],
-        sliceBudget
+        sliceBudget,
+        beforeSlice
       ),
       source,
       posted
@@ -132,6 +133,32 @@ class DocumentAnalysisJobSlicingSpec extends AnyFlatSpec with Matchers:
     after shouldBe None
     completed(posted) shouldBe SpellChecker
       .analyzedEntries(opened(later), snapshot)
+      .view
+      .mapValues(_.diagnostics.map(_.toString))
+      .toMap
+  }
+
+  "A whole check held before a slice" should "read no further until let go, then post what a check in one go finds" in {
+    val (held, slices, posted) = TestControl
+      .executeEmbed(
+        for
+          slices <- Ref.of[IO, Int](0)
+          gate   <- Deferred[IO, Unit]
+          hook = slices.updateAndGet(_ + 1).flatMap(slice => IO.whenA(slice == 3)(gate.get))
+          rig    <- rig(Duration.Zero, hook)
+          run    <- rig.job.run.start
+          _      <- IO.sleep(1.milli)
+          held   <- rig.job.passInProgress(uri)
+          _      <- gate.complete(()) >> run.joinWithNever
+          count  <- slices.get
+          posted <- rig.posted.get
+        yield (held, count, posted)
+      )
+      .unsafeRunSync()
+    held shouldBe Some(2)
+    slices shouldBe text.lineCount
+    completed(posted) shouldBe SpellChecker
+      .analyzedEntries(opened(text), snapshot)
       .view
       .mapValues(_.diagnostics.map(_.toString))
       .toMap

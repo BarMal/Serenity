@@ -22,7 +22,14 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
+import com.serenity.state.manager.{
+  AnalysisHooks,
+  CursorViewport,
+  DamageProducer,
+  RenderCaches,
+  StateManager,
+  WrapAhead
+}
 import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
@@ -203,7 +210,7 @@ private[perf] object LaptopFrameBenchmarks:
     scenePrefetch: RenderCaches => WrapAhead = _ => WrapAhead.none,
     language: Option[LanguageId] = None,
     sessionRoot: Path = TestTemp.directory("serenity-laptop-benchmarks"),
-    beforeDocumentAnalysisJob: IO[Unit] = IO.unit
+    analysisHooks: AnalysisHooks = AnalysisHooks.none
   )(using IORuntime, StateManagerOwner): (StateManager, BufferId) =
     given LoggerFactory[IO] = NoOpFactory[IO]
     val stateManager = summon[StateManagerOwner].own(
@@ -214,7 +221,7 @@ private[perf] object LaptopFrameBenchmarks:
         layoutMeasurerFor = TestMeasure.layoutMeasurerFor,
         wrapAhead = wrapAhead,
         scenePrefetch = scenePrefetch,
-        beforeDocumentAnalysisJob = beforeDocumentAnalysisJob
+        analysisHooks = analysisHooks
       )
     )
     val proseBufferId = (for
