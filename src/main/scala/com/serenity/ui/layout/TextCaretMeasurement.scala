@@ -76,13 +76,13 @@ private[layout] object TextCaretMeasurement:
     /** Every column a run starts or ends at, ascending: the places a line's font can change. */
     private lazy val boundaries: IArray[Int] = PrimitiveArrays.sortedDistinct(FontRunEdges.of(runs))
 
-    private[layout] def runAt(column: Int): Option[ColumnFontRun] =
+    private def runAt(column: Int): Option[ColumnFontRun] =
       val index = runIndexAt(column)
       Option.when(index >= 0)(runs(index))
 
     /** Where in `runs` the run over `column` is, or `-1`: what walks a whole line asks this, so it allocates nothing.
       */
-    private def runIndexAt(column: Int): Int =
+    private[layout] def runIndexAt(column: Int): Int =
       if bisectable then
         val latestStart = lastIndexWhere(runs.length)(runs(_).startColumn <= column)
         if latestStart >= 0 && column < runs(latestStart).endColumn then latestStart else -1

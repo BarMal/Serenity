@@ -53,12 +53,12 @@ private[layout] object FallbackResolution:
           val slot =
             if item < itemised.length && firstColumn + itemised(item).from <= start then itemised(item).slot
             else FontSlot.Primary
-          val original = resolver.runAt(start)
-          if slot == FontSlot.Primary then
-            original.foreach(run => runs += run.copy(startColumn = start, endColumn = end))
-          else
-            val styled = original.fold(resolver.baseFont)(_.font)
-            runs += ColumnFontRun(start, end, drawnIn(slot, styled), original.exists(_.hidden), slot)
+          val own = resolver.runIndexAt(start)
+          if slot != FontSlot.Primary then
+            val styled = if own < 0 then resolver.baseFont else resolver.runs(own).font
+            val hidden = own >= 0 && resolver.runs(own).hidden
+            runs += ColumnFontRun(start, end, drawnIn(slot, styled), hidden, slot)
+          else if own >= 0 then runs += resolver.runs(own).copy(startColumn = start, endColumn = end)
           from(cut + 1, item)
     from(0, 0)
     runs.result()
