@@ -1,8 +1,7 @@
 package com.serenity.ui.layout
 
-import com.serenity.text.PrimitiveArrays
-
 import com.serenity.state.models.IndentationSettings
+import com.serenity.text.PrimitiveArrays
 import com.serenity.text.fallback.GlyphCoverage
 import com.serenity.ui.fonts.FontFallback
 import com.serenity.ui.renderer.FontSpec

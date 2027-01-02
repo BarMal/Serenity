@@ -1,7 +1,5 @@
 package com.serenity.ui.layout
 
-import com.serenity.text.PrimitiveArrays
-
 import java.text.StringCharacterIterator
 
 import com.serenity.config.MarkdownViewMode
@@ -18,6 +16,7 @@ import com.serenity.state.models.{
   TextVisualLine,
   TypographyRole
 }
+import com.serenity.text.PrimitiveArrays
 import com.serenity.ui.fonts.{FontFallback, FontLoader}
 import com.serenity.ui.layout.SegmentMeasurement.measureSegment
 import com.serenity.ui.layout.TextCaretMeasurement.*
