@@ -3,7 +3,7 @@ package com.serenity.perf
 import cats.effect.unsafe.IORuntime
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.ContextMenuContents
-import com.serenity.keystroke.events.{Event, OpenFind, ToggleCommandRunner}
+import com.serenity.keystroke.events.{Event, ModalInsertChar, OpenFind, ToggleCommandRunner}
 import com.serenity.rope.Balance
 import com.serenity.state.manager.EditorMenuFixture
 import com.serenity.state.models.{AppState, ContextMenuChain, Damage}
@@ -54,13 +54,21 @@ private[perf] object EditorMenuBenchmarks:
         )
       )
 
-    /** Before and after `event`, in one editor: states of two editors share no buffer, so all of the page differs. */
-    def eitherSideOf(event: Event): List[AppState] =
+    /** Before and after `event`, `first` having gone before, in one editor: states of two editors share no buffer, so
+      * all of the page differs.
+      */
+    def eitherSideOf(event: Event, first: List[Event] = Nil): List[AppState] =
       val (manager, _) = LaptopFrameBenchmarks.proseStateManager()
-      val before       = manager.getCurrentState.unsafeRunSync()
-      manager.applyEvent(event).unsafeRunSync()
-      manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
-      List(before, manager.getCurrentState.unsafeRunSync())
+      def after(next: Event): AppState =
+        manager.applyEvent(next).unsafeRunSync()
+        manager.runtimeLifecycle.awaitEffects.unsafeRunSync()
+        manager.getCurrentState.unsafeRunSync()
+      first.foreach(after)
+      List(manager.getCurrentState.unsafeRunSync(), after(event))
+
+    /** A letter that finds nothing, where nothing was found before it: only the panel changes. */
+    def letterIn(panel: Event): List[AppState] =
+      eitherSideOf(ModalInsertChar('x'), List(panel, ModalInsertChar('z'), ModalInsertChar('q')))
 
     def pointedAt(row: Int)(state: AppState): AppState = ContextMenuChain.pointedAt(state, 0, row)
 
@@ -77,5 +85,7 @@ private[perf] object EditorMenuBenchmarks:
         drawing("editor_menu.highlight_short_2x", List(pointedAt(0)(open), pointedAt(1)(open)))
       },
       drawing("palette.open_close_2x", eitherSideOf(ToggleCommandRunner)),
-      drawing("find.open_close_2x", eitherSideOf(OpenFind))
+      drawing("find.open_close_2x", eitherSideOf(OpenFind)),
+      drawing("palette.letter_2x", letterIn(ToggleCommandRunner)),
+      drawing("find.letter_2x", letterIn(OpenFind))
     )
