@@ -66,14 +66,18 @@ final private[perf] class HeadlessWindow(
   /** The latest frame as the window shows it, without its carets. */
   def shown: FramePixels = PresentedFrame(published.get().getOrElse(FrameImage(1, 1, opaque = true)))
 
-/** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame. */
+/** The pixels of a presented window image, read the way the frame rows and pixel specs read a frame: an opaque
+  * image's alpha bits mean nothing, so they read as opaque, as a Skia frame reads back.
+  */
 final private[perf] case class PresentedFrame(image: FrameImage) extends FramePixels:
   def widthPx: Int                     = image.widthPx
   def heightPx: Int                    = image.heightPx
-  def rgbAt(x: Int, y: Int): Int       = image.argb(y * image.widthPx + x)
+  def rgbAt(x: Int, y: Int): Int       = Opaque | image.argb(y * image.widthPx + x)
   def stamp(x: Int, y: Int, rgb: Int): Unit = image.argb(y * image.widthPx + x) = rgb
-  def rgbPixels: Array[Int]            = image.argb.clone()
+  def rgbPixels: Array[Int]            = image.argb.map(Opaque | _)
   def fill(rgb: Int): Unit             = java.util.Arrays.fill(image.argb, rgb)
+
+  private val Opaque = 0xff000000
 
   def blit(source: FramePixels, x: Int, y: Int, width: Int, height: Int): Unit =
     (y until y + height).foreach(row => (x until x + width).foreach(col => stamp(col, row, source.rgbAt(col, row))))

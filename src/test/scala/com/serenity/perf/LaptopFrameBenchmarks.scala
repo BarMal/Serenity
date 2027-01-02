@@ -506,7 +506,7 @@ private[perf] object LaptopFrameBenchmarks:
 
   /** An [[AlternatingTransition]] on Skia's CPU raster, which the scaling rows draw their frames with. */
   private[perf] def rasterTransition(before: AppState, after: AppState): AlternatingTransition =
-    AlternatingTransition(SkiaFrames, before, after)
+    AlternatingTransition(SkiaFrames, before, after, presents = true)
 
   /** A frame of `state` drawn from scratch on Skia's CPU raster, without the caret. */
   private[perf] def rasterColdFrame(state: AppState): FramePixels =
@@ -578,11 +578,11 @@ private[perf] object LaptopFrameBenchmarks:
     List(
       typingFrameRow(
         "skia.laptop.render.typing_frame_2x",
-        AlternatingTransition(backend, built.beforeTyping, built.afterTyping)
+        AlternatingTransition(backend, built.beforeTyping, built.afterTyping, presents = true)
       ),
       scrollFrameRow(
         "skia.laptop.render.scroll_frame_2x",
-        AlternatingTransition(backend, built.afterTyping, built.afterScroll)
+        AlternatingTransition(backend, built.afterTyping, built.afterScroll, presents = true)
       )
     )
 

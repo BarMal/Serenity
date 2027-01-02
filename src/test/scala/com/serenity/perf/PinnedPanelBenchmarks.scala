@@ -54,7 +54,7 @@ private[perf] object PinnedPanelBenchmarks:
 
   /** The first frame is drawn in full; after that each call draws the next step over the same persisting image. */
   final private class Alternating(steps: List[(AppState, Damage)]):
-    private val frames    = LaptopFrameBenchmarks.PersistingFrames()
+    private val frames    = LaptopFrameBenchmarks.PersistingFrames(presents = true)
     private val remaining = Iterator.continually(steps).flatten
     private val _         = steps.headOption.foreach((state, _) => frames.render(state, Damage.Everything))
 

@@ -37,7 +37,7 @@ private[perf] object LigatureTypingBenchmarks:
     lazy val grid              = ViewportSize(LogicalWidthPx / metrics.charWidth, LogicalHeightPx / metrics.lineHeight)
     lazy val (stateManager, _) = LaptopFrameBenchmarks.proseStateManager(grid = grid)
     def current: AppState      = stateManager.getCurrentState.unsafeRunSync()
-    lazy val frames            = LaptopFrameBenchmarks.PersistingFrames(font, font, metrics, grid)
+    lazy val frames            = LaptopFrameBenchmarks.PersistingFrames(font, font, metrics, grid, presents = true)
     lazy val shown             = AtomicReference(current)
     lazy val firstFrame        = frames.render(shown.get, Damage.Everything)
     val letters                = BenchmarkFixtures.randomLetters(seed = 42L)

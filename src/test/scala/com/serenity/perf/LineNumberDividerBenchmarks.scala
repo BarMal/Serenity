@@ -23,11 +23,11 @@ private[perf] object LineNumberDividerBenchmarks:
     List(
       LaptopFrameBenchmarks.typingFrameRow(
         s"$prefix.typing_frame_2x.skia_raster",
-        AlternatingTransition(SkiaFrames, before, typed)
+        AlternatingTransition(SkiaFrames, before, typed, presents = true)
       ),
       LaptopFrameBenchmarks.scrollFrameRow(
         s"$prefix.scroll_frame_2x.skia_raster",
-        AlternatingTransition(SkiaFrames, typed, scrolled)
+        AlternatingTransition(SkiaFrames, typed, scrolled, presents = true)
       )
     )
 

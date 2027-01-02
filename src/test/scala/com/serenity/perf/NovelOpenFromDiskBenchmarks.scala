@@ -64,7 +64,7 @@ private[perf] object NovelOpenFromDiskBenchmarks:
     val manuscript        = Files.writeString(documents.resolve("novel.md"), NovelManuscript.markdown)
     val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("", sessionRoot = sessionRoot)
     val fresh =
-      Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches), manuscript)
+      Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true), manuscript)
     summon[StateManagerOwner].own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
     fresh
 

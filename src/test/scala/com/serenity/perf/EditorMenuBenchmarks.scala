@@ -85,7 +85,7 @@ private[perf] object EditorMenuBenchmarks:
 
   /** The steps over and over on one persisting image, each redrawing what changed since the one before. */
   final private class MenuFrames(steps: List[AppState], damage: (AppState, AppState) => Damage):
-    private val frames = LaptopFrameBenchmarks.PersistingFrames()
+    private val frames = LaptopFrameBenchmarks.PersistingFrames(presents = true)
 
     private val transitions: List[(AppState, Damage)] =
       (steps.lastOption.toList ++ steps).zip(steps).map((from, to) => to -> damage(from, to))

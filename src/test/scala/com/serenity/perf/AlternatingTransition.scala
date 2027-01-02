@@ -15,9 +15,10 @@ final private[perf] class AlternatingTransition(
     backend: FrameBackend,
     before: AppState,
     after: AppState,
-    damageOf: (AppState, AppState) => Damage = DamageProducer.forTransition
+    damageOf: (AppState, AppState) => Damage = DamageProducer.forTransition,
+    presents: Boolean = false
 ):
-  private val frames   = LaptopFrameBenchmarks.PersistingFrames(backend = backend)
+  private val frames   = LaptopFrameBenchmarks.PersistingFrames(backend = backend, presents = presents)
   private val forward  = damageOf(before, after)
   private val backward = damageOf(after, before)
   private val steps    = Iterator.continually(List(after -> forward, before -> backward)).flatten

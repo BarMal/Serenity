@@ -122,7 +122,7 @@ private[perf] object NovelBenchmarks:
 
     def next()(using owner: StateManagerOwner): Opening =
       val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("")
-      val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches))
+      val fresh = Opening(stateManager, LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true))
       owner.own(Resource.make(IO.unit)(_ => IO.blocking(fresh.settle())))
       fresh
 
@@ -347,7 +347,7 @@ private[perf] object NovelBenchmarks:
 
   /** A session with its own frames, which has drawn the page it opened on. */
   final private class Drawn(val stateManager: StateManager, val bufferId: BufferId)(using IORuntime):
-    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches)
+    private val frames = LaptopFrameBenchmarks.PersistingFrames(caches = stateManager.renderCaches, presents = true)
     private val shown  = AtomicReference(state)
     val _              = frames.render(shown.get, Damage.Everything)
 

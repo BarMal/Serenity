@@ -80,7 +80,7 @@ private[perf] object FreshPageDownFrames:
   /** The fonts a session draws in, and the window in the cells those fonts make of it. */
   final private[perf] case class Session(code: FontSpec, text: FontSpec, metrics: CellMetrics, grid: ViewportSize):
     def frames(caches: RenderCaches): LaptopFrameBenchmarks.PersistingFrames =
-      LaptopFrameBenchmarks.PersistingFrames(code, text, metrics, grid, caches = caches)
+      LaptopFrameBenchmarks.PersistingFrames(code, text, metrics, grid, caches = caches, presents = true)
 
   private[perf] object Session:
 

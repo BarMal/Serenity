@@ -82,19 +82,19 @@ private[perf] object ReadoutFrames:
         s"${prefix}typing_frame_2x.skia_raster",
         "typing",
         MaxTypingRowsDrawn,
-        AlternatingTransition(SkiaFrames, built.beforeTyping, built.afterTyping)
+        AlternatingTransition(SkiaFrames, built.beforeTyping, built.afterTyping, presents = true)
       ),
       row(
         s"${prefix}scroll_frame_2x.skia_raster",
         "scroll",
         MaxScrollRowsDrawn,
-        AlternatingTransition(SkiaFrames, built.rested, built.afterScroll)
+        AlternatingTransition(SkiaFrames, built.rested, built.afterScroll, presents = true)
       ),
       row(
         s"${prefix}rest_frame.prose",
         "rest",
         MaxRestRowsDrawn,
-        AlternatingTransition(SkiaFrames, built.afterTyping, built.rested)
+        AlternatingTransition(SkiaFrames, built.afterTyping, built.rested, presents = true)
       )
     )
 
