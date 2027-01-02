@@ -101,7 +101,8 @@ private[renderer] object RowSpillPass:
     chrome: ChromeRepaint,
     preserved: List[PixelRect]
   )(asked: PixelRect => Boolean): List[PixelRect] =
-    if chrome.paintsAny then notKept(RendererChromePlan.regions(context, renderPlan, panes).filter(asked), preserved)
+    if chrome.paintsAny || chrome.slack.nonEmpty then
+      notKept(RendererChromePlan.regions(context, renderPlan, panes).filter(asked), preserved)
     else Nil
 
   private def notKept(regions: List[PixelRect], preserved: List[PixelRect]): List[PixelRect] =

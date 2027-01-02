@@ -57,10 +57,10 @@ palette_opens.present-px	370420
 palette_opens.chrome-painted	0
 palette_closes.rows-drawn	28
 palette_closes.rows-preserved	24
-palette_closes.runs	24
+palette_closes.runs	21
 palette_closes.shapings	0
 palette_closes.present-px	370420
-palette_closes.chrome-painted	1
+palette_closes.chrome-painted	0
 menu_opens.rows-drawn	1
 menu_opens.rows-preserved	51
 menu_opens.runs	7
