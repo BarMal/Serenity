@@ -24,6 +24,9 @@ final case class MovingPanel(
     rest: Option[Rect] = None
 ):
 
+  /** Whether its carets are drawn with it, so that any others are the page's and it covers them as it does the text. */
+  def hasOwnCarets: Boolean = rest.isDefined
+
   /** This panel, which is at rest, in `pose`; `scale` is the device pixels of a logical one. */
   def posed(pose: AnimationPose, scale: Double): MovingPanel =
     val width  = area.getWidth * pose.scale
@@ -190,8 +193,11 @@ final class SkiaGlPresenter private (
       val copies  = copiesFor(ledger.lackedAt(buffers.age), made)
       copyFrame(made, canvas, settings, copies)
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
-      moving.foreach(drawPanel(canvas, _, settings.deviceScale.toFloat))
-      SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
+      val scale                     = settings.deviceScale.toFloat
+      val (overCarets, underCarets) = moving.toList.partition(_.hasOwnCarets)
+      underCarets.foreach(drawPanel(canvas, _, scale))
+      SkiaCaretInk.draw(canvas, carets.get(), scale)
+      overCarets.foreach(drawPanel(canvas, _, scale))
       context.direct.flushAndSubmit(made.window, waitForGpu.getAndSet(false))
       beforeSwap(sdl)
       val swapStarted = System.nanoTime()

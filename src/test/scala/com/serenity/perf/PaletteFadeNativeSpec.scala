@@ -258,6 +258,26 @@ class PaletteFadeNativeSpec extends AnyFlatSpec with Matchers with ShownFrames w
     same(run.shown.last, run.shown.head)
   }
 
+  "A palette that leaves" should "hide the document's caret for as long as it hides the text" taggedAs SdlNativeTest in {
+    val covered = new AtomicReference(Vector.empty[Int])
+    val run = shownBy(1.0) { editor =>
+      editor.after(ToggleCommandRunner)
+      val _ = editor.play(60)
+      editor.blink(cursorVisible = false)
+      editor.after(ModalDismiss)
+      val area = editor.animator.shown.getOrElse(fail("nothing is leaving")).area
+      covered.set(
+        (for
+          y <- area.getTop.toInt + 1 until area.getBottom.toInt - 1
+          x <- area.getLeft.toInt + 20 until area.getRight.toInt - 20
+        yield ((height - 1 - y) * width + x) * 4).toVector
+      )
+    }
+    val List(still, leaving) = run.shown.takeRight(2).toList: @unchecked
+    covered.get should not be empty
+    covered.get.filter(at => (0 until 4).exists(n => math.abs(still(at + n) - leaving(at + n)) > 1)) shouldBe empty
+  }
+
   "With the setting off, the palette" should "be in the page at once, with nothing asked of the clock" taggedAs SdlNativeTest in {
     val _ = shownBy(1.0, still) { editor =>
       editor.after(ToggleCommandRunner)
