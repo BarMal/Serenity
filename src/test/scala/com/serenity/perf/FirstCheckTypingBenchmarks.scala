@@ -30,8 +30,8 @@ private[perf] object FirstCheckTypingBenchmarks:
 
   private val letters = BenchmarkFixtures.randomLetters(seed = 42L).filter(_ != ' ')
 
-  /** How many slices of the first check's whole read run before the key in the row typed partway through it: a few,
-    * so that even a fast machine has the rest of the manuscript still to read.
+  /** How many slices of the first check's whole read run before the key in the row typed partway through it: a few, so
+    * that even a fast machine has the rest of the manuscript still to read.
     */
   private val slicesBeforeKey = scala.util.Random(11L)
 

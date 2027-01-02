@@ -22,14 +22,7 @@ import com.serenity.lsp.config.LanguageId
 import com.serenity.rope.Balance
 import com.serenity.spellcheck.DictionaryCache
 import com.serenity.state.manager.StateManagerTestFacade.{createBuffer, updateState}
-import com.serenity.state.manager.{
-  AnalysisHooks,
-  CursorViewport,
-  DamageProducer,
-  RenderCaches,
-  StateManager,
-  WrapAhead
-}
+import com.serenity.state.manager.{AnalysisHooks, CursorViewport, DamageProducer, RenderCaches, StateManager, WrapAhead}
 import com.serenity.state.models.*
 import com.serenity.testkit.{StateManagerOwner, TestFontSpecs, TestMeasure}
 import com.serenity.ui.layout.{CellMetrics, PanelPosition, ViewportSize, WrappedLineCache}
