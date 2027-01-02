@@ -274,14 +274,17 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
         run("tiny tail that keeps going and going", RichTextStyle.empty.withFontSize(9.0f))
       )
     ),
-    RichTextParagraph(List(run(prose, RichTextStyle.empty.withMark(InlineMark.Italic))), ParagraphAlignment.Center),
+    RichTextParagraph(
+      List(run(prose, RichTextStyle.empty.withMark(InlineMark.Italic))),
+      Some(ParagraphAlignment.Center)
+    ),
     RichTextParagraph(
       List(run("Drop cap paragraph "), run(prose + " " + prose, RichTextStyle.empty.withMark(InlineMark.Bold))),
       role = ParagraphRole.dropCap(lines = 3)
     ),
     RichTextParagraph(
       List(run("Serif family run " * 4, RichTextStyle(fontFamily = Some(LogicalFontFamilies.Serif)))),
-      ParagraphAlignment.Right
+      Some(ParagraphAlignment.Right)
     ),
     RichTextParagraph(
       List(run("office affluent "), run("emoji 👍🏽 日本語 עברית", RichTextStyle.empty.withFontSize(17.0f)))
@@ -331,7 +334,7 @@ class ParagraphMeasurementSpec extends AnyFlatSpec with Matchers with TableDrive
         paragraphRole = role,
         dropCapIndentPx = glyphPx
       )
-      rows.map(row => aligned(row, paragraph.map(_.alignment).getOrElse(ParagraphAlignment.Left), widthPx))
+      rows.map(row => aligned(row, paragraph.flatMap(_.alignment).getOrElse(ParagraphAlignment.Left), widthPx))
     }
 
   private def aligned(row: TextVisualLine, alignment: ParagraphAlignment, widthPx: Int): TextVisualLine =

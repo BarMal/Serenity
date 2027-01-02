@@ -23,8 +23,8 @@ class RichTextOpeningsSpec extends AnyFlatSpec with Matchers with ScalaCheckProp
   private def sub(text: String)     = RichTextParagraph.plain(text, role = ParagraphRole.Heading(2))
   private def para(text: String)    = RichTextParagraph.plain(text)
   private def blank                 = RichTextParagraph(Nil)
-  private def centred(text: String) = RichTextParagraph.plain(text, alignment = ParagraphAlignment.Center)
-  private def right(text: String)   = RichTextParagraph.plain(text, alignment = ParagraphAlignment.Right)
+  private def centred(text: String) = RichTextParagraph.plain(text, alignment = Some(ParagraphAlignment.Center))
+  private def right(text: String)   = RichTextParagraph.plain(text, alignment = Some(ParagraphAlignment.Right))
   private def dropCap(text: String) = RichTextParagraph.plain(text, role = ParagraphRole.dropCap())
   private def italic(text: String) =
     RichTextParagraph(List(RichTextRun(text, RichTextStyle().withMark(InlineMark.Italic))))

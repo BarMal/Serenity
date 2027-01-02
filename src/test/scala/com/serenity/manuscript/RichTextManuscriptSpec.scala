@@ -36,7 +36,7 @@ class RichTextManuscriptSpec extends AnyFlatSpec with Matchers:
     val document = RichTextDocument(
       List(
         body("A."),
-        RichTextParagraph.plain("#", alignment = ParagraphAlignment.Center),
+        RichTextParagraph.plain("#", alignment = Some(ParagraphAlignment.Center)),
         body("B."),
         body("* * *"),
         body("C."),
@@ -66,7 +66,7 @@ class RichTextManuscriptSpec extends AnyFlatSpec with Matchers:
     val document = RichTextDocument(
       List(
         RichTextParagraph(List(RichTextRun("She left "), italic)),
-        RichTextParagraph.plain("Epigraph", alignment = ParagraphAlignment.Center)
+        RichTextParagraph.plain("Epigraph", alignment = Some(ParagraphAlignment.Center))
       )
     )
 

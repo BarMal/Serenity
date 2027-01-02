@@ -23,7 +23,7 @@ class DropCapAlignmentSpec extends AnyFlatSpec with Matchers:
 
   private def rows(alignment: ParagraphAlignment, lines: Int, widthPx: Int) =
     val document = RichTextDocument(
-      List(RichTextParagraph.plain(prose, alignment, ParagraphRole.dropCap(lines)))
+      List(RichTextParagraph.plain(prose, Some(alignment), ParagraphRole.dropCap(lines)))
     )
     val buffer = Buffer
       .fromString(BufferId(3), document.plainText)

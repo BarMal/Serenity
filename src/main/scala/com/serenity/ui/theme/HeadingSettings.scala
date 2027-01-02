@@ -1,6 +1,6 @@
 package com.serenity.ui.theme
 
-import com.serenity.richtext.ParagraphAlignment
+import com.serenity.richtext.{ParagraphAlignment, ParagraphRole, RichTextParagraph}
 
 /** The heading look a layout resolves its paragraphs with. The per-level text styles are resolved once here, so styling
   * a heading run is a lookup.
@@ -55,6 +55,16 @@ final case class HeadingSettings(
 
   def alignment(level: Int): Option[ParagraphAlignment] =
     styles(indexOf(level)).align
+
+  /** Where `paragraph` is aligned: by its own alignment, an explicit left included, else by its heading level's, else
+    * to the left.
+    */
+  def alignmentOf(paragraph: RichTextParagraph): ParagraphAlignment =
+    paragraph.alignment
+      .orElse(paragraph.role match
+        case ParagraphRole.Heading(level) => alignment(level)
+        case _                            => None)
+      .getOrElse(ParagraphAlignment.Left)
 
   /** The space above and below a `level` heading, in em of that heading's font size. */
   def spacing(level: Int): (Float, Float) =

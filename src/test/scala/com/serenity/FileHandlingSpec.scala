@@ -268,7 +268,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
               com.serenity.richtext.RichTextStyle(marks = Set(InlineMark.Bold))
             )
           ),
-          alignment = com.serenity.richtext.ParagraphAlignment.Center
+          alignment = Some(com.serenity.richtext.ParagraphAlignment.Center)
         )
       )
     )
@@ -363,7 +363,7 @@ class FileHandlingSpec extends AnyFlatSpec with Matchers with Eventually with St
               com.serenity.richtext.RichTextStyle(marks = Set(InlineMark.Bold))
             )
           ),
-          alignment = com.serenity.richtext.ParagraphAlignment.Center
+          alignment = Some(com.serenity.richtext.ParagraphAlignment.Center)
         )
       )
     )

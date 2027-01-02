@@ -47,7 +47,7 @@ class OdtDocumentCodecSpec extends AnyFlatSpec with Matchers with EitherValues:
     val document  = OdtDocumentCodec.readBytes(odtBytes(contentXml)).value
     val paragraph = singleParagraph(document)
 
-    paragraph.alignment shouldBe ParagraphAlignment.Center
+    paragraph.alignment shouldBe Some(ParagraphAlignment.Center)
     paragraph.plainText shouldBe "plain bold italic under"
     marksForText(paragraph, "bold") should contain(InlineMark.Bold)
     marksForText(paragraph, "italic") should contain(InlineMark.Italic)
@@ -62,7 +62,7 @@ class OdtDocumentCodecSpec extends AnyFlatSpec with Matchers with EitherValues:
             RichTextRun("Hello ", RichTextStyle.empty),
             RichTextRun("world", RichTextStyle(marks = Set(InlineMark.Bold, InlineMark.Underline)))
           ),
-          alignment = ParagraphAlignment.Right
+          alignment = Some(ParagraphAlignment.Right)
         )
       )
     )
@@ -70,7 +70,7 @@ class OdtDocumentCodecSpec extends AnyFlatSpec with Matchers with EitherValues:
     val decoded   = OdtDocumentCodec.readBytes(OdtDocumentCodec.writeBytes(source)).value
     val paragraph = singleParagraph(decoded)
 
-    paragraph.alignment shouldBe ParagraphAlignment.Right
+    paragraph.alignment shouldBe Some(ParagraphAlignment.Right)
     paragraph.plainText shouldBe "Hello world"
     marksForText(paragraph, "world") should contain allOf (InlineMark.Bold, InlineMark.Underline)
   }
@@ -129,8 +129,9 @@ class OdtDocumentCodecSpec extends AnyFlatSpec with Matchers with EitherValues:
   it should "distinguish a drop cap paragraph from a plain one sharing the same alignment" in {
     val source = RichTextDocument(
       List(
-        RichTextParagraph.plain("Chapter One", alignment = ParagraphAlignment.Left, role = ParagraphRole.DropCap(3)),
-        RichTextParagraph.plain("Body", alignment = ParagraphAlignment.Left)
+        RichTextParagraph
+          .plain("Chapter One", alignment = Some(ParagraphAlignment.Left), role = ParagraphRole.DropCap(3)),
+        RichTextParagraph.plain("Body", alignment = Some(ParagraphAlignment.Left))
       )
     )
 
