@@ -6,10 +6,11 @@ import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 
 import cats.syntax.all.*
+import com.serenity.config.MotionLevel
 import com.serenity.diagnostics.FrameTimings
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, Damage, SurfaceId}
-import com.serenity.ui.animation.{AnimationPose, MotionLevel, PanelMove}
+import com.serenity.ui.animation.{AnimationPose, PanelMove}
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.layout.{FrameGeometry, PixelRect}
 import com.serenity.ui.renderer.{CaretPaint, FrameOverlay, RendererCursorOverlay, SurfaceView}

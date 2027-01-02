@@ -4,8 +4,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
-import com.serenity.config.MotionSetting
-import com.serenity.ui.animation.MotionLevel
+import com.serenity.config.{MotionLevel, MotionSetting}
 import com.serenity.ui.theme.appearance.{OsMotion, OsMotionDetector}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers

@@ -2,8 +2,6 @@ package com.serenity.config
 
 import java.util.Locale
 
-import com.serenity.ui.animation.MotionLevel
-
 /** How much of Serenity moves, or that the operating system is to say. */
 enum MotionSetting(val configKey: String):
   case System  extends MotionSetting("system")
