@@ -7,6 +7,7 @@ import com.serenity.TestTemp
 import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{
   ContextMenuContents,
+  FindWidth,
   LaunchBehaviour,
   StatusLineColors,
   StatusLinePlacement,
@@ -98,6 +99,7 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withNoticeAccentBar(false)
     .withContextMenuDividers(false)
     .withContextMenuContents(ContextMenuContents.Full)
+    .withFindWidth(FindWidth.Text)
     .withLineNumberDivider(LineNumberDivider.Stripe)
     .withColumnMode(true)
     .withWrapColumn(WrapColumn.Cells(60))

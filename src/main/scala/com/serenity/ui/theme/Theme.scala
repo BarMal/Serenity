@@ -52,6 +52,9 @@ final case class Theme(
   /** Text that was added, as in a comparison; what was removed is drawn in [[error]]. */
   def added: ThemeColor = ownAdded.getOrElse(Theme.addedFor(background))
 
+  /** Behind the field typing goes to on a panel: between the panel and a picked row, so the two are told apart. */
+  def fieldFill: RenderColor = selection.background.mixOver(panel.background, 0.5)
+
   /** Non-colour focus cue used for selected actions and controls. */
   def focusStyle: TextStyle = TextStyle.bold
 

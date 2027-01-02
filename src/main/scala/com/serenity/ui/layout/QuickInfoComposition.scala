@@ -8,7 +8,7 @@ import com.serenity.state.models.{AppState, SurfaceContent}
 private[ui] object QuickInfoComposition:
 
   def frameHeightFor(info: SurfaceContent.QuickInfo, state: AppState): Int =
-    UiRowHeight.of(state).fold(math.max(3, rowsOf(info) + FrameCells))(_.cellsForRows(rowsOf(info)))
+    UiRowHeight.of(state).fold(math.max(3, rowsOf(info) + FrameCells))(_.cellsForRows(RowCount(rowsOf(info))))
 
   def forState(
     info: SurfaceContent.QuickInfo,

@@ -135,6 +135,9 @@ object AppConfigOps:
     def withContextMenuContents(contents: ContextMenuContents): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuContents = contents))
 
+    def withFindWidth(width: FindWidth): AppConfig =
+      appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(findWidth = width))
+
     def withContextMenuDividers(enabled: Boolean): AppConfig =
       appConfig.withSurfaceConfig(appConfig.surfaceConfig.copy(contextMenuDividers = enabled))
 

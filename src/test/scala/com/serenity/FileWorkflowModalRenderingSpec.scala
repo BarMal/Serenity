@@ -44,7 +44,7 @@ class FileWorkflowModalRenderingSpec extends AnyFlatSpec with Matchers:
     */
   private def pathPiecesDoNotOverlap(surface: MockRenderSurface): Unit =
     val cellPx = TestMeasure.cellMetrics(uiFont).charWidth.toDouble
-    val row    = surface.styledPutStringCalls.find(_.s == "Path ").map(_.y).getOrElse(fail("no Path label was drawn"))
+    val row    = surface.styledPutStringCalls.find(_.s == "Path").map(_.y).getOrElse(fail("no Path label was drawn"))
     val pieces = surface.styledPutStringCalls.filter(call => call.y == row && call.s.trim.nonEmpty)
     pieces.size should be >= 2
     pieces.zip(pieces.drop(1)).foreach { (before, after) =>

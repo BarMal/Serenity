@@ -24,6 +24,8 @@ private[reducers] object ModalFindReducer:
             event match
               case ModalToggleFindOption(option) =>
                 updateFindQuery(currentState, id, find.query, find.options.toggled(option))
+              case ModalActionClick(SurfaceAction.ToggleFindOption(option)) =>
+                updateFindQuery(currentState, id, find.query, find.options.toggled(option))
               case _ =>
                 queryEditing(event, currentState).fold(navigated(event, id, find, currentState))(
                   edited(id, find, _, currentState)

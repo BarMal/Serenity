@@ -22,6 +22,16 @@ object KeyHintVocabulary:
     (List(Move) ++ enterAction.map(action => s"Enter $action") ++ List(s"Esc $escapeAction") ++
       Option.when(changesOptions)(Change)).mkString(Separator)
 
+  /** What each key does, the keys by the names they are shown by. */
+  def keys(hints: List[(String, String)]): String =
+    hints.map((key, does) => s"${short(key)} $does").mkString(Separator)
+
+  private def short(key: String): String =
+    key match
+      case "Escape" => "Esc"
+      case "Down"   => "↓"
+      case other    => other
+
   val editing: String   = List("Type to edit", "Enter save", "Esc cancel").mkString(Separator)
   val recording: String = "Esc cancel"
 

@@ -1,6 +1,7 @@
 package com.serenity.ui.layout
 
 import com.serenity.config.ListRowShape
+import com.serenity.state.models.FindOption
 import com.serenity.ui.renderer.FontSpec
 
 /** Stable keyboard-focus identity for an interactive surface primitive. */
@@ -14,6 +15,7 @@ final case class SurfaceActionId(value: String)
   */
 enum SurfaceAction:
   case SelectFindResult(index: Int)
+  case ToggleFindOption(option: FindOption)
 
 /** Device-independent intrinsic size produced by the pure surface layout pass. */
 final case class SurfaceIntrinsicSize(width: Double, height: Double)
@@ -79,7 +81,13 @@ final case class SurfacePaintBox(
     // An inline completion's untyped rest, which the painter draws muted right after this box's text and cuts with an
     // ellipsis at its edge. Not part of the field's text, so it is left out of what the field says it holds, and it
     // gives way to input-method text being composed.
-    completion: Option[String] = None
+    completion: Option[String] = None,
+    // A field's label, its first segment, is drawn muted in a column this wide, and what is typed starts after it.
+    labelCells: Option[Int] = None,
+    // Part of the field typing goes to, which is filled more quietly than a choice that is picked.
+    fieldInUse: Boolean = false,
+    // Goes on with the line above it: a message that wraps.
+    continuesLine: Boolean = false
 )
 
 /** One semantic pointer target emitted from the same box used for painting. */

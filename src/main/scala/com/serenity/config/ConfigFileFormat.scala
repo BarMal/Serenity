@@ -244,6 +244,7 @@ object ConfigFileFormat extends ConfigFileEntrySyntax:
       "How strongly the notice strip is tinted by its level, from the theme's own colours: off, subtle or strong"
     ),
     field("notices.accent_bar", "A bar in the notice level's colour down the notice strip's left edge"),
+    field("ui.find.width", "How wide Find, Replace and one-line prompts are: dialog, as the other dialogs, or text"),
     field(
       "ui.context_menu.contents",
       "What the editor's context menu lists: short (the rest in submenus) or full (everything at once)"

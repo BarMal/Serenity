@@ -23,7 +23,7 @@ class OpenFolderModalCompositionSpec extends AnyFlatSpec with Matchers:
   private def texts(plan: ResolvedSurfaceComposition): List[String] = plan.paintBoxes.flatMap(_.text)
 
   private def hintLine(plan: ResolvedSurfaceComposition): String =
-    texts(plan).dropWhile(!_.contains("Cancel")) match
+    texts(plan).dropWhile(!_.contains("cancel")) match
       case Nil  => fail("expected a key hint line")
       case rows => rows.mkString(" ")
 
@@ -75,16 +75,16 @@ class OpenFolderModalCompositionSpec extends AnyFlatSpec with Matchers:
   it should "show Open folder, not Open as root, in its key hints, from the live keymap" in {
     val hints = hintLine(planFor(folderForm))
 
-    hints should include("Open folder ctrl+r")
-    hints should include("Cancel escape")
-    hints should not include "Open as root"
+    hints should include("Ctrl+R open folder")
+    hints should include("Esc cancel")
+    hints should not include "open as root"
   }
 
   it should "describe Enter as browsing and Tab as descending, so neither reads as opening the folder" in {
     val hints = hintLine(planFor(folderForm))
 
-    hints should include("Browse enter")
-    hints should include("Descend tab")
+    hints should include("Enter browse")
+    hints should include("Tab descend")
   }
 
   it should "show a status message in place of the listing footer" in {
@@ -97,7 +97,7 @@ class OpenFolderModalCompositionSpec extends AnyFlatSpec with Matchers:
     val plan = planFor(FileWorkflowState(mode = FileWorkflowMode.Open, path = "/tmp/project", suggestions = folders))
 
     texts(plan).exists(_.contains("Filename")) shouldBe true
-    hintLine(plan) should include("Open as root ctrl+r")
-    hintLine(plan) should not include "Open folder"
+    hintLine(plan) should include("Ctrl+R open as root")
+    hintLine(plan) should not include "open folder"
   }
 end OpenFolderModalCompositionSpec

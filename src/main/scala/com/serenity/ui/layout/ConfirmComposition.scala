@@ -37,8 +37,13 @@ object ConfirmComposition:
       if stacked then lines
       else if sideBySide then lines.takeRight(math.max(0, content.height - 1))
       else Nil
-    val textBoxes = shownLines.zipWithIndex.map { (text, index) =>
-      ModalSurfaceComposition.textBox(text, ModalSurfaceComposition.rowRect(bounds, index))
+    val textBoxes = shownLines.zipWithIndex.map {
+      case ((text, continuesLine), index) =>
+        ModalSurfaceComposition.textBox(
+          text,
+          ModalSurfaceComposition.rowRect(bounds, index),
+          continuesLine = continuesLine && index > 0
+        )
     }
     val actionRects =
       if sideBySide then sideBySideRects(content, choiceCount)
@@ -74,7 +79,7 @@ object ConfirmComposition:
     ResolvedSurfaceComposition(
       bounds = bounds,
       intrinsicSize = SurfaceIntrinsicSize(
-        width = (lines ++ prompt.choices.items.map(_.label)).map(_.length.toDouble).foldLeft(0.0)(_ max _),
+        width = (lines.map(_._1) ++ prompt.choices.items.map(_.label)).map(_.length.toDouble).foldLeft(0.0)(_ max _),
         height = lines.length + choiceCount * actionRows
       ),
       paintBoxes = clippedTextBoxes ++ clippedActionBoxes,
@@ -98,8 +103,9 @@ object ConfirmComposition:
     SurfaceFrameLayout.DefaultBorderCells * 2 + textLines(prompt, wrap).length +
       prompt.choices.items.size * math.max(1, targetRows)
 
-  private def textLines(prompt: ConfirmPrompt, wrap: ModalWrap): List[String] =
-    wrap.lines(prompt.title :: prompt.message)
+  /** Each line of the text, and whether it goes on with the one above it. */
+  private def textLines(prompt: ConfirmPrompt, wrap: ModalWrap): List[(String, Boolean)] =
+    (prompt.title :: prompt.message).flatMap(wrap.lines(_).zipWithIndex.map((line, index) => (line, index > 0)))
 
   private def toneFor(emphasis: ButtonEmphasis): OverlayTone =
     emphasis match

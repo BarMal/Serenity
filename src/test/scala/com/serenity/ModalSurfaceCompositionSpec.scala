@@ -141,7 +141,15 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    plan.hitRegions.map(_.semanticLabel) shouldBe List("Find", "1. 2:3", "2. 5:6", "3. 8:9")
+    plan.hitRegions.map(_.semanticLabel) shouldBe List(
+      "Find",
+      "Case",
+      "Word",
+      "Regex",
+      "1. 2:3",
+      "2. 5:6",
+      "3. 8:9"
+    )
     plan.paintBoxes.flatMap(_.text) should contain allOf ("Find needle", "1. 2:3", "2. 5:6", "3. 8:9")
     plan.paintBoxes.flatMap(_.text) should contain("2 of 3 · 5:6")
     plan.paintBoxes.find(_.text.contains("2. 5:6")).exists(_.selected) shouldBe true
@@ -158,6 +166,9 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     val plan = planFor(Modal.Find(TextField.of("needle"), Vector(FindResult(1, 2), FindResult(4, 5)), currentIndex = 0))
 
     plan.hitRegions.flatMap(_.action) shouldBe List(
+      SurfaceAction.ToggleFindOption(FindOption.MatchCase),
+      SurfaceAction.ToggleFindOption(FindOption.WholeWord),
+      SurfaceAction.ToggleFindOption(FindOption.Regex),
       SurfaceAction.SelectFindResult(0),
       SurfaceAction.SelectFindResult(1)
     )
@@ -184,21 +195,22 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     plan.paintBoxes.flatMap(_.text) should contain("No matches")
   }
 
-  it should "keep the zero-match footer below the query in a frame derived from the find workflow" in {
+  it should "keep the zero-match count beside the query in a frame derived from the find workflow" in {
     val modal = Modal.Find(TextField.of("missing"), Vector.empty, currentIndex = 0)
     val frame = LayoutRect(10, 4, 60, ModalSurfaceComposition.frameHeight(modal, targetRows = 1, width = 72))
 
     val plan = ModalSurfaceComposition.forModal(modal, frame, targetRows = 1).getOrElse(fail("expected find plan"))
 
-    val query  = plan.paintBoxes.find(_.text.contains("Find missing")).getOrElse(fail("expected query"))
-    val footer = plan.paintBoxes.find(_.text.contains("No matches")).getOrElse(fail("expected footer"))
-    footer.rect.y should be > query.rect.y
+    val query = plan.paintBoxes.find(_.text.contains("Find missing")).getOrElse(fail("expected query"))
+    val count = plan.paintBoxes.find(_.text.contains("No matches")).getOrElse(fail("expected count"))
+    count.rect.y shouldBe query.rect.y
+    count.rect.x should be >= (query.rect.x + query.rect.width)
   }
 
-  it should "show each find option's state and key in the find header" in {
+  it should "show each find option's state and key" in {
     val plan = planFor(Modal.Find(TextField.of("needle"), Vector.empty, 0, FindOptions(wholeWord = true)))
 
-    plan.paintBoxes.flatMap(_.text) should contain("find  [ ] case alt+c  [x] word alt+w  [ ] regex alt+r")
+    plan.paintBoxes.flatMap(_.text) should contain allOf ("Case Alt+C", "✓ Word Alt+W", "Regex Alt+R")
   }
 
   it should "count a capped find as more than the matches it keeps" in {
@@ -408,14 +420,14 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
     val withCreateHint = ModalSurfaceComposition
       .forModal(Modal.FileWorkflow(readyToCreate), frame, targetRows = 1, customBindings)
       .getOrElse(fail("expected file workflow composition"))
-    val hintLines = withCreateHint.paintBoxes.flatMap(_.text).dropWhile(!_.contains("Submit"))
-    hintLines.mkString(" ") should include("Create dir ctrl+n")
+    val hintLines = withCreateHint.paintBoxes.flatMap(_.text).dropWhile(!_.contains("submit"))
+    hintLines.mkString(" ") should include("Ctrl+N create dir")
 
     val noMissingDirs = FileWorkflowState(mode = FileWorkflowMode.SaveAs, filename = "notes.scala")
     val withoutCreateHint = ModalSurfaceComposition
       .forModal(Modal.FileWorkflow(noMissingDirs), frame, targetRows = 1, customBindings)
       .getOrElse(fail("expected file workflow composition"))
-    withoutCreateHint.paintBoxes.flatMap(_.text).exists(_.contains("Create dir")) shouldBe false
+    withoutCreateHint.paintBoxes.flatMap(_.text).exists(_.contains("create dir")) shouldBe false
   }
 
   it should "derive preferred frame height from each workflow composition" in {
@@ -428,12 +440,12 @@ class ModalSurfaceCompositionSpec extends AnyFlatSpec with Matchers:
       Modal.Find(TextField.of("needle"), Vector.empty, 0),
       targetRows = 1,
       width = 72
-    ) shouldBe 5
+    ) shouldBe 4
     ModalSurfaceComposition.frameHeight(
       Modal.Find(TextField.of("needle"), Vector(FindResult(0, 0)), 0),
       targetRows = 1,
       width = 72
-    ) shouldBe 5
+    ) shouldBe 4
     ModalSurfaceComposition.frameHeight(
       Modal.ReplaceWorkflow(ReplaceWorkflowState(statusMessage = Some("Nothing to replace"))),
       targetRows = 1,

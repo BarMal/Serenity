@@ -403,6 +403,7 @@ object ConfigGenerators:
       noticeAccentBar     <- Gen.oneOf(true, false)
       menuDividers        <- Gen.oneOf(true, false)
       menuContents        <- oneOfEnum(ContextMenuContents.values)
+      findWidth           <- oneOfEnum(FindWidth.values)
       numberDivider       <- oneOfEnum(LineNumberDivider.values)
       focusedTextBody     <- Gen.oneOf(true, false)
       toolbar             <- Gen.oneOf(true, false)
@@ -476,6 +477,7 @@ object ConfigGenerators:
       noticeAccentBar = noticeAccentBar,
       contextMenuDividers = menuDividers,
       contextMenuContents = menuContents,
+      findWidth = findWidth,
       lineNumberDivider = numberDivider,
       focusedTextBodyEnabled = focusedTextBody,
       contextualToolbarEnabled = toolbar,

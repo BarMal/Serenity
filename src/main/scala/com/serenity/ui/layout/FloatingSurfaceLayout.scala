@@ -57,8 +57,8 @@ object FloatingSurfaceLayout:
       case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) if list.isCommandPicker => true
       case _ => state.persisted.focus == Focus.Surface(surface.id)
 
-  /** Find, Replace and the line prompt are as wide as the text they act on; with no text they keep to the dialogs'
-    * width rather than spanning the window.
+  /** Find, Replace and the line prompt can be set as wide as the text; with no text they keep to the dialogs' width
+    * rather than spanning the window.
     */
   private def caretlessWidth(content: SurfaceContent, width: Int): Int =
     content match

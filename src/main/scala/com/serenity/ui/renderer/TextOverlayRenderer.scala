@@ -56,7 +56,7 @@ object TextOverlayRenderer:
       else 0.0
     for
       composition <- overlay.composition
-      box         <- composition.paintBoxes.findLast(_.cursorOffset.isDefined)
+      box         <- composition.paintBoxes.flatMap(LabelledField.drawnAs).findLast(_.cursorOffset.isDefined)
       text        <- box.text
       caret <- OverlayRowPainter.caretOf(
         overlayRowFor(box, text, highlightRadiusPx = 0, textInsetPx),
@@ -276,14 +276,17 @@ object TextOverlayRenderer:
     // The new-tab box paints last: a tab's close box is shifted right by the text inset, and its background reaches
     // over the cells beside it, which would wipe out half of the glyph.
     val (newTabBoxes, otherBoxes) = composition.paintBoxes.partition(isNewTab)
-    (otherBoxes ++ newTabBoxes).foreach { box =>
+    (otherBoxes ++ newTabBoxes).flatMap(LabelledField.drawnAs).foreach { box =>
       box.text.foreach { text =>
         val rect  = box.rect
         val x     = math.round(rect.x).toInt
         val y     = math.round(rect.y).toInt
         val width = math.round(rect.width).toInt
         val row = overlayRowFor(box, text, highlightRadiusPx, textInsetPx)
-          .copy(endsByPixel = composition.frame.isDefined)
+          .copy(
+            endsByPixel = composition.frame.isDefined,
+            backgroundColor = Option.when(box.fieldInUse)(theme.fieldFill)
+          )
         def paint(): Unit = OverlayRowPainter.renderRow(
           surface,
           x,
@@ -346,17 +349,17 @@ object TextOverlayRenderer:
     val shown =
       if box.layout == SurfacePaintLayout.Inline && box.segments.nonEmpty then OverlaySegment.spelled(box.segments)
       else text
-    val leftOut = text.length - shown.length
+    val leftOut  = text.length - shown.length
+    val selected = box.selected && !box.fieldInUse
     OverlayRow(
       plainText = shown,
       segmentHighlightRadiusPx = highlightRadiusPx,
       segmentInsetPx = textInsetPx,
-      selected = box.selected,
+      selected = selected,
       cursorColumn = box.cursorOffset.map(offset => (offset - leftOut).max(0)),
       preedit = box.preedit.map(_.shifted(-leftOut)),
       ghost = box.completion,
-      segments =
-        if tonedWhole then List(OverlaySegment(text, selected = box.selected, tone = box.tone)) else box.segments,
+      segments = if tonedWhole then List(OverlaySegment(text, selected = selected, tone = box.tone)) else box.segments,
       layout =
         if tonedWhole then OverlayRowLayout.Plain
         else

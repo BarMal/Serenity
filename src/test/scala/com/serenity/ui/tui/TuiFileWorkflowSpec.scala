@@ -41,7 +41,7 @@ class TuiFileWorkflowSpec extends TuiSpec:
           screen.containsText("Filename") shouldBe true
           screen.containsText("Path") shouldBe true
           screen.containsText("Format") shouldBe true
-          screen.containsText("Submit enter") shouldBe true
+          screen.containsText("Enter submit") shouldBe true
         }
       yield ()
     }
