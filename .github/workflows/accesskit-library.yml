@@ -1,0 +1,47 @@
+name: AccessKit Library
+
+# Builds AccessKit's C library, which will put Serenity's documents on the Linux accessibility bus (#2385), and checks it
+# against its own header. Nothing uses the library yet, so only a change to how it is built runs this, and nothing is
+# uploaded, published or packaged.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/accesskit-library.yml'
+      - '.github/actions/build-accesskit/action.yml'
+      - 'ci/accesskit/pins.env'
+      - 'ci/accesskit/build-accesskit.sh'
+      - 'scripts/accesskit_library.py'
+      - 'scripts/accesskit_notices.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build libaccesskit
+        id: accesskit
+        uses: ./.github/actions/build-accesskit
+
+      # 2.35 is the glibc of ubuntu:22.04, which libSDL3 is built on too.
+      - name: Check the library against its header
+        run: |
+          set -o pipefail
+          python3 scripts/accesskit_library.py "${{ steps.accesskit.outputs.directory }}" --glibc 2.35 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: List the crates it contains
+        run: sed '/^=/,$d' "${{ steps.accesskit.outputs.directory }}/licenses/THIRD-PARTY-CRATES.txt"
