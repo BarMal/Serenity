@@ -104,10 +104,12 @@ private[renderer] object PanelCover:
 
   /** Whether all of `panel` is over rows of one column: room with no row in it is cleared for every frame. */
   private def standsOnRows(panel: PixelRect, pane: PaneFrameRecord): Boolean =
-    pane.rowRects.headOption.exists(first =>
-      pane.rowRects.forall(row => row.xPx == first.xPx && row.widthPx == first.widthPx) &&
-        PixelRect.unionOf(pane.rowRects).exists(rows => rows.intersection(panel).contains(panel))
-    )
+    (pane.rowRects.headOption, pane.rowRects.lastOption) match
+      case (Some(first), Some(last)) =>
+        panel.yPx >= first.yPx && panel.bottomPx <= last.bottomPx &&
+        panel.xPx >= first.xPx && panel.rightPx <= first.rightPx &&
+        pane.rowRects.forall(row => row.xPx == first.xPx && row.widthPx == first.widthPx)
+      case _ => false
 
   private val quietLines: Set[SurfaceId] =
     Set(UiSurface.StatusLineSurfaceId, UiSurface.TabBarSurfaceId, UiSurface.MenuBarSurfaceId)
