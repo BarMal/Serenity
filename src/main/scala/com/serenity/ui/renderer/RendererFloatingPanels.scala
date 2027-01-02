@@ -46,7 +46,9 @@ object RendererFloatingPanels:
     def paintOverlay(overlay: TextOverlayView): Unit =
       overlay.surfaceId.flatMap(panels.sites.get) match
         case Some(site) =>
-          PanelPainting.paint(context, site, panels.kept.contains(site.id))(paintFloating(state, _, overlay))
+          PanelPainting.paint(context, site, panels.kept.contains(site.id))(
+            paintFloating(state, _, overlay, panels.keptEdges.get(site.id))
+          )
         case None => paintFloating(state, context, overlay)
 
     panels.floating.foreach(paintOverlay)
@@ -64,7 +66,12 @@ object RendererFloatingPanels:
       }.toMap
     context.caches.frameState.rememberFloatingSurfaceRects(context.surface, currentFloatingRects)
 
-  private def paintFloating(state: AppState, context: RenderContext, overlay: TextOverlayView): Unit =
+  private def paintFloating(
+    state: AppState,
+    context: RenderContext,
+    overlay: TextOverlayView,
+    keptEdges: Option[KeptEdges] = None
+  ): Unit =
     TextOverlayRenderer.render(
       context.surface,
       overlay,
@@ -74,7 +81,8 @@ object RendererFloatingPanels:
       context.uiFont,
       context.cellMetrics,
       context.caches.measuredAdvances,
-      windowOf(state, context)
+      windowOf(state, context),
+      keptEdges
     )
     overlay.surfaceId.flatMap(state.surfaceById).map(_.content).foreach {
       case SurfaceContent.VersionPreview(_, version, firstLine) =>
