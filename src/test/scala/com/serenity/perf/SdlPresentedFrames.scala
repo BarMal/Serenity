@@ -9,6 +9,7 @@ import scala.jdk.CollectionConverters.*
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.FrameTimings
+import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretPaint, RenderSurface}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlWindow, SdlWindow, WindowBuffers}
 import com.serenity.ui.skia.{GlFrameSettings, SkiaGlPresenter}
@@ -89,6 +90,23 @@ final private[perf] class SdlPresentedFrames private (
     val requested = clock()
     presenter.afterQueued(() => watch.markDrawn())
     presentAt(requested)(presenter.showCarets(carets))
+
+  /** What `render` draws, as a picture that covers the whole window. Run `use` with what shows it at an opacity over
+    * the last frame: presents that draw no frame.
+    */
+  def withWholePicture[A](render: RenderSurface => Unit)(use: (Float => Unit) => A): A =
+    val area = PixelRect(0, 0, settings.logicalWidthPx, settings.logicalHeightPx)
+    val picture = Await.result(presenter.pictured(settings, area)(render), SdlPresentedFrames.FrameTimeout) match
+      case Left(reason)   => throw new IllegalStateException(reason)
+      case Right(picture) => picture
+    def showAt(opacity: Float): Unit =
+      val requested = clock()
+      presenter.afterQueued(() => watch.markDrawn())
+      presentAt(requested)(presenter.showPanel(Some(picture.copy(opacity = opacity))))
+    try use(showAt)
+    finally
+      presentAt(clock())(presenter.showPanel(None))
+      presenter.release(picture)
 
   private def presentAt(requested: Long)(present: => Unit): Unit =
     presenter.afterQueued(() => watch.beginPresent())
