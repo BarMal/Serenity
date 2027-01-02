@@ -1,26 +1,27 @@
 package com.serenity.ui.renderer
 
 import com.serenity.state.models.{AppState, SurfaceId, UiSurface}
-import com.serenity.ui.layout.PixelRect
+import com.serenity.ui.layout.{CornerRounding, PixelRect}
 
 /** The pixels of a panel that are composited with what is under it: its rounded corners' antialiased arcs, and where a
   * device pixel is not a whole number of logical ones, its edges. Composited twice over the same page they are not what
-  * a frame drawn from nothing shows. A panel painted again just where it stands has them right already, so they can be
-  * left alone wherever the frame keeps the page under them.
+  * a frame drawn from nothing shows. A panel painted again just where it stands, over a page that stays as it is, has
+  * them right already, so they can be left alone.
   */
 private[renderer] object PanelEdges:
 
   private val quietLines: Set[SurfaceId] =
     Set(UiSurface.StatusLineSurfaceId, UiSurface.TabBarSurfaceId, UiSurface.MenuBarSurfaceId)
 
-  /** The panels that stand as the pixels `key` names already show them, whatever has changed inside them, and the edges
-    * of each.
+  /** The panels that stand as the pixels `key` names already show them, whatever has changed inside them, clear of the
+    * `chrome` and of each other, and the edges of each.
     */
   def steady(
     state: AppState,
     context: RenderContext,
     key: SurfaceContentIdentity,
-    panels: FramePanels
+    panels: FramePanels,
+    chrome: List[PixelRect]
   ): Map[SurfaceId, List[PixelRect]] =
     if !PreservedPixels.clipsKeptPixels(context.surface) then Map.empty
     else
@@ -28,19 +29,13 @@ private[renderer] object PanelEdges:
       val floating = context.caches.frameState.previousFloatingSurfaceRectsFor(key)
       def alone(site: PanelSite): Boolean =
         !panels.sites.valuesIterator.exists(other => other.id != site.id && other.painted.intersects(site.painted)) &&
-          !floating.exists((id, rect) => id != site.id && rect.intersects(site.painted))
+          !floating.exists((id, rect) => id != site.id && rect.intersects(site.painted)) &&
+          !chrome.exists(_.intersects(site.painted))
       panels.sites.collect {
         case (id, site)
             if hidesThePage(site, state) && painted.get(id -> key).exists(standsAs(_, site, context)) && alone(site) =>
           id -> of(site.painted, state, context)
       }
-
-  /** What of `edges` lies in `kept`, the pixels a frame does not paint the page over. */
-  def within(edges: Map[SurfaceId, List[PixelRect]], kept: List[PixelRect]): Map[SurfaceId, List[PixelRect]] =
-    if edges.isEmpty then edges
-    else
-      val bands = PreservedPixels.joinedRows(kept)
-      edges.view.mapValues(pieces => bands.flatMap(band => pieces.flatMap(_.intersection(band)))).toMap
 
   /** Whether `site`'s panel lets nothing through but at its edges. The status line, tab strip and menu bar are left
     * out: they have colours of their own and cover no text to spare.
@@ -65,24 +60,48 @@ private[renderer] object PanelEdges:
         was.alphaMultiplier == is.alphaMultiplier && was.noticeLevel == is.noticeLevel
       case _ => false
 
-  /** Where a device pixel is not a whole number of logical ones an edge can fall inside one, and what is kept of it
-    * then reaches a logical pixel either side, whichever way the clip rounds.
+  /** Of a corner only the pixels outside its arc and those its outline is drawn in, and one more as a curve's smoothing
+    * can reach it: what is inside is the panel's own and can change. Where a device pixel is not a whole number of
+    * logical ones an edge can fall inside one, and what is kept of it then reaches a logical pixel either side,
+    * whichever way the clip rounds.
     */
   private def of(panel: PixelRect, state: AppState, context: RenderContext): List[PixelRect] =
-    val radius           = state.persisted.config.scaledUiCornerRadiusPx.min(panel.widthPx / 2).min(panel.heightPx / 2)
-    val wholePixels      = context.surface.devicePixelScaleX.isWhole && context.surface.devicePixelScaleY.isWhole
-    val reachPx          = if wholePixels then 0 else 1
-    val (left, top)      = (panel.xPx - reachPx, panel.yPx - reachPx)
-    val (corner, edge)   = (radius + reachPx, 2 * reachPx)
-    val (acrossX, downY) = (panel.xPx + radius, panel.yPx + radius)
-    val (rightX, lowY)   = (panel.rightPx - radius, panel.bottomPx - radius)
-    List(
-      PixelRect(left, top, corner, corner),
-      PixelRect(rightX, top, corner, corner),
-      PixelRect(left, lowY, corner, corner),
-      PixelRect(rightX, lowY, corner, corner),
-      PixelRect(acrossX, top, rightX - acrossX, edge),
-      PixelRect(acrossX, panel.bottomPx - reachPx, rightX - acrossX, edge),
-      PixelRect(left, downY, edge, lowY - downY),
-      PixelRect(panel.rightPx - reachPx, downY, edge, lowY - downY)
-    ).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
+    val radius =
+      CornerRounding.effectiveRadiusPx(state.persisted.config.scaledUiCornerRadiusPx, panel.widthPx, panel.heightPx)
+    val wholePixels = context.surface.devicePixelScaleX.isWhole && context.surface.devicePixelScaleY.isWhole
+    val reachPx     = if wholePixels then 0 else 1
+    val outlinePx   = state.persisted.config.scaledUiOutlineThicknessPx.toDouble
+    val corners = arcSteps(radius, insideRadius = radius - math.ceil(outlinePx / 2) - outlinePx / 2 - 1).flatMap {
+      step =>
+        val width = step.widthPx + 2 * reachPx
+        for
+          y <- List(panel.yPx + step.fromPx - reachPx, panel.bottomPx - step.untilPx - reachPx)
+          x <- List(panel.xPx - reachPx, panel.rightPx - step.widthPx - reachPx)
+        yield PixelRect(x, y, width, step.untilPx - step.fromPx + 2 * reachPx)
+    }
+    val edgePx = 2 * reachPx
+    val sides = List(
+      PixelRect(panel.xPx - reachPx, panel.yPx - reachPx, panel.widthPx + edgePx, edgePx),
+      PixelRect(panel.xPx - reachPx, panel.bottomPx - reachPx, panel.widthPx + edgePx, edgePx),
+      PixelRect(panel.xPx - reachPx, panel.yPx - reachPx, edgePx, panel.heightPx + edgePx),
+      PixelRect(panel.rightPx - reachPx, panel.yPx - reachPx, edgePx, panel.heightPx + edgePx)
+    )
+    (corners ++ sides).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
+
+  /** Rows `fromPx` until `untilPx` of a corner, counted from the panel's top or bottom, and how far in from its side
+    * the arc reaches in them.
+    */
+  final private case class ArcStep(fromPx: Int, untilPx: Int, widthPx: Int)
+
+  /** The rows of a corner of `radius`, each as far in as anything in it is `insideRadius` or more from its centre. */
+  private def arcSteps(radius: Int, insideRadius: Double): List[ArcStep] =
+    (0 until radius).toList
+      .map { row =>
+        val up      = (radius - row).toDouble
+        val between = math.sqrt((insideRadius * insideRadius - up * up).max(0.0))
+        ArcStep(row, row + 1, math.ceil(radius - between).toInt)
+      }
+      .foldLeft(List.empty[ArcStep]) {
+        case (last :: rest, next) if last.widthPx == next.widthPx => last.copy(untilPx = next.untilPx) :: rest
+        case (steps, next)                                        => next :: steps
+      }
