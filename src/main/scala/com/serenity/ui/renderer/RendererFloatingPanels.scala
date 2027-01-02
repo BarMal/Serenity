@@ -51,12 +51,16 @@ object RendererFloatingPanels:
 
     panels.floating.foreach(paintOverlay)
 
-    // Recorded *after* this frame's panels are painted, so `dirtyRowsFor`'s read of this same state (via `planFrame`,
-    // which always runs before this method for a given frame) still sees last frame's rects while planning this one --
-    // see `RendererFrameState.previousFloatingSurfaceRects`' doc comment.
+    // What each panel painted, which need not be whole cells: held against the cells a panel was placed in, every such
+    // panel would seem to have moved. Recorded *after* this frame's panels are painted, so `dirtyRowsFor`'s read of this
+    // same state (via `planFrame`, which always runs before this method for a given frame) still sees last frame's rects
+    // while planning this one -- see `RendererFrameState.previousFloatingSurfaceRects`' doc comment.
     val currentFloatingRects: Map[SurfaceId, PixelRect] =
       (overlays.aboveCursorStack ++ panels.belowCursorOverlays ++ overlays.cornerStack ++ overlays.modal).flatMap {
-        overlay => overlay.surfaceId.map(_ -> floatingPanelPixelRect(overlay.rect, context.cellMetrics))
+        overlay =>
+          overlay.surfaceId.map { id =>
+            id -> panels.sites.get(id).fold(floatingPanelPixelRect(overlay.rect, context.cellMetrics))(_.painted)
+          }
       }.toMap
     context.caches.frameState.rememberFloatingSurfaceRects(context.surface, currentFloatingRects)
 
