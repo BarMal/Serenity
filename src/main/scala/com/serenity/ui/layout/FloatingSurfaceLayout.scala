@@ -20,23 +20,72 @@ object FloatingSurfaceLayout:
     topYOverride: Option[Int] = None,
     forcedHeight: Option[Int] = None
   ): Option[LayoutRect] =
-    for
-      paneId     <- state.persisted.layout.activeEditorPaneId
-      pane       <- state.persisted.layout.editorPanes.get(paneId)
-      paneLayout <- panes.layouts.get(paneId)
-      bufferId   <- pane.bufferId
-      buffer     <- state.persisted.buffers.get(bufferId)
-      rect <- calculateFloatingSurfaceRect(
-        surface,
-        buffer,
-        paneId,
-        paneLayout.contentRect,
-        panes,
-        state,
-        topYOverride,
-        forcedHeight
-      )
-    yield rect
+    val caretPane = for
+      paneId   <- state.persisted.layout.activeEditorPaneId
+      pane     <- state.persisted.layout.editorPanes.get(paneId)
+      bufferId <- pane.bufferId
+      buffer   <- state.persisted.buffers.get(bufferId)
+    yield (paneId, buffer)
+    caretPane match
+      case None if placedWithoutCaret(surface, state) =>
+        state.runtime.viewportSize.map(caretlessRect(surface.content, _, state, topYOverride, forcedHeight))
+      case None => None
+      case Some((paneId, buffer)) =>
+        panes.layouts
+          .get(paneId)
+          .flatMap(paneLayout =>
+            calculateFloatingSurfaceRect(
+              surface,
+              buffer,
+              paneId,
+              paneLayout.contentRect,
+              panes,
+              state,
+              topYOverride,
+              forcedHeight
+            )
+          )
+
+  /** A surface holding the keyboard still needs a place with no caret (the start page, or a pane left empty by closing
+    * its last document): left without one, it took every key while drawn nowhere. The start page draws itself, and a
+    * toolbar with no selection has nothing to act on.
+    */
+  private def placedWithoutCaret(surface: UiSurface, state: AppState): Boolean =
+    surface.content match
+      case SurfaceContent.StartPage(_) | SurfaceContent.ContextualToolbar(_)            => false
+      case SurfaceContent.CommandPalette(_)                                             => true
+      case SurfaceContent.ModalWorkflow(Modal.ListPicker(list)) if list.isCommandPicker => true
+      case _ => state.persisted.focus == Focus.Surface(surface.id)
+
+  /** Find, Replace and the line prompt are as wide as the text they act on; with no text they keep to the dialogs'
+    * width rather than spanning the window.
+    */
+  private def caretlessWidth(content: SurfaceContent, width: Int): Int =
+    content match
+      case SurfaceContent.ModalWorkflow(_: Modal.Find | _: Modal.ReplaceWorkflow | _: Modal.TextPrompt) =>
+        FloatingSurfaceSizing.capWidth(width)
+      case _ => width
+
+  /** Centred across the window with its top a fifth of the way down. */
+  private def caretlessRect(
+    content: SurfaceContent,
+    viewport: ViewportSize,
+    state: AppState,
+    topYOverride: Option[Int],
+    forcedHeight: Option[Int]
+  ): LayoutRect =
+    val window = LayoutRect(0, 0, viewport.width, viewport.height)
+    val width  = caretlessWidth(content, FloatingSurfaceSizing.width(content, state, window))
+    val top    = topYOverride.getOrElse(viewport.height / 5)
+    val height = forcedHeight.getOrElse(
+      calculateFloatingSurfaceHeight(content, width, viewport.height, state, viewport.height - top)
+    )
+    LayoutRect(
+      x = math.max(0, (viewport.width - width) / 2),
+      y = math.max(0, math.min(top, viewport.height - height)),
+      width = width,
+      height = height
+    )
 
   private def calculateFloatingSurfaceRect(
     surface: UiSurface,
