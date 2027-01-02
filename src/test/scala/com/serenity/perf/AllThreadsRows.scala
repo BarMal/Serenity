@@ -32,6 +32,7 @@ private[perf] object AllThreadsRows:
       "novel.typing.mid_chapter",
       "novel.typing.during_first_check",
       "novel.typing.after_first_check",
+      "novel.typing.mid_first_check",
       "novel.page_down",
       "novel.jump",
       "novel.first_page_down_cold",

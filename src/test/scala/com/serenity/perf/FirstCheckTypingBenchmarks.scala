@@ -6,7 +6,7 @@ import cats.effect.unsafe.implicits.global
 import cats.effect.{Deferred, IO, Ref, Resource}
 import com.serenity.keystroke.events.InsertChar
 import com.serenity.spellcheck.SpellChecker
-import com.serenity.state.manager.DamageProducer
+import com.serenity.state.manager.{AnalysisHooks, DamageProducer}
 import com.serenity.state.models.{AppState, BufferId, Damage, PaneId}
 import com.serenity.testkit.StateManagerOwner
 import com.serenity.{FramePixels, setCursorPosition}
@@ -30,6 +30,11 @@ private[perf] object FirstCheckTypingBenchmarks:
 
   private val letters = BenchmarkFixtures.randomLetters(seed = 42L).filter(_ != ' ')
 
+  /** How many slices of the first check's whole read run before the key in the row typed partway through it: a few, so
+    * that even a fast machine has the rest of the manuscript still to read.
+    */
+  private val slicesBeforeKey = scala.util.Random(11L)
+
   final private class Typing(opening: NovelBenchmarks.Opening, id: BufferId):
 
     private def state: AppState = opening.stateManager.getCurrentState.unsafeRunSync()
@@ -43,6 +48,11 @@ private[perf] object FirstCheckTypingBenchmarks:
         .get(id)
         .map(SpellChecker.diagnosticsUri)
         .exists(now.runtime.languageService.diagnosticsState.spellCheckCache.contains)
+
+    /** Whether the first check, let run to the end, posts what it found. */
+    def checkedOnceSettled: Boolean =
+      opening.settle()
+      checked
 
     /** Types one letter, and gives how long the state manager took over it. */
     def key(): Double =
@@ -73,15 +83,25 @@ private[perf] object FirstCheckTypingBenchmarks:
     *
     * The check begins as the first frame is presented and takes 50 to 120 ms, so a fixture that merely waited for it to
     * begin would hand over a check already ending, or already over on a cold first call.
+    *
+    * With `slicesRead`, the check is held instead before the whole read's next slice once that many have run: the key
+    * lands partway through the manuscript's read, the lines on screen already checked.
     */
-  private def opened(settled: Boolean, drawn: Boolean = false)(using StateManagerOwner): Typing =
+  private def opened(settled: Boolean, drawn: Boolean = false, slicesRead: Option[Int] = None)(using
+    StateManagerOwner
+  ): Typing =
     val begun   = Deferred.unsafe[IO, Unit]
     val release = Deferred.unsafe[IO, Unit]
     val armed   = Ref.unsafe[IO, Boolean](false)
-    val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding(
-      "",
-      beforeDocumentAnalysisJob = armed.get.ifM(begun.complete(()) >> release.get, IO.unit)
-    )
+    val slices  = Ref.unsafe[IO, Int](0)
+    val hold    = armed.get.ifM(begun.complete(()) >> release.get, IO.unit)
+    // Only the manuscript's slices count: the empty session's own check can still be reading as the hooks are armed.
+    val hooks = slicesRead.fold(AnalysisHooks(beforeJob = hold)) { read =>
+      AnalysisHooks(beforeSlice =
+        armed.get.ifM(slices.updateAndGet(_ + 1).flatMap(slice => IO.whenA(slice == read + 1)(hold)), IO.unit)
+      )
+    }
+    val (stateManager, _) = LaptopFrameBenchmarks.stateManagerHolding("", analysisHooks = hooks)
     if settled then release.complete(()).void.unsafeRunSync()
     armed.set(true).unsafeRunSync()
     val opening =
@@ -132,6 +152,22 @@ private[perf] object FirstCheckTypingBenchmarks:
       run = _.keyWithFrame()
     )
 
+  /** The first key and its frame while the first check is partway through reading the manuscript, a few slices in. */
+  private def keyAndFrameMidCheck(name: String): BenchmarkRunner.Benchmark =
+    BenchmarkRunner.Benchmark.fresh(name, 2, 8)(
+      opened(settled = false, drawn = true, slicesRead = Some(1 + slicesBeforeKey.nextInt(6)))
+    )(
+      verify = typing =>
+        verified(name, typing, settled = false, 1) { typing =>
+          val (damage, pixels) = typing.keyWithFrame()
+          assert(damage != Damage.Everything, s"$name: the key damaged the whole frame")
+          assert(LaptopFrameBenchmarks.hasPixels(pixels), s"$name: the key's frame drew nothing")
+        }
+        assert(typing.checkedOnceSettled, s"$name: the first check, let go, did not finish")
+      ,
+      run = _.keyWithFrame()
+    )
+
   def benchmarks: List[BenchmarkRunner.Benchmark] =
     List(
       oneKey("novel.typing.during_first_check", settled = false),
@@ -139,5 +175,6 @@ private[perf] object FirstCheckTypingBenchmarks:
       oneKey("novel.typing.after_first_check", settled = true),
       burstOfKeys("novel.typing.after_first_check.burst_worst", settled = true),
       keyAndFrame("novel.typing.during_first_check.with_frame", settled = false),
-      keyAndFrame("novel.typing.after_first_check.with_frame", settled = true)
+      keyAndFrame("novel.typing.after_first_check.with_frame", settled = true),
+      keyAndFrameMidCheck("novel.typing.mid_first_check.with_frame")
     )

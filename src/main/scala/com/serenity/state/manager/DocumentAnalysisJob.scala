@@ -26,7 +26,8 @@ final private[manager] class DocumentAnalysisJob(
     forgetInputs: IO[Unit],
     shutdownRequested: IO[Boolean],
     logger: Logger[IO],
-    sliceBudget: FiniteDuration = DocumentAnalysisJob.SliceBudget
+    sliceBudget: FiniteDuration = DocumentAnalysisJob.SliceBudget,
+    beforeSlice: IO[Unit] = IO.unit
 ):
 
   private val passes = Ref.unsafe[IO, Map[DocumentUri, WholePass]](Map.empty)
@@ -81,7 +82,7 @@ final private[manager] class DocumentAnalysisJob(
         .map(plan.ready ++ _)
 
   private def readToEnd(uri: DocumentUri, pass: WholePass): IO[SpellCheckAnalysis] =
-    givenWay >> IO {
+    givenWay >> beforeSlice >> IO {
       val until = System.nanoTime() + sliceBudget.toNanos
       pass.step(() => System.nanoTime() < until)
     }.flatMap {

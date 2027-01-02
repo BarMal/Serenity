@@ -40,7 +40,7 @@ class TypedRunCommitSpec extends AnyFlatSpec with Matchers with ReleasesStateMan
           NoOpLogger[IO],
           sessionRootOverride = Some(TestTemp.directory("typed-run-commit")),
           dictionaryCache = SharedDictionary.default,
-          beforeDocumentAnalysisJob = beforeAnalysis,
+          analysisHooks = AnalysisHooks(beforeJob = beforeAnalysis),
           layoutMeasurerFor = TestMeasure.layoutMeasurerFor
         )
       )
