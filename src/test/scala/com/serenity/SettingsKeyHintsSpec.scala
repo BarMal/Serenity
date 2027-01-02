@@ -33,7 +33,9 @@ class SettingsKeyHintsSpec extends AnyFlatSpec with Matchers:
 
   private val allGroups: List[CommandSurfaceItem.GroupItem] =
     def walk(groups: List[CommandSurfaceItem.GroupItem]): List[CommandSurfaceItem.GroupItem] =
-      groups.flatMap(group => group :: walk(group.children.collect { case child: CommandSurfaceItem.GroupItem => child }))
+      groups.flatMap(group =>
+        group :: walk(group.children.collect { case child: CommandSurfaceItem.GroupItem => child })
+      )
     walk(root.settingsGroups)
 
   /** The Settings surface drilled into the first group holding a row `matches` accepts, with that row selected. */
@@ -41,7 +43,9 @@ class SettingsKeyHintsSpec extends AnyFlatSpec with Matchers:
     allGroups.view
       .flatMap { group =>
         val index = root.submenuItems(group.id).indexWhere(matches)
-        Option.when(index >= 0)(root.withDrilledSettingsSurface(SettingsSurfaceState(SettingsPage.Group(group.id, index))))
+        Option.when(index >= 0)(
+          root.withDrilledSettingsSurface(SettingsSurfaceState(SettingsPage.Group(group.id, index)))
+        )
       }
       .headOption
       .getOrElse(fail(s"No settings group holds a $kind row"))
@@ -53,6 +57,7 @@ class SettingsKeyHintsSpec extends AnyFlatSpec with Matchers:
   private val optionRow  = selecting("option") { case _: CommandSurfaceItem.OptionItem => true; case _ => false }
   private val commandRow = selecting("command") { case _: CommandSurfaceItem.CommandItem => true; case _ => false }
   private val keyRow     = selecting("key")(isBinding)
+
   private val valueRow = selecting("value") {
     case input: CommandSurfaceItem.InputItem => !isBinding(input)
     case _                                   => false

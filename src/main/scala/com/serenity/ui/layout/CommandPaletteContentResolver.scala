@@ -247,8 +247,8 @@ private[layout] object CommandPaletteContentResolver:
             groupRow(group.label, group.hint, selected, runner.listRowShape)
         if selected then row :: groupPreview else List(row)
     }
-    val searchTerm     = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
-    val noMatchesRow   = settingsNoMatchesRow(items, searchTerm)
+    val searchTerm   = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
+    val noMatchesRow = settingsNoMatchesRow(items, searchTerm)
     // Same footer/keyHintRow split as the palette above: with the persistent row on, `footer` is status-message-only
     // and the always-current key hint moves to `keyHintRow` (issue #931, Stage 3).
     val footer =
@@ -341,8 +341,8 @@ private[layout] object CommandPaletteContentResolver:
       segments = List(OverlaySegment(label, tone = OverlayTone.Muted))
     )
 
-  /** What Enter does on the selected Settings row, in the key hints' words, following `CommandRunnerReducer`'s
-    * submit: `None` on a value row not yet typed into, where Enter does nothing.
+  /** What Enter does on the selected Settings row, in the key hints' words, following `CommandRunnerReducer`'s submit:
+    * `None` on a value row not yet typed into, where Enter does nothing.
     */
   private[layout] def settingsEnterAction(
     runner: com.serenity.command.CommandRunner,
