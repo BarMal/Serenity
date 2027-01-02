@@ -58,7 +58,9 @@ private[perf] object FreshPageDownFrames:
 
   def benchmarks(using IORuntime, StateManagerOwner): List[BenchmarkRunner.Benchmark] =
     List(
-      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(fixture(presents = true))(
+      BenchmarkRunner.Benchmark.fresh("skia.laptop.render.page_down_fresh_2x", Warmups, Iterations)(
+        fixture(presents = true)
+      )(
         verify = verify,
         run = _.draw()
       ),

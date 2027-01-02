@@ -68,13 +68,13 @@ final private[perf] class HeadlessWindow(
     * this window's image, then the carets over it, and returns the frame as shown.
     */
   def present(
-      state: AppState,
-      damage: Damage,
-      codeFont: FontSpec,
-      textFont: FontSpec,
-      uiFont: FontSpec,
-      uiMetrics: CellMetrics,
-      caches: RenderCaches
+    state: AppState,
+    damage: Damage,
+    codeFont: FontSpec,
+    textFont: FontSpec,
+    uiFont: FontSpec,
+    uiMetrics: CellMetrics,
+    caches: RenderCaches
   ): FramePixels =
     val _ = RendererCursorOverlay.renderWithCursorOverlay(
       state,
