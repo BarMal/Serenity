@@ -11,6 +11,7 @@ import com.serenity.diagnostics.{FramePhase, FramePhaseClock, FrameTimings, Pain
 import com.serenity.state.manager.RenderCaches
 import com.serenity.state.models.{AppState, CursorPosition, Damage}
 import com.serenity.testkit.{SdlNativeTest, TestMeasure}
+import com.serenity.ui.animation.PanelMove
 import com.serenity.ui.color.RenderColor
 import com.serenity.ui.display.DisplayScale.DeviceScale
 import com.serenity.ui.layout.{CellMetrics, FrameGeometry, PixelRect, ViewportSize}
@@ -95,6 +96,13 @@ class SdlFramePainterNativeSpec extends AnyFlatSpec with Matchers with Persisted
       ,
       line =>
         val _ = caretLines.updateAndGet(_ :+ line)
+      ,
+      PanelAnimator(SdlGuiWindow.stageOf(presenter)),
+      new PanelClock:
+        def play(move: PanelMove): Unit = fail(s"a frame with no palette asked for $move")
+        def stop(): Unit                = ()
+      ,
+      () => false
     )
 
     def full(state: AppState, cursorVisible: Boolean, damage: Damage = Damage.Everything): Unit =

@@ -58,7 +58,8 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "settings-headings",
       "settings-look",
       "settings-language-tools",
-      "settings-keymap"
+      "settings-keymap",
+      "settings-experimental"
     )
     def group(id: String): CommandSurfaceItem.GroupItem =
       groupItems.find(_.id == id).getOrElse(fail(s"missing group $id"))
@@ -155,7 +156,7 @@ class CommandRunnerSettingsGroupsSpec extends AnyFlatSpec with Matchers:
       "setting-ui.context_menu.contents",
       "setting-ui.context_menu.dividers",
       "setting-ui.file_dialog"
-    )
+    ).concat(rowsUnder("ui.transitions", "level", "panels"))
     // Blur, spacing, corners, outlines, render cadence and decorative extras are one Advanced leaf, not five groups.
     nestedGroup("settings-look-advanced").label shouldBe "Advanced"
     nestedGroup("settings-look-advanced").children.map(_.id) shouldBe List(

@@ -7,13 +7,37 @@ import scala.util.Try
 
 import cats.effect.{IO, Resource}
 import com.serenity.diagnostics.{FramePhaseClock, FrameTimings, PaintSource}
+import com.serenity.ui.animation.AnimationPose
 import com.serenity.ui.layout.PixelRect
 import com.serenity.ui.renderer.{CaretPaint, DeviceArea, DevicePixels, RenderSurface, ThumbPaint}
 import com.serenity.ui.sdl.{Sdl, SdlError, SdlGlThread, SdlGlWindow, SdlWindow, WindowBuffers}
 import org.jetbrains.skia.{BlendMode, Canvas, Image, Paint, Rect, SamplingMode}
 
-/** A panel in motion over the page: a picture of it, where it is now in device pixels, and how opaque (0 to 1). */
-final case class MovingPanel(picture: Image, area: Rect, opacity: Float)
+/** A panel in motion over the page: a picture of it, where it is now in device pixels, and how opaque (0 to 1).
+  * `carets` are those in the panel, where they would be were it at `rest`; they move and fade with it.
+  */
+final case class MovingPanel(
+    picture: Image,
+    area: Rect,
+    opacity: Float,
+    carets: List[CaretPaint] = Nil,
+    rest: Option[Rect] = None
+):
+
+  /** Whether its carets are drawn with it, so that any others are the page's and it covers them as it does the text. */
+  def hasOwnCarets: Boolean = rest.isDefined
+
+  /** This panel, which is at rest, in `pose`; `scale` is the device pixels of a logical one. */
+  def posed(pose: AnimationPose, scale: Double): MovingPanel =
+    val width  = area.getWidth * pose.scale
+    val height = area.getHeight * pose.scale
+    val left   = area.getLeft + (area.getWidth - width) / 2 + (pose.offsetX * scale).toFloat
+    val top    = area.getTop + (area.getHeight - height) / 2 + (pose.offsetY * scale).toFloat
+    copy(area = Rect.Companion.makeXYWH(left, top, width, height), opacity = pose.opacity, rest = Some(area))
+
+/** The device pixels one present copied from the frame, covered with a moving panel, and told the window had changed.
+  */
+final case class PresentedPixels(copied: Long, panel: Long, swapped: Long)
 
 /** Draws frames onto a GL window and puts them on screen (#2380). Frames are drawn by the renderer straight onto a
   * persistent offscreen surface ([[SkiaGlFrames]]); presenting copies onto the window's framebuffer what that buffer
@@ -39,10 +63,11 @@ final class SkiaGlPresenter private (
 
   private val carets         = new AtomicReference(List.empty[CaretPaint])
   private val thumbs         = new AtomicReference(List.empty[ThumbPaint])
-  private val panel          = new AtomicReference(Option.empty[MovingPanel])
+  private val panel          = new AtomicReference(() => Option.empty[MovingPanel])
   private val waitForGpu     = new AtomicBoolean(false)
   private val pictures       = new AtomicReference(Set.empty[Image])
   private val listener       = new AtomicReference(Option.empty[() => Unit])
+  private val pixelCount     = new AtomicReference(Option.empty[PresentedPixels => Unit])
   private val drawn          = new AtomicReference(Option.empty[(GlFrameSettings, SkiaGlTargets.Made)])
   private val undrawn        = new AtomicReference(WindowChange.Whole: WindowChange)
   private val shown          = new AtomicReference(Shown.nothing)
@@ -94,7 +119,16 @@ final class SkiaGlPresenter private (
     * queued would hold up the frame of a key typed meanwhile.
     */
   def showPanel(next: Option[MovingPanel]): Unit =
-    panel.set(next)
+    panelFrom(() => next)
+    presentPanel()
+
+  /** From now on every present shows the panel `source` gives, asked on the render thread as the present is made: a
+    * panel it has stopped giving can be [[release]]d at once.
+    */
+  def panelFrom(source: () => Option[MovingPanel]): Unit = panel.set(source)
+
+  /** Presents the frame again for a panel that has moved, waiting for the GPU as [[showPanel]] does. */
+  def presentPanel(): Unit =
     waitForGpu.set(true)
     requestPresent()
 
@@ -121,6 +155,9 @@ final class SkiaGlPresenter private (
   def onRendered(callback: () => Unit): Unit = listener.set(Some(callback))
 
   def presentedFrames: Int = presented.get
+
+  /** `callback` is told on the render thread what each present covered, after its swap. */
+  def onPixelsPresented(callback: PresentedPixels => Unit): Unit = pixelCount.set(Some(callback))
 
   /** The frames drawn so far; a present needs one. */
   def drawnFrames: Int = framesDrawn.get
@@ -149,21 +186,36 @@ final class SkiaGlPresenter private (
     drawn.get.map((settings, made) => (settings, shownNow(settings, made))).foreach { (settings, made) =>
       val started = timings.paintStarted(PaintSource.Swap)
       val canvas  = made.window.getCanvas
-      val overlay = overlayAreas(settings.deviceScale)
+      val moving  = panel.get.apply()
+      val overlay = overlayAreas(moving, settings.deviceScale)
       val change  = changeSince(shown.get, made, overlay)
       val ledger  = shown.get.ledger.swapping(change)
-      copyFrame(made, canvas, settings, copiesFor(ledger.lackedAt(buffers.age), made))
+      val copies  = copiesFor(ledger.lackedAt(buffers.age), made)
+      copyFrame(made, canvas, settings, copies)
       SkiaThumbInk.draw(canvas, thumbs.get(), settings.deviceScale, settings.deviceScale)
-      panel.get.foreach(drawPanel(canvas, _))
-      SkiaCaretInk.draw(canvas, carets.get(), settings.deviceScale.toFloat)
+      val scale                     = settings.deviceScale.toFloat
+      val (overCarets, underCarets) = moving.toList.partition(_.hasOwnCarets)
+      underCarets.foreach(drawPanel(canvas, _, scale))
+      SkiaCaretInk.draw(canvas, carets.get(), scale)
+      overCarets.foreach(drawPanel(canvas, _, scale))
       context.direct.flushAndSubmit(made.window, waitForGpu.getAndSet(false))
       beforeSwap(sdl)
       val swapStarted = System.nanoTime()
-      val swapped     = buffers.swap(areasOf(copiesFor(change, made)), made.window.getHeight)
+      val changed     = copiesFor(change, made)
+      val swapped     = buffers.swap(areasOf(changed), made.window.getHeight)
       shown.set(if swapped.isRight then Shown(Some(made), overlay, ledger) else Shown.nothing)
       undrawn.set(WindowChange.Nothing)
       timings.paintFinished(started, PaintSource.Swap, swapNanos = Some(System.nanoTime() - swapStarted))
       val _ = presented.incrementAndGet()
+      pixelCount.get.foreach(
+        _(
+          PresentedPixels(
+            pixelsOf(copies, made),
+            moving.fold(0L)(panel => areaPx(reach(panel.area))),
+            pixelsOf(changed, made)
+          )
+        )
+      )
       listener.get.foreach(_())
     }
 
@@ -208,8 +260,8 @@ final class SkiaGlPresenter private (
   /** The device pixels the thumbs, the moving panel and the carets shown now can reach; a styled caret's edges, and the
     * panel's smoothly scaled picture, reach one more.
     */
-  private def overlayAreas(scale: Double): List[DeviceArea] =
-    thumbs.get().map(_.deviceRect(scale, scale)) ++ panel.get.map(moving => reach(moving.area)) ++
+  private def overlayAreas(moving: Option[MovingPanel], scale: Double): List[DeviceArea] =
+    thumbs.get().map(_.deviceRect(scale, scale)) ++ moving.map(panel => reach(panel.area)) ++
       carets.get().map { caret =>
         val left   = math.floor(caret.rect.xPx * scale).toInt - 1
         val top    = math.floor(caret.rect.yPx * scale).toInt - 1
@@ -254,7 +306,7 @@ final class SkiaGlPresenter private (
       next
     }
 
-  private def drawPanel(canvas: Canvas, moving: MovingPanel): Unit =
+  private def drawPanel(canvas: Canvas, moving: MovingPanel, scale: Float): Unit =
     val picture = moving.picture
     val paint   = new Paint()
     paint.setAlphaf(moving.opacity)
@@ -267,6 +319,17 @@ final class SkiaGlPresenter private (
       true
     )
     paint.close()
+    moving.rest.filter(_ => moving.carets.nonEmpty).foreach { rest =>
+      val saved = canvas.save()
+      val _     = canvas.translate(moving.area.getLeft, moving.area.getTop)
+      val _     = canvas.scale(moving.area.getWidth / rest.getWidth, moving.area.getHeight / rest.getHeight)
+      val _     = canvas.translate(-rest.getLeft, -rest.getTop)
+      val faded = moving.carets.map { caret =>
+        caret.copy(color = caret.color.withAlpha(math.round(caret.color.alpha * moving.opacity)))
+      }
+      SkiaCaretInk.draw(canvas, faded, scale)
+      val _ = canvas.restoreToCount(saved)
+    }
 
   /** Closes the surfaces, then the context; later frames and presents are refused. Harmless a second time. */
   private def shutDown(): Unit =
@@ -288,6 +351,11 @@ object SkiaGlPresenter:
 
   private object Shown:
     val nothing: Shown = Shown(None, Nil, PresentLedger.empty)
+
+  private def areaPx(area: DeviceArea): Long = area.width.toLong * area.height
+
+  private def pixelsOf(change: WindowChange, made: SkiaGlTargets.Made): Long =
+    areasOf(change).fold(made.window.getWidth.toLong * made.window.getHeight)(_.map(areaPx).sum)
 
   private def areasOf(change: WindowChange): Option[List[DeviceArea]] =
     change match

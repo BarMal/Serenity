@@ -223,6 +223,22 @@ private[config] object ConfigFieldsDocumentsAndCommandRunner:
       _.surfaceConfig.paletteInlineCompletion,
       (config, value) => config.withPaletteInlineCompletion(value)
     ),
+    field("ui.transitions.level")(
+      enumerated(
+        MotionSetting.values,
+        MotionSetting.fromConfigKey,
+        _.configKey,
+        text => MotionSetting.values.find(_.toString == text)
+      )
+    )(_.surfaceConfig.motion, (config, value) => config.withMotion(value)),
+    field("ui.transitions.panels")(boolean)(
+      _.surfaceConfig.panelAnimation,
+      (config, value) => config.withPanelAnimation(value)
+    ),
+    field("ui.transitions.opening_zoom")(boolean)(
+      _.surfaceConfig.openingZoom,
+      (config, value) => config.withOpeningZoom(value)
+    ),
     field(
       "ui.palette.recent_count",
       "palette.recent_count",

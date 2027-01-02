@@ -68,6 +68,12 @@ final case class SurfaceConfig(
     paletteRecentCount: Int = SurfaceConfig.DefaultPaletteRecentCount,
     // The palette's query offering to finish as the highlighted result's label, as ghost text Tab takes.
     paletteInlineCompletion: Boolean = false,
+    // How much of what follows may move, or that the operating system says.
+    motion: MotionSetting = MotionSetting.System,
+    // Whether the palette fades in and out. Only a window drawn by the GPU has the means to animate.
+    panelAnimation: Boolean = true,
+    // Whether a panel that fades in also grows slightly as it does.
+    openingZoom: Boolean = false,
     // Experimental prototype (off by default, unlike `commandRunnerShowKeyHints`): holding or double-tapping a bare
     // modifier peeks/opens the command runner near the cursor line. Ships disabled -- this is a single-panel spike,
     // not the finished feature -- and callers opt in explicitly.

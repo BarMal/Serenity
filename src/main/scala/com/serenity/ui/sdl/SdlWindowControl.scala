@@ -42,6 +42,7 @@ final class SdlWindowControl private[sdl] (
   private val onCloseRequested = new AtomicReference[Option[() => Unit]](None)
   private val onResize         = new AtomicReference[Option[() => Unit]](None)
   private val onFocusChange    = new AtomicReference[Option[Boolean => Unit]](None)
+  private val onFocusGained    = new AtomicReference[() => Unit](() => ())
   private val onFileDrop       = new AtomicReference[Option[FileDropHandler]](None)
   private val onDesktopOpen    = new AtomicReference[Option[List[Path] => Unit]](None)
   private val dropping         = new AtomicReference(Map.empty[Int, List[Path]])
@@ -63,6 +64,9 @@ final class SdlWindowControl private[sdl] (
   override def setOnCloseRequested(cb: () => Unit): Unit = onCloseRequested.set(Some(cb))
   def setOnResize(cb: () => Unit): Unit                  = onResize.set(Some(cb))
   def setOnFocusChange(cb: Boolean => Unit): Unit        = onFocusChange.set(Some(cb))
+
+  /** Beside [[setOnFocusChange]], which is the application's: what the window itself does as it is come back to. */
+  def setOnFocusGained(cb: () => Unit): Unit = onFocusGained.set(cb)
 
   override def installFileDrop(handler: FileDropHandler): Unit = onFileDrop.set(Some(handler))
 
@@ -142,7 +146,8 @@ final class SdlWindowControl private[sdl] (
   private def closeRequested: IO[Unit] =
     IO(onCloseRequested.get).flatMap(_.fold(closed.complete(()).void)(ask => IO(ask())))
 
-  private def focusChanged(focused: Boolean): IO[Unit] = IO(onFocusChange.get.foreach(_.apply(focused)))
+  private def focusChanged(focused: Boolean): IO[Unit] =
+    IO.whenA(focused)(IO(onFocusGained.get.apply())) >> IO(onFocusChange.get.foreach(_.apply(focused)))
 
   /** Every change is reported, even one that leaves as many cells: the frame has to cover the window's own pixels. */
   private def changed(change: Extent => Extent): Unit =

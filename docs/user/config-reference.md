@@ -284,6 +284,9 @@ Command runner; auto follows the interface density and the window height
 | `ui.palette.underline_matches` | `true` | Underline the letters of each palette result that your query matched |
 | `ui.palette.section_headings` | `true` | Group the palette's results under a heading for each section |
 | `ui.palette.inline_completion` | `false` | Offer to finish the palette's query as the highlighted result, Tab taking it |
+| `ui.transitions.level` | `system` | How much moves: system (as the desktop asks), full, reduced (fades only) or off |
+| `ui.transitions.panels` | `true` | Fade the palette in and out, on a window drawn by the GPU |
+| `ui.transitions.opening_zoom` | `false` | Grow a panel slightly as it fades in |
 | `ui.palette.recent_count` | `5` | How many recently run commands an empty palette lists first (0 to 10, 0 for none) |
 | `ui.command_runner.cursor_peek.enabled` | `false` | Hold or double-tap a bare modifier to peek the command runner near the cursor |
 | `ui.command_runner.cursor_peek.modifier` | `meta` | The modifier that peeks: ctrl, alt, shift or meta |

@@ -8,6 +8,7 @@ import com.serenity.config.AppConfigOps.*
 import com.serenity.config.{
   ContextMenuContents,
   LaunchBehaviour,
+  MotionSetting,
   StatusLineColors,
   StatusLinePlacement,
   StatusSegment,
@@ -116,6 +117,9 @@ class ConfigRoundTripSpec extends AnyFlatSpec with Matchers:
     .withPaletteSectionHeadings(false)
     .withPaletteRecentCount(3)
     .withPaletteInlineCompletion(true)
+    .withMotion(MotionSetting.Reduced)
+    .withPanelAnimation(false)
+    .withOpeningZoom(true)
     .withCommandRunnerCursorPeekEnabled(true)
     .withCommandRunnerCursorPeekModifier(Modifier.Ctrl)
     .withCommandRunnerCursorPeekTapWindowMillis(300L)

@@ -291,6 +291,16 @@ class SdlWindowControlSpec extends AnyFlatSpec with Matchers:
     seen.get shouldBe Vector(true, false)
   }
 
+  it should "tell the window itself, too, that it is come back to" in {
+    val window = harness
+    val times  = new AtomicReference(0)
+    window.control.setOnFocusGained(() => times.updateAndGet(_ + 1): Unit)
+    run(
+      window.report(SdlEvent.WindowKind.FocusGained, 0, 0) *> window.report(SdlEvent.WindowKind.FocusLost, 0, 0)
+    )
+    times.get shouldBe 1
+  }
+
   it should "keep its size in logical pixels as the size to open with next time" in {
     val window = harness
     window.control.currentPreferredWindowSize shouldBe PreferredWindowSize(800, 600)

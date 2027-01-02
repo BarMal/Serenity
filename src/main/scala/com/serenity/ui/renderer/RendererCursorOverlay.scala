@@ -446,7 +446,8 @@ object RendererCursorOverlay:
     }
 
   /** Draws a frame onto `surface` with no thumbs or carets in it, and gives those to fill over it: what a window that
-    * fills its own needs of a frame, without a [[RenderTarget]]. A start page has none.
+    * fills its own needs of a frame, without a [[RenderTarget]]. A start page has none. `lifted` panels are left out,
+    * as [[RendererFramePlanner.renderFrame]] has it.
     */
   def renderWithOverlay(
     state: AppState,
@@ -459,7 +460,8 @@ object RendererCursorOverlay:
     uiMetrics: CellMetrics,
     cursorColor: Option[RenderColor],
     damage: Damage,
-    caches: RenderCaches
+    caches: RenderCaches,
+    lifted: Set[SurfaceId] = Set.empty
   ): FrameOverlay =
     val viewportSize  = view.viewportSize
     val repaintRegion = new AtomicReference[Option[List[PixelRect]]](None)
@@ -488,7 +490,8 @@ object RendererCursorOverlay:
             cursorColor = None,
             output,
             damage,
-            caches = caches
+            caches = caches,
+            lifted = lifted
           )
         )
         .fold(FrameOverlay.Empty) { renderPlan =>
