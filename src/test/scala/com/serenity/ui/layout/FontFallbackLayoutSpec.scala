@@ -3,6 +3,7 @@ package com.serenity.ui.layout
 import com.serenity.state.models.{MeasuredRow, TextVisualLine}
 import com.serenity.testkit.{BundledFontSpecs, TestMeasure}
 import com.serenity.ui.fonts.FontFallback
+import com.serenity.ui.fonts.FontLoader.FontConfig
 import com.serenity.ui.renderer.FontSpec
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -71,6 +72,34 @@ class FontFallbackLayoutSpec extends AnyFlatSpec with Matchers:
     val row = rowOf("a中文b", proseFont)
     row.fontRuns.toVector shouldBe Vector(1, 3, 1)
     row.fallbackFamilies.lift(0) shouldBe Some(fallbackFamily)
+  }
+
+  /** Noto Sans sets a space 0.26 em wide and a 1 0.572 em; the bundled emoji face sets both 1.27 em, as its emoji. */
+  private val besideEmoji = BundledFontSpecs.notoSans(20.0f)
+
+  private val emojiChain = FontConfig().fallback
+
+  private val smile = "\ud83d\ude42"
+
+  "A space and a digit after an emoji" should "be as wide as the prose font sets them" in {
+    val carets = rowOf(s"a$smile 1b", besideEmoji, emojiChain).row.caretXs
+    carets(2) - carets(1) shouldBe 25.4f +- 0.7f
+    carets(3) - carets(2) shouldBe 5.2f +- 0.7f
+    carets(4) - carets(3) shouldBe 11.4f +- 0.7f
+  }
+
+  "Emoji with spaces between them" should "wrap where those widths put them" in {
+    val text = List.fill(4)(smile).mkString(" ")
+    val rows = TextLayoutSnapshot.boundedVisualLinesForText(
+      text,
+      0,
+      100,
+      besideEmoji,
+      forceCellLayout = false,
+      richText = context(emojiChain),
+      wrapCache = TestMeasure.wrapCache()
+    )
+    rows.map(row => text.substring(row.startColumn, row.endColumn).trim) shouldBe List(s"$smile $smile $smile", smile)
   }
 
   "A line the primary font covers" should "keep a resolver with no fallback runs" in {
