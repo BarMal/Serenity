@@ -32,15 +32,6 @@ private[layout] object TextCaretMeasurement:
       slot: FontSlot = FontSlot.Primary
   )
 
-  /** The columns `runs` start and end at, in the order they are listed. */
-  private[layout] def edgesOf(runs: Vector[ColumnFontRun]): Array[Int] =
-    val edges = new Array[Int](2 * runs.length)
-    runs.indices.foreach { index =>
-      edges(2 * index) = runs(index).startColumn
-      edges(2 * index + 1) = runs(index).endColumn
-    }
-    edges
-
   /** `[startColumn, endColumn)` measured in one `font`, or not at all when `hidden`. */
   final private[layout] case class FontSpan(startColumn: Int, endColumn: Int, font: FontSpec, hidden: Boolean)
 
@@ -83,7 +74,7 @@ private[layout] object TextCaretMeasurement:
       orderedFrom(0)
 
     /** Every column a run starts or ends at, ascending: the places a line's font can change. */
-    private lazy val boundaries: IArray[Int] = PrimitiveArrays.sortedDistinct(edgesOf(runs))
+    private lazy val boundaries: IArray[Int] = PrimitiveArrays.sortedDistinct(FontRunEdges.of(runs))
 
     private[layout] def runAt(column: Int): Option[ColumnFontRun] =
       val index = runIndexAt(column)

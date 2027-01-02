@@ -64,7 +64,7 @@ private[layout] object FallbackResolution:
     runs.result()
 
   private def cutsOf(resolver: LineFontResolver, itemised: Vector[FallbackRun], firstColumn: Int): IArray[Int] =
-    val own   = TextCaretMeasurement.edgesOf(resolver.runs)
+    val own   = FontRunEdges.of(resolver.runs)
     val edges = java.util.Arrays.copyOf(own, own.length + 2 * itemised.count(_.slot != FontSlot.Primary))
     @tailrec
     def fill(item: Int, at: Int): Unit =
