@@ -83,7 +83,8 @@ final private[manager] class StateManagerEffectHandlers(
     runtime.renderCaches,
     showNotice = showNotice,
     configOnDisk = configOnDisk,
-    followSystemAppearance = followSystemAppearance
+    followSystemAppearance = followSystemAppearance,
+    runCommand = command => interpretCommandEffect(command)
   )
 
   private[manager] val configWatch: Option[ConfigFileWatch] = configEffects.watch
