@@ -249,7 +249,6 @@ private[layout] object CommandPaletteContentResolver:
     }
     val searchTerm     = runner.activeSettingsSurface.fold(runner.searchTerm)(_.current.searchTerm)
     val noMatchesRow   = settingsNoMatchesRow(items, searchTerm)
-    val selectedAction = settingsSurfaceSelectedAction(runner, items.lift(selectedIndex))
     // Same footer/keyHintRow split as the palette above: with the persistent row on, `footer` is status-message-only
     // and the always-current key hint moves to `keyHintRow` (issue #931, Stage 3).
     val footer =
@@ -259,7 +258,14 @@ private[layout] object CommandPaletteContentResolver:
           .map(OverlayRow(_))
           .orElse(
             Some(
-              OverlayRow(KeyHintVocabulary.footer(selectedAction.toLowerCase, "back", selectedIndex + 1, items.length))
+              OverlayRow(
+                KeyHintVocabulary.footer(
+                  settingsEnterAction(runner, items.lift(selectedIndex)),
+                  settingsEscapeAction(runner),
+                  selectedIndex + 1,
+                  items.length
+                )
+              )
             )
           )
     ResolvedSurfaceContent(
@@ -281,8 +287,9 @@ private[layout] object CommandPaletteContentResolver:
     * (`CommandRunnerReducer`) post Stage 1/2 rather than the dynamic footer's transient per-selection action word:
     *   - recording a keybinding: only Escape does anything (cancels the recording)
     *   - editing a value's text: typing edits it, Enter saves, Escape cancels the edit without navigating
-    *   - browsing a group's rows: arrow keys navigate, Enter opens/runs the selected row, Escape backs out one level,
-    *     and Left/Right cycle an `OptionItem` row's value in place
+    *   - browsing: arrow keys navigate, Enter does what it does on the selected row (`settingsEnterAction`), Escape
+    *     closes at the root or backs out one level (`settingsEscapeAction`), and Left/Right cycle an `OptionItem` row's
+    *     value in place
     */
   private[layout] def settingsSurfaceKeyHintText(runner: com.serenity.command.CommandRunner): String =
     runner.activeSettingsSurface.map(_.current) match
@@ -291,7 +298,12 @@ private[layout] object CommandPaletteContentResolver:
       case Some(_: SettingsPage.Editing) =>
         KeyHintVocabulary.editing
       case _ =>
-        KeyHintVocabulary.browse("open", "back", changesOptions = runner.settingsSurfaceItems.exists(changesInPlace))
+        val items = runner.settingsSurfaceItems
+        KeyHintVocabulary.browseRow(
+          settingsEnterAction(runner, items.lift(runner.settingsSurfaceSelectedIndex)),
+          settingsEscapeAction(runner),
+          changesOptions = items.exists(changesInPlace)
+        )
 
   /** What a Settings search that found nothing shows in place of its list, muted as the palette's notice is. */
   private[layout] def settingsNoMatchesRow(items: List[CommandSurfaceItem], searchTerm: String): Option[OverlayRow] =
@@ -329,24 +341,37 @@ private[layout] object CommandPaletteContentResolver:
       segments = List(OverlaySegment(label, tone = OverlayTone.Muted))
     )
 
-  private[layout] def settingsSurfaceSelectedAction(
+  /** What Enter does on the selected Settings row, in the key hints' words, following `CommandRunnerReducer`'s
+    * submit: `None` on a value row not yet typed into, where Enter does nothing.
+    */
+  private[layout] def settingsEnterAction(
     runner: com.serenity.command.CommandRunner,
     selectedItem: Option[CommandSurfaceItem]
-  ): String =
+  ): Option[String] =
     selectedItem match
-      case Some(_: CommandSurfaceItem.GroupItem) | Some(_: CommandSurfaceItem.SettingSearchItem) => "Open"
-      case Some(_: CommandSurfaceItem.OptionItem)                                                => "Apply"
-      case Some(_: CommandSurfaceItem.ToggleItem)                                                => "Toggle"
-      case Some(item: CommandSurfaceItem.InputItem) =>
-        if runner.activeSettingsSurface.exists(_.current.editingItemId.contains(item.id)) then "Save" else "Edit"
-      case Some(_: CommandSurfaceItem.CommandItem) => "Run"
-      case None                                    => "Select"
+      case Some(_: CommandSurfaceItem.GroupItem) | Some(_: CommandSurfaceItem.SettingSearchItem) => Some("open")
+      case Some(_: CommandSurfaceItem.OptionItem)                                                => Some("apply")
+      case Some(_: CommandSurfaceItem.ToggleItem)                                                => Some("toggle")
+      case Some(_: CommandSurfaceItem.CommandItem)                                               => Some("run")
+      case Some(item: CommandSurfaceItem.InputItem)
+          if runner.activeSettingsSurface.exists(_.current.editingItemId.contains(item.id)) =>
+        Some("save")
+      case Some(item: CommandSurfaceItem.InputItem) if item.kind == CommandSurfaceItem.InputKind.Binding =>
+        Some("record")
+      case Some(_: CommandSurfaceItem.InputItem) | None => None
+
+  /** What Esc does on the current Settings page: it closes at the root and cancels an edit in progress. */
+  private[layout] def settingsEscapeAction(runner: com.serenity.command.CommandRunner): String =
+    runner.activeSettingsSurface.map(_.current) match
+      case None                          => "close"
+      case Some(_: SettingsPage.Editing) => "cancel"
+      case Some(_)                       => "back"
 
   private[layout] def commandPaletteFooter(runner: com.serenity.command.CommandRunner, itemCount: Int): String =
     val submitAction = runner.selectedItem match
       case Some(_: CommandSurfaceItem.GroupItem) | Some(_: CommandSurfaceItem.SettingSearchItem) => "open"
       case _                                                                                     => "run"
-    KeyHintVocabulary.footer(submitAction, "close", runner.selectedIndex + 1, itemCount)
+    KeyHintVocabulary.footer(Some(submitAction), "close", runner.selectedIndex + 1, itemCount)
 
   private[layout] def breadcrumbHeader(labels: List[String], searchTerm: Option[String]): OverlayRow =
     val safeLabels = labels.filter(_.nonEmpty) match
