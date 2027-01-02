@@ -110,8 +110,9 @@ private[renderer] object RowSpillPass:
       untouched.foldLeft(List(region))((pieces, hole) => pieces.flatMap(PreservedPixels.outside(_, hole)))
     )
 
-  /** From the last row of each of a pane's columns to the bottom of its content, less the pixel the last row shares with
-    * it at a scale that is not whole: the same room the frame keeps, so a kept row never reads as beside a repaint.
+  /** From the last row of each of a pane's columns to the bottom of its content, less the pixel the last row shares
+    * with it at a scale that is not whole: the same room the frame keeps, so a kept row never reads as beside a
+    * repaint.
     */
   private def emptyBelow(
     context: RenderContext,

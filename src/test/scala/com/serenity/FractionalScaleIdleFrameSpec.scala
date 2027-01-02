@@ -1,8 +1,8 @@
 package com.serenity
 
+import com.serenity.diagnostics.FrameCounter
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.*
-import com.serenity.diagnostics.FrameCounter
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -40,7 +40,10 @@ class FractionalScaleIdleFrameSpec extends AnyFlatSpec with Matchers with Persis
     s"At ${scale}x, a frame nothing damaged" should "equal a frame drawn from scratch" in {
       val session = Session(scale)
       val _       = session.settle(viewing(fullWidthDocument))
-      differingPixels(session.draw(viewing(fullWidthDocument), Damage.Nothing)._1, cold(viewing(fullWidthDocument), scale)) shouldBe
+      differingPixels(
+        session.draw(viewing(fullWidthDocument), Damage.Nothing)._1,
+        cold(viewing(fullWidthDocument), scale)
+      ) shouldBe
         empty
     }
 
