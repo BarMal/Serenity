@@ -352,7 +352,7 @@ object RendererFramePlanner:
         def dirtyFrom(cover: PanelCover, damage: Damage, paneId: PaneId, record: PaneFrameRecord) =
           damageDirtyRows(damage, record, cover, !moves(paneId), widened)
         val (cover, frameDamage) = PanelCover
-          .of(state, context, persistenceKey, panels, chromeRegions)
+          .of(state, context, persistenceKey, panels, chromeRegions.all)
           .settled(effectiveDamage, panes, previousGhosts)(dirtyFrom)
         val redraws = panes.map { (paneId, record) =>
           // Found once the rows that move are known: an overlay moved with its row's pixels is already where it shows.

@@ -22,6 +22,19 @@ final case class PixelRect(xPx: Int, yPx: Int, widthPx: Int, heightPx: Int):
     val bottom = bottomPx.min(other.bottomPx)
     Option.when(left < right && top < bottom)(PixelRect(left, top, right - left, bottom - top))
 
+  def areaPx: Long = widthPx.toLong * heightPx
+
+  /** What of this rectangle `hole` does not cover, in pieces that share no pixel. */
+  def outside(hole: PixelRect): List[PixelRect] =
+    intersection(hole).fold(List(this)) { cut =>
+      List(
+        PixelRect(xPx, yPx, widthPx, cut.yPx - yPx),
+        PixelRect(xPx, cut.bottomPx, widthPx, bottomPx - cut.bottomPx),
+        PixelRect(xPx, cut.yPx, cut.xPx - xPx, cut.heightPx),
+        PixelRect(cut.rightPx, cut.yPx, rightPx - cut.rightPx, cut.heightPx)
+      ).filter(piece => piece.widthPx > 0 && piece.heightPx > 0)
+    }
+
   /** The smallest rectangle covering both, used to fold a set of dirty rows into one repaint region. */
   def union(other: PixelRect): PixelRect =
     val left   = math.min(xPx, other.xPx)
@@ -40,23 +53,41 @@ object PixelRect:
     */
   val RepaintRectLimit: Int = 8
 
-  /** `rects` with every pair that overlaps or shares an edge merged into their union, until no two touch; empty rects
-    * are dropped. More than `maxRects` pieces fall back to the union of them all.
+  /** A union over this many times the area of its two rects is mostly pixels neither covers, as of a scrollbar's column
+    * and a row that meets it: those stay two rects.
+    */
+  private val WorthJoining = 2
+
+  /** `rects` as pieces that share no pixel: a pair that overlaps or shares an edge is merged into its union, unless
+    * that is mostly pixels neither covers ([[WorthJoining]]). Empty rects are dropped. More than `maxRects` pieces fall
+    * back to the union of them all.
     */
   def coalesced(rects: Iterable[PixelRect], maxRects: Int): List[PixelRect] =
-    val pieces = rects.iterator
+    val joined = rects.iterator
       .filter(rect => rect.widthPx > 0 && rect.heightPx > 0)
       .toList
       .sortBy(rect => (rect.yPx, rect.xPx))
       .foldLeft(List.empty[PixelRect])(absorb)
+    val pieces = apart(joined)
     if pieces.sizeIs > maxRects then unionOf(pieces).toList
     else pieces.sortBy(rect => (rect.yPx, rect.xPx))
 
   @annotation.tailrec
   private def absorb(merged: List[PixelRect], rect: PixelRect): List[PixelRect] =
-    val (touching, apart) = merged.partition(touches(rect))
-    if touching.isEmpty then rect :: apart
-    else absorb(apart, touching.foldLeft(rect)(_.union(_)))
+    merged.find(held => touches(rect)(held) && isWorthJoining(rect, held)) match
+      case Some(held) => absorb(merged.filterNot(_ eq held), rect.union(held))
+      case None       => rect :: merged
+
+  /** `rects` with the pixels two share left to the larger one. Nothing is joined here, so that no piece cut off can be
+    * joined back on.
+    */
+  private def apart(rects: List[PixelRect]): List[PixelRect] =
+    rects.sortBy(-_.areaPx).foldLeft(List.empty[PixelRect]) { (kept, rect) =>
+      kept ++ kept.foldLeft(List(rect))((pieces, held) => pieces.flatMap(_.outside(held)))
+    }
+
+  private def isWorthJoining(a: PixelRect, b: PixelRect): Boolean =
+    a.union(b).areaPx <= WorthJoining * (a.areaPx + b.areaPx)
 
   /** Overlapping, or abutting along a shared stretch of edge; rects meeting only at a corner stay apart, since their
     * union would cover two empty quadrants.
