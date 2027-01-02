@@ -1,5 +1,7 @@
 package com.serenity.perf
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import scala.concurrent.duration.*
 
 import cats.effect.unsafe.implicits.global
@@ -131,19 +133,19 @@ private[perf] object FirstCheckTypingBenchmarks:
     )
 
   private def oneKey(name: String, settled: Boolean): BenchmarkRunner.Benchmark =
-    BenchmarkRunner.Benchmark.fresh(name, 2, 8)(opened(settled))(
+    BenchmarkRunner.Benchmark.fresh(name, FreshWarmups, 8)(opened(settled))(
       verify = verified(name, _, settled, 1)(_.key()),
       run = _.key()
     )
 
   private def burstOfKeys(name: String, settled: Boolean): BenchmarkRunner.Benchmark =
-    BenchmarkRunner.Benchmark.freshReporting(name, 2, 8)(opened(settled))(
+    BenchmarkRunner.Benchmark.freshReporting(name, FreshWarmups, 8)(opened(settled))(
       verify = verified(name, _, settled, BurstKeys)(_.burst()),
       run = _.burst()
     )
 
   private def keyAndFrame(name: String, settled: Boolean): BenchmarkRunner.Benchmark =
-    BenchmarkRunner.Benchmark.fresh(name, 2, 8)(opened(settled, drawn = true))(
+    BenchmarkRunner.Benchmark.fresh(name, FreshWarmups, 8)(opened(settled, drawn = true))(
       verify = verified(name, _, settled, 1) { typing =>
         val (damage, pixels) = typing.keyWithFrame()
         assert(damage != Damage.Everything, s"$name: the key damaged the whole frame")
@@ -154,7 +156,7 @@ private[perf] object FirstCheckTypingBenchmarks:
 
   /** The first key and its frame while the first check is partway through reading the manuscript, a few slices in. */
   private def keyAndFrameMidCheck(name: String): BenchmarkRunner.Benchmark =
-    BenchmarkRunner.Benchmark.fresh(name, 2, 8)(
+    BenchmarkRunner.Benchmark.fresh(name, FreshWarmups, 8)(
       opened(settled = false, drawn = true, slicesRead = Some(1 + slicesBeforeKey.nextInt(6)))
     )(
       verify = typing =>
@@ -168,8 +170,36 @@ private[perf] object FirstCheckTypingBenchmarks:
       run = _.keyWithFrame()
     )
 
-  def benchmarks: List[BenchmarkRunner.Benchmark] =
-    List(
+  /** Keys typed, each with its frame, into a settled opening that nothing times, once before the first of these rows
+    * in a launch. The runner's warm-up builds a whole opening for every call, so on its own it warms the typing path a
+    * couple of times: too few for the JIT, and each row then timed faster or slower by what the rows before it had
+    * happened to warm.
+    */
+  private[perf] val WarmingKeys = 300
+
+  /** The warm-up calls each row makes on fresh openings of its own, for the first key into a session just opened. */
+  private[perf] val FreshWarmups = 10
+
+  /** Types `keys` keys into an opening of its own the first time any row asks, then releases it. */
+  final private[perf] class Warming(keys: Int = WarmingKeys):
+    private val runs = AtomicInteger(0)
+
+    /** How many times the warm-up has run. */
+    def timesRun: Int = runs.get()
+
+    lazy val keysTyped: Int =
+      val _ = runs.incrementAndGet()
+      StateManagerOwner.scoped {
+        val typing = opened(settled = true, drawn = true)
+        (0 until keys).foreach(_ => typing.keyWithFrame())
+      }
+      keys
+
+  def benchmarks: List[BenchmarkRunner.Benchmark] = rows(Warming())
+
+  private[perf] def rows(warming: Warming): List[BenchmarkRunner.Benchmark] =
+    BenchmarkRunner.Benchmark.sharing(warming.keysTyped)(
+      List(
       oneKey("novel.typing.during_first_check", settled = false),
       burstOfKeys("novel.typing.during_first_check.burst_worst", settled = false),
       oneKey("novel.typing.after_first_check", settled = true),
@@ -177,4 +207,5 @@ private[perf] object FirstCheckTypingBenchmarks:
       keyAndFrame("novel.typing.during_first_check.with_frame", settled = false),
       keyAndFrame("novel.typing.after_first_check.with_frame", settled = true),
       keyAndFrameMidCheck("novel.typing.mid_first_check.with_frame")
+      )
     )
