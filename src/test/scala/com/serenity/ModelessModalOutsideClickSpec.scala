@@ -15,6 +15,7 @@ import com.serenity.state.reducers.PopupSurfaceReducer
 import com.serenity.testkit.AwaitCondition.awaitValue
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.*
+import com.serenity.ui.theme.ListedTheme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -75,7 +76,10 @@ class ModelessModalOutsideClickSpec extends AnyFlatSpec with Matchers with Relea
   "A click on the editor" should "dismiss an open theme picker as Escape would, restoring the theme, then move the cursor" in {
     val (sm, bufferId) = editorWith(text)
     sm.updateState(state =>
-      PopupSurfaceReducer.openThemePicker(List("dark", "light"), state).map(_.state).getOrElse(state)
+      PopupSurfaceReducer
+        .openThemePicker(List("dark", "light").map(ListedTheme(_, None)), state)
+        .map(_.state)
+        .getOrElse(state)
     ).unsafeRunSync()
     sm.applyEvent(MoveDown).unsafeRunSync()
     themeBecomes(sm, "light") shouldBe "light"

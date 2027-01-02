@@ -13,6 +13,7 @@ import com.serenity.state.reducers.PopupSurfaceReducer
 import com.serenity.testkit.AwaitCondition.awaitValue
 import com.serenity.testkit.{ReleasesStateManagers, SharedDictionary, TestMeasure}
 import com.serenity.ui.layout.{DirectoryTreeData, PanelPosition, ViewportSize}
+import com.serenity.ui.theme.ListedTheme
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.typelevel.log4cats.slf4j.Slf4jFactory
@@ -97,7 +98,10 @@ class TabCycleOutsideEditorFocusSpec extends AnyFlatSpec with Matchers with Rele
   "Ctrl+Tab from a focused modeless list picker" should "dismiss it as Escape would, then show the next buffer" in {
     val (sm, order) = fourBuffers()
     sm.updateState(state =>
-      PopupSurfaceReducer.openThemePicker(List("dark", "light"), state).map(_.state).getOrElse(state)
+      PopupSurfaceReducer
+        .openThemePicker(List("dark", "light").map(ListedTheme(_, None)), state)
+        .map(_.state)
+        .getOrElse(state)
     ).unsafeRunSync()
     sm.applyEvent(MoveDown).unsafeRunSync()
     awaitValue(sm.getCurrentState.map(_.persisted.theme.name))(_ == "light").unsafeRunSync() shouldBe "light"
