@@ -276,12 +276,15 @@ final class SkiaTextMeasurer(
   /** A cut after a space in Latin text reads, in a font whose tables substitute nothing in the probe text, only the
     * character after the space: what the pair decides is remembered for the font, where the windows around the cuts of
     * a document are all different and would each be shaped. A font that does substitute may do so by rules reaching
-    * past the pair, so its cuts are decided in their window.
+    * past the pair, so its cuts are decided in their window, unless its face's layout tables, once read, say nothing in
+    * the window reaches past a pair.
     */
   private def latinSpaceCutHolds(text: String, cut: Int, font: ShapingFont): Boolean =
     val key = font.key
     remembered(memos.spaceCuts, SpaceCutKey(key, text(cut)))(shapingCutHolds(s" ${text(cut)}", 1, font)) &&
-    (!remembered(memos.substitutes, key)(substitutesInProbe(font)) || windowCutHolds(text, cut, font))
+    (!remembered(memos.substitutes, key)(substitutesInProbe(font)) ||
+      AsciiCertification.heldFor(memos, font).exists(_.readsOnlyPairsIn(text)) ||
+      windowCutHolds(text, cut, font))
 
   private def substitutesInProbe(font: ShapingFont): Boolean =
     val nominal = font.font.getUTF32Glyphs(SubstitutionProbeText.toCharArray.map(_.toInt))

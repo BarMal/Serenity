@@ -25,6 +25,8 @@ final private[skia] class ShapingMemos:
   val asciiTables = new ConcurrentHashMap[ShapingMemos.FontKey, AsciiAdvanceTable]()
   val asciiChars  = new ConcurrentHashMap[ShapingMemos.FontKey, AtomicLong]()
   val asciiReads  = new ConcurrentHashMap[ShapingMemos.FontKey, CompletableFuture[AsciiAdvanceTable]]()
+  val certified   = new ConcurrentHashMap[ShapingMemos.FaceKey, AsciiCertification]()
+  val certifying  = new ConcurrentHashMap[ShapingMemos.FaceKey, CompletableFuture[AsciiCertification]]()
   val advances    = new WeakMemo[ShapingMemos.AdvancesKey, GlyphAdvances]()
 
   def rememberDrawn(key: ShapingMemos.ShapedKey, origins: (Array[Float], Float), maxEntries: Int): Unit =
@@ -56,6 +58,10 @@ private[skia] object ShapingMemos:
   object FontKey:
     def of(font: Font, ligatures: Boolean): FontKey =
       FontKey(font.getTypeface.getUniqueId, font.getSize, font.getSkewX, font.getScaleX, font.isEmboldened, ligatures)
+
+  /** What a face's layout tables say of its ASCII depends on the face and the features its spec turns on, not the size.
+    */
+  final case class FaceKey(typeface: Int, ligatures: Boolean)
 
   final case class ShapedKey(text: String, font: FontKey, level: Byte)
 

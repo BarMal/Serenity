@@ -84,6 +84,9 @@ private[skia] object AsciiAdvanceTable:
     thread
   }
 
+  /** Runs `work` on the thread tables are read on, after whatever is already waiting there. */
+  def onReadingThread(work: () => Unit): Unit = reads.execute(() => work())
+
   /** The font's table once it has been read. Once the font has measured enough ASCII for reading it to pay, the read
     * starts on its own thread, once per font, and until it lands the caller measures as it would without one. A read
     * that fails leaves the font measured that way. The read's future in `memos.asciiReads` completes once the table is
