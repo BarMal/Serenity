@@ -447,7 +447,7 @@ object CommandRunnerReducer:
     currentRunner(state).flatMap(_.editingItemId).nonEmpty
 
   private def clearSubmenuEditMode(state: AppState): AppState =
-    replaceRunner(state, runner => runner.cancelSubmenuEditingText.copy(statusMessage = None))
+    replaceRunner(state, runner => runner.clearSubmenuEditingAndRecording.copy(statusMessage = None))
 
   private def clearRootEditMode(state: AppState): AppState =
     replaceRunner(state, _.copy(editingItemId = None, editingText = "", statusMessage = None))
