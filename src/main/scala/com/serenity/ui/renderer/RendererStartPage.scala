@@ -118,14 +118,15 @@ object RendererStartPage:
     uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
-    measurer: Option[TextMeasurer]
+    measurer: Option[TextMeasurer],
+    showHints: Boolean = true
   ): Unit =
     style match
       case StartPageStyle.Plain =>
-        renderStartPage(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer)
+        renderStartPage(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer, showHints)
       case _ =>
         RendererStartSections(surface, theme, uiFont, cellMetrics, uiMetrics, measurer)
-          .render(StartPageLayout.of(page, viewportSize, cellMetrics, uiMetrics), page, style)
+          .render(StartPageLayout.of(page, viewportSize, cellMetrics, uiMetrics, showHints), page, style)
 
   def renderStartPage(
     page: StartupPage,
@@ -135,7 +136,8 @@ object RendererStartPage:
     uiFont: FontSpec,
     cellMetrics: CellMetrics,
     uiMetrics: CellMetrics,
-    measurer: Option[TextMeasurer]
+    measurer: Option[TextMeasurer],
+    showHints: Boolean = true
   ): Unit =
     surface.text.setFont(uiFont)
     val lines         = page.renderLinesWithin(viewportSize.width)
@@ -180,7 +182,7 @@ object RendererStartPage:
             renderCenteredStartPageLine(surface, line, yPx, viewportSize, uiFont, cellMetrics, uiMetrics, measurer)
     }
 
-    renderBottomHints(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer)
+    if showHints then renderBottomHints(page, surface, viewportSize, theme, uiFont, cellMetrics, uiMetrics, measurer)
 
   /** Keyboard-shortcut hints pinned to the bottom of the screen, outside the vertically-centered menu: the quick-resume
     * line on its own row, with the workflow-preset shortcuts on the row below it.

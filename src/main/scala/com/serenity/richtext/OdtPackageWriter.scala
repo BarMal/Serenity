@@ -129,7 +129,7 @@ private[richtext] object OdtPackageWriter:
     )
 
   private def isPlain(style: OdtParagraphStyle): Boolean =
-    style.alignment == ParagraphAlignment.Left && style.dropCapLines.isEmpty
+    style.alignment.isEmpty && style.dropCapLines.isEmpty
 
   private def newTextStyle(style: RichTextStyle): Option[NewTextStyle] =
     val format   = OdtStyles.formatOf(style)

@@ -63,7 +63,7 @@ class OdtPassthroughSpec extends AnyFlatSpec with Matchers with EitherValues:
     xml should include("""style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="end">""")
     xml should include("""<text:p text:style-name="SerenityParagraph1">See """)
     OdtDocumentCodec.readBytes(OdtDocumentCodec.writeBytes(document)).value.paragraphAt(2).map(_.alignment) shouldBe
-      Some(ParagraphAlignment.Right)
+      Some(Some(ParagraphAlignment.Right))
   }
 
   it should "write a text style for newly bold text" in {

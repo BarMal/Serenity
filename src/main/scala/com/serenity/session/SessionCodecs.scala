@@ -357,11 +357,15 @@ given Decoder[ParagraphRole] = Decoder.instance { cursor =>
 // Manual because a paragraph's provenance is not saved as it is: only which body block it came from (and whether it was
 // split off that block), which is what restoring needs to link it to the package read again from disk.
 given Encoder[RichTextParagraph] = Encoder.instance { paragraph =>
-  val content = Json.obj(
-    "runs"      -> paragraph.runs.asJson,
-    "alignment" -> paragraph.alignment.asJson,
-    "role"      -> paragraph.role.asJson
-  )
+  // "alignment" is what a session saved before a paragraph could follow its heading style, when left meant that; it is
+  // still written so an older build restores the same look, and "ownAlignment" says whether the paragraph has one.
+  val content = Json
+    .obj(
+      "runs"      -> paragraph.runs.asJson,
+      "alignment" -> paragraph.alignment.getOrElse(ParagraphAlignment.Left).asJson,
+      "role"      -> paragraph.role.asJson
+    )
+    .deepMerge(paragraph.alignment.fold(Json.obj())(alignment => Json.obj("ownAlignment" -> alignment.asJson)))
   paragraph.source.flatMap(_.originBlock).fold(content) { block =>
     val isDerived = paragraph.source.exists(_.blockIndex == ParagraphSource.NoBlock)
     content.deepMerge(
@@ -374,11 +378,13 @@ given Encoder[RichTextParagraph] = Encoder.instance { paragraph =>
 
 given Decoder[RichTextParagraph] = Decoder.instance { cursor =>
   for
-    runs      <- cursor.get[List[RichTextRun]]("runs")
-    alignment <- cursor.get[ParagraphAlignment]("alignment")
-    role      <- cursor.get[ParagraphRole]("role")
-    block     <- cursor.get[Option[Int]]("block")
-    derived   <- cursor.getOrElse[Boolean]("derived")(false)
+    runs   <- cursor.get[List[RichTextRun]]("runs")
+    legacy <- cursor.get[ParagraphAlignment]("alignment")
+    own    <- cursor.get[Option[ParagraphAlignment]]("ownAlignment")
+    alignment = own.orElse(Option.when(legacy != ParagraphAlignment.Left)(legacy))
+    role    <- cursor.get[ParagraphRole]("role")
+    block   <- cursor.get[Option[Int]]("block")
+    derived <- cursor.getOrElse[Boolean]("derived")(false)
   yield RichTextParagraph(
     runs,
     alignment,

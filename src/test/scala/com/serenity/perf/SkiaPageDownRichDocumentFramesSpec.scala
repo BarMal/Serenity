@@ -262,17 +262,17 @@ abstract class SkiaPageDownRichDocumentFramesSplit(part: Int, parts: Int)
             s"Chapter $chapter paragraph $body. " + "the mage said nothing and watched the rain " * (4 + body * 5 % 19)
           RichTextParagraph(
             List(RichTextRun(text.take(40)), RichTextRun(text.drop(40), RichTextStyle(marks = Set(InlineMark.Italic)))),
-            alignment = ParagraphAlignment.Justify
+            alignment = Some(ParagraphAlignment.Justify)
           )
         }
         List(
           RichTextParagraph(
             List(RichTextRun(s"Chapter $chapter", big)),
-            ParagraphAlignment.Center,
+            Some(ParagraphAlignment.Center),
             ParagraphRole.Heading(1)
           ),
-          RichTextParagraph(List(RichTextRun("")), ParagraphAlignment.Center),
-          RichTextParagraph(List(RichTextRun("A subtitle")), ParagraphAlignment.Center, ParagraphRole.Heading(2))
+          RichTextParagraph(List(RichTextRun("")), Some(ParagraphAlignment.Center)),
+          RichTextParagraph(List(RichTextRun("A subtitle")), Some(ParagraphAlignment.Center), ParagraphRole.Heading(2))
         ) ++ bodyParagraphs.headOption.map(_.copy(role = ParagraphRole.dropCap())).toList ++ bodyParagraphs.drop(1)
       }
     )

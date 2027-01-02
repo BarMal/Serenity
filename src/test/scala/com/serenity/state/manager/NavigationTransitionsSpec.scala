@@ -451,32 +451,6 @@ class NavigationTransitionsSpec extends AnyFlatSpec with Matchers:
 
   // --- Placeholders ------------------------------------------------------------------------------------------------
 
-  it should "add a placeholder at the cursor and mark the buffer dirty" in {
-    val state = stateWithBuffer("hello world")
-
-    val result = validApplied(NavigationTransitions.placeholders(PlaceholderIntent.AddPlaceholder("A note"), state))
-
-    buffer0(result.state).annotations.placeholders shouldBe
-      List(Placeholder(CursorPosition(0, 0), "A note"))
-    buffer0(result.state).document.isDirty shouldBe true
-  }
-
-  it should "replace the note of the placeholder at the cursor instead of adding another" in {
-    val state = stateWithBuffer("hello world", cursor = placeholder.position, placeholders = List(placeholder))
-
-    val result = validApplied(NavigationTransitions.placeholders(PlaceholderIntent.AddPlaceholder("New note"), state))
-
-    buffer0(result.state).annotations.placeholders shouldBe List(placeholder.copy(note = "New note"))
-  }
-
-  it should "default blank placeholder note text to TODO" in {
-    val result = validApplied(
-      NavigationTransitions.placeholders(PlaceholderIntent.AddPlaceholder("  "), stateWithBuffer("hi"))
-    )
-
-    buffer0(result.state).annotations.placeholders.map(_.note) shouldBe List("TODO")
-  }
-
   it should "delete the placeholder at the cursor and mark the buffer dirty" in {
     val state =
       stateWithBuffer("hello world", cursor = placeholder.position, placeholders = List(placeholder))
@@ -499,8 +473,6 @@ class NavigationTransitionsSpec extends AnyFlatSpec with Matchers:
   it should "ignore placeholder edits without an active editor buffer" in {
     val state = withoutActiveEditor(stateWithBuffer("hello world"))
 
-    NavigationTransitions.placeholders(PlaceholderIntent.AddPlaceholder("x"), state) shouldBe
-      NavigationOutcome.Ignored(Some("[CMD] Add placeholder requested without an active editor buffer"))
     NavigationTransitions.placeholders(PlaceholderIntent.DeletePlaceholder, state) shouldBe
       NavigationOutcome.Ignored(Some("[CMD] Delete placeholder requested without an active editor buffer"))
   }

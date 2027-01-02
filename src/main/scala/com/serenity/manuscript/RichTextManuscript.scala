@@ -18,5 +18,5 @@ object RichTextManuscript:
       case _ if rules.isSceneBreak(text) => Some(SourceElement.Content(Block.SceneBreak))
       case ParagraphRole.Body | ParagraphRole.DropCap(_) =>
         val kind =
-          if paragraph.alignment == ParagraphAlignment.Center then ParagraphKind.Centered else ParagraphKind.Body
+          if paragraph.alignment.contains(ParagraphAlignment.Center) then ParagraphKind.Centered else ParagraphKind.Body
         Some(SourceElement.Content(Block.Paragraph(paragraph.runs, kind)))

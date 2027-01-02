@@ -247,7 +247,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   it should "offset center-aligned rich text caret stops within the panel width" in {
     val document = RichTextDocument(
-      List(RichTextParagraph.plain("abcd", alignment = ParagraphAlignment.Center))
+      List(RichTextParagraph.plain("abcd", alignment = Some(ParagraphAlignment.Center)))
     )
     val buffer = Buffer
       .fromString(BufferId(10), document.plainText)
@@ -270,7 +270,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   it should "skip rich text alignment when the metadata shape no longer matches the buffer" in {
     val document = RichTextDocument(
-      List(RichTextParagraph.plain("abcd", alignment = ParagraphAlignment.Center))
+      List(RichTextParagraph.plain("abcd", alignment = Some(ParagraphAlignment.Center)))
     )
     val buffer = Buffer
       .fromString(BufferId(16), "abcd\nefgh")
@@ -289,7 +289,7 @@ class TextLayoutSnapshotSpec extends AnyFlatSpec with Matchers:
 
   it should "offset right-aligned rich text caret stops within the panel width" in {
     val document = RichTextDocument(
-      List(RichTextParagraph.plain("abcd", alignment = ParagraphAlignment.Right))
+      List(RichTextParagraph.plain("abcd", alignment = Some(ParagraphAlignment.Right)))
     )
     val buffer = Buffer
       .fromString(BufferId(11), document.plainText)

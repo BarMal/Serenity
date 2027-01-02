@@ -440,7 +440,7 @@ private[renderer] object RendererChromePlan:
   /** The room below a pane's last row without the pixels it may share with that row at a scale that is not whole: the
     * row owns them, and the room is background that a clear gives back.
     */
-  private def clearOfRowsAbove(context: RenderContext)(room: PixelRect): PixelRect =
+  private[renderer] def clearOfRowsAbove(context: RenderContext)(room: PixelRect): PixelRect =
     if context.surface.devicePixelScaleY.isWhole then room
     else room.copy(yPx = room.yPx + 1, heightPx = room.heightPx - 1)
 

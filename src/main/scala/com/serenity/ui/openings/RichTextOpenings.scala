@@ -46,7 +46,9 @@ private[openings] object RichTextOpenings:
       case _                        => false
 
   def looksLikeEpigraph(paragraph: RichTextParagraph): Boolean =
-    paragraph.alignment == ParagraphAlignment.Center || paragraph.alignment == ParagraphAlignment.Right ||
+    paragraph.alignment.exists(alignment =>
+      alignment == ParagraphAlignment.Center || alignment == ParagraphAlignment.Right
+    ) ||
       entirelyItalic(paragraph)
 
   private def entirelyItalic(paragraph: RichTextParagraph): Boolean =

@@ -42,10 +42,10 @@ class ResizeRowCountSeedingSpec extends AnyFlatSpec with Matchers:
       RichTextParagraph
         .plain("A heading that is long enough to wrap once the panel is narrow", role = ParagraphRole.Heading(1)),
       RichTextParagraph.plain("A shorter heading", role = ParagraphRole.Heading(2)),
-      RichTextParagraph.plain(prose, ParagraphAlignment.Left, ParagraphRole.dropCap(3)),
-      RichTextParagraph.plain(prose, ParagraphAlignment.Center),
-      RichTextParagraph.plain(prose, ParagraphAlignment.Right),
-      RichTextParagraph.plain("short centred", ParagraphAlignment.Center),
+      RichTextParagraph.plain(prose, Some(ParagraphAlignment.Left), ParagraphRole.dropCap(3)),
+      RichTextParagraph.plain(prose, Some(ParagraphAlignment.Center)),
+      RichTextParagraph.plain(prose, Some(ParagraphAlignment.Right)),
+      RichTextParagraph.plain("short centred", Some(ParagraphAlignment.Center)),
       RichTextParagraph.plain("Body text that wraps at some widths and not at others, " * 3),
       RichTextParagraph.plain("")
     )

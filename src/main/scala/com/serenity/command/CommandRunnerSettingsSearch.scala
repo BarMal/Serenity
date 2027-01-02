@@ -10,7 +10,7 @@ private[command] trait CommandRunnerSettingsSearch:
 
   private[command] def submenuSearchTermFor(group: CommandSurfaceItem.GroupItem): String =
     val lowerTerm = CommandRunnerSearch.normalizedSearchTerm(searchTerm)
-    if lowerTerm.length < 3 then ""
+    if !CommandRunnerSearch.searchesSettings(searchTerm) then ""
     else if CommandRunnerSearch.directGroupSearchText(group).contains(lowerTerm) then ""
     else if group.children.exists(child => CommandRunnerSearch.directItemSearchText(child).contains(lowerTerm)) then
       searchTerm

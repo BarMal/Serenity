@@ -51,13 +51,28 @@ class SettingsSearchMessagesSpec extends AnyFlatSpec with Matchers:
       "No matching settings"
   }
 
+  "A Settings search too short to run" should "keep listing the groups rather than say nothing matches" in {
+    val unsearched = resolved(runner.openSettings).rows.map(_.plainText)
+
+    for query <- List("l", "lo") do
+      withClue(s"query '$query': ") {
+        resolved(runner.openSettings.updateSettingsSearch(query)).rows.map(_.plainText) shouldBe unsearched
+      }
+  }
+
+  it should "offer the same groups to pick from" in {
+    val searched = runner.openSettings.updateSettingsSearch("lo")
+
+    searched.settingsSurfaceItems shouldBe searched.settingsGroups
+  }
+
   "The Settings key hints" should "leave out Left/Right on a page where no row can change" in {
-    resolved(runner.openSettings).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back")
+    resolved(runner.openSettings).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc close")
   }
 
   it should "offer Left/Right on a page with a row they change" in {
     val layout =
       runner.openSettingsAt("settings-interface-layout", Some("palette-section-headings"), "section headings")
 
-    resolved(layout).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter open • Esc back • ←→ change")
+    resolved(layout).keyHintRow.map(_.plainText) shouldBe Some("↑↓ move • Enter apply • Esc back • ←→ change")
   }

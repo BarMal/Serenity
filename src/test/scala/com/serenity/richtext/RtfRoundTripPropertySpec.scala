@@ -76,7 +76,7 @@ class RtfRoundTripPropertySpec extends AnyPropSpec with ScalaCheckPropertyChecks
   private val genParagraph: Gen[RichTextParagraph] =
     for
       runs      <- Gen.listOf(genRun)
-      alignment <- genAlignment
+      alignment <- Gen.option(genAlignment)
       role      <- genRole
     yield RichTextParagraph(runs, alignment, role).normalized
 
