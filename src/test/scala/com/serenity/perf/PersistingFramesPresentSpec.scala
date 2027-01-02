@@ -1,6 +1,7 @@
 package com.serenity.perf
 
 import cats.effect.unsafe.implicits.global
+import com.serenity.FramePixels
 import com.serenity.rope.Balance
 import com.serenity.state.manager.DamageProducer
 import com.serenity.state.models.Damage
@@ -54,3 +55,26 @@ class PersistingFramesPresentSpec extends AnyFlatSpec with Matchers with Release
 
     presenting.lastCarets should not be empty
   }
+
+  it should "present into a window an earlier row drew in, showing what a fresh window shows" in {
+    val window  = HeadlessWindow.laptop()
+    val earlier = LaptopFrameBenchmarks.PersistingFrames(presentsInto = Some(window))
+    val later   = LaptopFrameBenchmarks.PersistingFrames(presentsInto = Some(window))
+    val fresh   = LaptopFrameBenchmarks.PersistingFrames(presents = true)
+    val first   = earlier.render(beforeTyping, Damage.Everything)
+
+    val reused = later.render(afterTyping, Damage.Everything)
+    val shown  = fresh.render(afterTyping, Damage.Everything).rgbPixels.map(_ & Rgb)
+
+    withClue("the later row drew into a new image, not the window's: ")(imageOf(reused).exists(image =>
+      imageOf(first).exists(_ eq image)
+    ) shouldBe true)
+    val presented = reused.rgbPixels.map(_ & Rgb)
+    withClue("pixels differing between the reused and a fresh window: ")(
+      presented.indices.count(index => presented(index) != shown(index)) shouldBe 0
+    )
+  }
+
+  private def imageOf(pixels: FramePixels) = pixels match
+    case PresentedFrame(image) => Some(image)
+    case _                     => None
