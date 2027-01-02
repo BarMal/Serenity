@@ -275,6 +275,9 @@ jobs:
   # the JDK refuses.
   aot-cache:
     name: AOT cache trains
+    # Not on a draft, which a worker pushes many times while iterating: the merge train that tests a pull request runs
+    # it, as do master and a ready pull request.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Guess: assembly took about 4 min and training 2 locally; this bounds a hang, not a normal run.
     timeout-minutes: 25

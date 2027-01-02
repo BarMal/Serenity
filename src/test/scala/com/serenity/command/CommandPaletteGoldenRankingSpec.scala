@@ -298,8 +298,8 @@ class CommandPaletteGoldenRankingSpec extends AnyFlatSpec with Matchers:
       "setting:settings-font-sizes/font-sizes-code",
       "setting:settings-font-sizes/font-sizes-prose",
       "setting:settings-font-sizes/font-sizes-ui",
-      "setting:settings-export/setting-export.typography.font_size",
-      "setting:settings-font-sizes/undo-font-size-change"
+      "setting:settings-rich-text/rich-text-font-size",
+      "setting:settings-export/setting-export.typography.font_size"
     ),
     "spell" -> List(
       "command:show-spelling-suggestions",
