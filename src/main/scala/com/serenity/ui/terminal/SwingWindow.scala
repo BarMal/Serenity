@@ -36,7 +36,8 @@ class SwingWindow(
     initialChromeMetrics: CellMetrics,
     frameTimings: FrameTimings = FrameTimings(),
     env: Map[String, String] = sys.env,
-    windowTitle: String = SwingWindow.WindowTitle
+    windowTitle: String = SwingWindow.WindowTitle,
+    initialPlacement: Option[com.serenity.ui.host.WindowPlacement] = None
 ) extends RenderTarget
     with WindowTitling
     with CloseRequestRouting
@@ -331,12 +332,10 @@ class SwingWindow(
       val glassPane = new ResizeGlassPane(() => frame, chromeMetricsRef, maximizedRef)
       f.setGlassPane(glassPane)
       glassPane.setVisible(true)
-    f.pack()
-    if usesCustomChrome then
-      val chrome = chromeMetricsRef.get()
-      f.setMinimumSize(new Dimension(chrome.minWidth, chrome.minHeight))
+    val chrome = chromeMetricsRef.get()
+    if usesCustomChrome then f.setMinimumSize(new Dimension(chrome.minWidth, chrome.minHeight))
     else f.setMinimumSize(new Dimension(SwingWindow.BaseMinWidth, SwingWindow.BaseMinHeight))
-    f.setLocationRelativeTo(null)
+    SwingWindowPlacing.placeNew(f, initialPlacement)
     f
 
   def awaitClose: IO[Unit]                               = SwingWindow.awaitCloseLatch(closeLatch)
@@ -407,8 +406,9 @@ class SwingWindow(
   override def installFileDrop(handler: FileDropHandler): Unit =
     SwingUtilities.invokeLater(() => FileDropTarget.install(Seq(frame.getContentPane, canvas), handler))
 
-  def start(): Unit =
+  def start(placement: Option[com.serenity.ui.host.WindowPlacement] = None): Unit =
     val showWindow: Runnable = () =>
+      placeAndFollow(placement)
       frame.setVisible(true)
       if usesNativeThemedChrome then updateNativeChromeTheme(chromePaletteRef.get())
       publishCanvasResize(canvas.getSize())
@@ -591,10 +591,10 @@ object SwingWindow extends SwingWindowChromeSupport with SwingWindowImageSupport
           chromeMode,
           chromeMetrics,
           frameTimings,
-          windowTitle = title
+          windowTitle = title,
+          initialPlacement = placement
         )
-        win.placeAndFollow(placement)
-        win.start()
+        win.start(placement)
         win
       }
     )(win => IO.blocking(win.stop()))

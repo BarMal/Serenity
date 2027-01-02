@@ -65,6 +65,17 @@ object SwingPlacementTracker:
 
 object SwingWindowPlacing:
 
+  /** Gives a frame that is not yet displayable its first place: `saved`, set before the native window exists so it is
+    * created there and has no earlier place for a toolkit without a window manager to hand back later; or, with none,
+    * its preferred size, centred.
+    */
+  def placeNew(frame: JFrame, saved: Option[WindowPlacement]): Unit =
+    saved match
+      case Some(placement) => frame.setBounds(placement.x, placement.y, placement.width, placement.height)
+      case None =>
+        frame.pack()
+        frame.setLocationRelativeTo(null)
+
   /** The part of each screen a window may use, the first being the default screen; none without a display. */
   def screenAreas(): List[ScreenArea] =
     if GraphicsEnvironment.isHeadless then Nil

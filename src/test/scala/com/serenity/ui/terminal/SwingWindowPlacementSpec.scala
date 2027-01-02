@@ -95,3 +95,24 @@ class SwingWindowPlacementSpec extends AnyFlatSpec with Matchers with Eventually
 
     placements.readBlocking().map(_.maximized) shouldBe Some(false)
   }
+
+  // Packing made the native window at (0,0) and centring moved it, before the saved place was set; with no window
+  // manager the toolkit could hand either place back after it, and the window then saved that (#3231).
+  "A Swing window given a saved place" should "have that place before it has a native window" in {
+    assume(!GraphicsEnvironment.isHeadless, "A window needs a display")
+    DisplayExclusive {
+      val title = s"Serenity placement spec ${java.util.UUID.randomUUID()}"
+      val window = new SwingWindow(
+        new java.awt.Dimension(1024, 768),
+        metrics,
+        WindowChromeMode.Auto,
+        metrics,
+        windowTitle = title,
+        initialPlacement = Some(saved)
+      )
+      try
+        val frame = Frame.getFrames.find(_.getTitle == title).getOrElse(fail("no window"))
+        (frame.isDisplayable, frame.getBounds) shouldBe (false, new Rectangle(120, 90, 900, 600))
+      finally window.stop()
+    }
+  }
